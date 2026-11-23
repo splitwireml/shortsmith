@@ -317,6 +317,44 @@ def _fail(session: Session, video: Video, where: VideoStatus, message: str) -> N
     session.commit()
 
 
+async def publish_as_is(session: Session, video: Video, config: Config) -> Video:
+    """Join only the clips already made and approve a stopped video.
+
+    Raises ValueError with one plain sentence when this video cannot be
+    published as it is; the video is left exactly as it was.
+    """
+    if video.media_deleted_at is not None:
+        raise ValueError(
+            "The clip files were cleaned up to save space, so there is nothing to publish."
+        )
+    if VideoStatus(video.status) != VideoStatus.failed or video.failed_status not in (
+        VideoStatus.generating,
+        VideoStatus.reviewing,
+    ):
+        raise ValueError("Only a stopped video with finished clips can be published as it is.")
+    made = [clip for clip in _clips(session, video) if clip.storage_key]
+    if not made:
+        raise ValueError("No clips have been made yet, so there is nothing to publish.")
+    recipe = session.get(Pipeline, video.pipeline_id)
+    if recipe is None:
+        raise ValueError("This video's recipe could not be found, so it cannot be published.")
+    storage = Storage(config.media_dir)
+    paths = [storage.path(clip.storage_key) for clip in made]
+    try:
+        await asyncio.to_thread(
+            stitch.stitch, paths, storage.path(_final_key(video.id)), recipe.video_resolution
+        )
+    except RuntimeError as exc:
+        raise ValueError(str(exc)) from exc
+    video.status = VideoStatus.approved
+    video.error = None
+    video.failed_status = None
+    session.add(video)
+    session.commit()
+    session.refresh(video)
+    return video
+
+
 async def advance(session: Session, video: Video, config: Config) -> Video:
     """Run the one stage this video is waiting for. Resting states do nothing."""
     stages = {

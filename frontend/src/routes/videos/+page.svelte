@@ -2,6 +2,7 @@
 	import { api } from '$lib/api';
 	import Field from '$lib/components/Field.svelte';
 	import VideoCard from '$lib/components/VideoCard.svelte';
+	import { sortVideos, type SortOrder } from '$lib/sort';
 	import { statusLabel } from '$lib/status';
 	import type { Pipeline, Video, VideoStatus } from '$lib/types';
 	import { onMount } from 'svelte';
@@ -10,6 +11,8 @@
 	let pipelines = $state<Pipeline[]>([]);
 	let recipeFilter = $state('');
 	let stageFilter = $state('');
+	let sortOrder = $state<SortOrder>('newest');
+	const sortedVideos = $derived(sortVideos(videos, sortOrder));
 	let loading = $state(true);
 	let error = $state('');
 
@@ -86,15 +89,27 @@
 				</select>
 			</Field>
 			<Field
-				label="Show one step"
-				help="Only show videos at this step, such as “Needs you” for videos waiting for your approval."
+				label="Show one status"
+				help="Only show videos with this status, such as “Needs you” for videos waiting for your approval."
 				inputId="filter-stage"
 			>
 				<select id="filter-stage" bind:value={stageFilter}>
-					<option value="">All steps</option>
+					<option value="">All statuses</option>
 					{#each stages as stage (stage)}
 						<option value={stage}>{statusLabel(stage)}</option>
 					{/each}
+				</select>
+			</Field>
+			<Field
+				label="Sort by"
+				help="Change the order the videos are listed in."
+				inputId="sort-by"
+			>
+				<select id="sort-by" bind:value={sortOrder}>
+					<option value="newest">Newest first</option>
+					<option value="oldest">Oldest first</option>
+					<option value="name-az">Name A–Z</option>
+					<option value="name-za">Name Z–A</option>
 				</select>
 			</Field>
 		</div>
@@ -120,7 +135,7 @@
 				</p>
 			</section>
 		{/if}
-		{#each videos as video (video.id)}
+		{#each sortedVideos as video (video.id)}
 			<VideoCard {video} recipeName={recipeName(video.pipeline_id)} />
 		{/each}
 	</div>

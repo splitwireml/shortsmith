@@ -216,6 +216,13 @@
 		"show_me": { "href": "/videos", "highlight": "videos-list" }
 	},
 	{
+		"id": "publish-as-it-is",
+		"title": "Publishing a stopped video as it is",
+		"body": "If a video stopped while its clips were being made or checked, and at least one clip is finished, Publish as it is joins just the finished clips, skips the missing ones and the quality check, and publishes the video. You can watch each finished clip on the video's page first. Nothing new is made, so nothing more is spent. In practice mode nothing is uploaded to YouTube.",
+		"pages": ["/videos/[id]", "/videos"],
+		"keywords": ["stopped", "publish anyway", "as it is", "clips"]
+	},
+	{
 		"id": "video-plan",
 		"title": "The plan on a video's page",
 		"body": "Each video's page shows the plan it was made from: the opening hook, the words for YouTube, and the scene-by-scene list. This is the easiest place to see why a video turned out the way it did, and to spot what to ask for differently next time.",

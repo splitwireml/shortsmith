@@ -11,6 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel
 from sqlmodel import Session, col, select
 
+from app import pipeline
 from app.db import get_session
 from app.models import Clip, CostEvent, Lesson, LessonSource, Snapshot, Video, VideoStatus
 from app.storage import Storage
@@ -119,6 +120,17 @@ def retry_video(video_id: int, session: Session = Depends(get_session)) -> Video
     session.commit()
     session.refresh(video)
     return video
+
+
+@router.post("/videos/{video_id}/publish-as-is")
+async def publish_as_is_video(
+    video_id: int, request: Request, session: Session = Depends(get_session)
+) -> Video:
+    video = _get_or_404(session, video_id)
+    try:
+        return await pipeline.publish_as_is(session, video, request.app.state.config)
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from exc
 
 
 @router.post("/videos/{video_id}/feedback")

@@ -62,6 +62,16 @@
 	// Mirrors the publish rule: this video is practice, or practice mode
 	// is on now — either way approving never uploads it to YouTube.
 	const finishesAsPractice = $derived(isPracticeVideo || practiceNow);
+	const madeClipCount = $derived(
+		video?.clips.filter((clip) => clip.storage_key !== null).length ?? 0
+	);
+	const canPublishAsIs = $derived(
+		video !== null &&
+			video.status === 'failed' &&
+			(video.failed_status === 'generating' || video.failed_status === 'reviewing') &&
+			madeClipCount >= 1 &&
+			!video.media_deleted_at
+	);
 	const explanation = $derived.by(() => {
 		if (!video) return '';
 		if (practiceUpload) return 'Practice complete. Nothing was uploaded to YouTube.';
@@ -149,6 +159,21 @@
 		thumbFailed = false;
 	};
 
+	const publishAsIs = () => {
+		if (!video) return;
+		const question = finishesAsPractice
+			? 'Publish this video as it is? This finishes the practice run and nothing will be uploaded to YouTube.'
+			: 'Publish this video as it is? It will be published without the missing clips and without the quality check.';
+		if (!confirm(question)) return;
+		void act(
+			'publish-as-is',
+			() => api.post<Video>(`/videos/${videoId}/publish-as-is`),
+			finishesAsPractice
+				? 'Joined and approved. This will finish without uploading to YouTube.'
+				: 'Joined and approved. It will be published in a moment.'
+		);
+	};
+
 	const saveFeedback = () =>
 		act(
 			'feedback',
@@ -230,12 +255,34 @@
 			<section class="card stack">
 				<h2>Why it stopped</h2>
 				<p>{video.error}</p>
-				<p>
+				<p class="row">
 					<button class="btn" id="retry-video" disabled={busy !== ''} onclick={retry}>
 						{busy === 'retry' ? 'Starting again…' : 'Retry'}
 					</button>
+					{#if canPublishAsIs}
+						<button
+							class="btn"
+							id="publish-as-is-video"
+							disabled={busy !== ''}
+							onclick={publishAsIs}
+						>
+							{busy === 'publish-as-is'
+								? 'Publishing as it is…'
+								: isPracticeVideo
+									? 'Publish practice video as it is'
+									: practiceNow
+										? 'Publish as it is (nothing uploaded)'
+										: 'Publish as it is'}
+						</button>
+					{/if}
 				</p>
 				<p class="muted small">Finished clips are kept, so retrying never pays for them twice.</p>
+				{#if canPublishAsIs}
+					<p class="muted small">
+						Joins the {madeClipCount} clip{madeClipCount === 1 ? '' : 's'} already made, skips
+						the missing ones and the quality check, and publishes.
+					</p>
+				{/if}
 			</section>
 		{/if}
 

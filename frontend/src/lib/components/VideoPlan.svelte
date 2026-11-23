@@ -1,16 +1,29 @@
 <script lang="ts">
 	// Read-only: the plan a video was made from, with each scene's
 	// clip progress shown beside the scene itself.
-	import type { VideoDetail } from '$lib/types';
+	import type { Clip, VideoDetail } from '$lib/types';
 
 	let { video }: { video: VideoDetail } = $props();
 
-	function clipState(index: number): string {
-		const clip = video.clips.find((candidate) => candidate.index === index);
+	function clipFor(index: number): Clip | undefined {
+		return video.clips.find((candidate) => candidate.index === index);
+	}
+
+	function clipState(clip: Clip | undefined): string {
 		if (!clip) return '';
 		return clip.storage_key ? ' · clip made' : ' · clip still to make';
 	}
 </script>
+
+{#snippet clipPlayer(clip: Clip | undefined)}
+	{#if clip?.storage_key && !video.media_deleted_at}
+		<!-- Generated clips carry no caption track to point at. -->
+		<!-- svelte-ignore a11y_media_has_caption -->
+		<video class="clip-player" controls preload="metadata" src="/api/media/{clip.storage_key}">
+			Your browser cannot play this clip here.
+		</video>
+	{/if}
+{/snippet}
 
 <section class="card stack">
 	<h2>The plan it was made from</h2>
@@ -34,12 +47,14 @@
 			<h3>Scenes</h3>
 			<ol class="scene-list">
 				{#each video.plan.scenes as scene, index (index)}
+					{@const clip = clipFor(index)}
 					<li>
 						<strong>Scene {index + 1}</strong>{#if scene.seconds}
 							({scene.seconds} seconds){/if}: {scene.prompt ?? ''}<span class="muted"
-							>{clipState(index)}</span
+							>{clipState(clip)}</span
 						>
 						{#if scene.narration}<br /><span class="muted">Says: “{scene.narration}”</span>{/if}
+						{@render clipPlayer(clip)}
 					</li>
 				{/each}
 			</ol>
@@ -50,6 +65,7 @@
 					<li>
 						Clip {clip.index + 1} — {clip.seconds} seconds —
 						{clip.storage_key ? 'made' : 'still to make'}
+						{@render clipPlayer(clip)}
 					</li>
 				{/each}
 			</ul>
@@ -63,5 +79,14 @@
 	.scene-list {
 		margin: 0;
 		padding-left: 1.4rem;
+	}
+
+	.clip-player {
+		display: block;
+		width: min(10rem, 100%);
+		aspect-ratio: 9 / 16;
+		background: #000;
+		border-radius: 8px;
+		margin-top: 0.5rem;
 	}
 </style>
