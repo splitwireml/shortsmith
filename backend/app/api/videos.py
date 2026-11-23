@@ -63,7 +63,7 @@ def list_videos(
 
 
 @router.get("/videos/{video_id}")
-def get_video(video_id: int, session: Session = Depends(get_session)) -> dict:
+def get_video(video_id: int, request: Request, session: Session = Depends(get_session)) -> dict:
     video = _get_or_404(session, video_id)
     clips = session.exec(
         select(Clip).where(Clip.video_id == video.id).order_by(col(Clip.index))
@@ -74,9 +74,15 @@ def get_video(video_id: int, session: Session = Depends(get_session)) -> dict:
     snapshots = session.exec(
         select(Snapshot).where(Snapshot.video_id == video.id).order_by(col(Snapshot.id))
     ).all()
+    storage = Storage(request.app.state.config.media_dir)
+    # `file` is what is on disk; `storage_key` stays the remake signal (Fix 1).
+    clip_rows = [
+        {**clip.model_dump(mode="json"), "file": pipeline.clip_file_key(storage, clip)}
+        for clip in clips
+    ]
     return {
         **video.model_dump(mode="json"),
-        "clips": [clip.model_dump(mode="json") for clip in clips],
+        "clips": clip_rows,
         "cost_events": [event.model_dump(mode="json") for event in events],
         "snapshots": [snap.model_dump(mode="json") for snap in snapshots],
     }

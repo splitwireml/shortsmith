@@ -43,9 +43,10 @@ def fake_stitch(monkeypatch):
     return spy
 
 
-def stopped_video(session, config, *, made=(0, 2), status="failed",
+def stopped_video(session, config, *, made=(0, 2), flagged=(), status="failed",
                   failed_status="generating", media_deleted=False) -> Video:
-    """A 3-scene video at 720p with clips `made` (by index) on disk; the rest still to make."""
+    """A 3-scene video at 720p. Clips `made` (by index) are on disk with a storage_key;
+    clips `flagged` for a remake are on disk with storage_key cleared; the rest still to make."""
     p = make_pipeline(session, video_resolution="720p")
     v = Video(pipeline_id=p.id, status=status, title="Why cats land on their feet",
               failed_status=failed_status if status == "failed" else None,
@@ -56,11 +57,11 @@ def stopped_video(session, config, *, made=(0, 2), status="failed",
     session.refresh(v)
     storage = Storage(config.media_dir)
     for index in (2, 0, 1):  # rows out of index order: the join must still follow index
-        key = f"videos/{v.id}/clip_{index}.mp4" if index in made else None
-        if key and not media_deleted:
+        key = f"videos/{v.id}/clip_{index}.mp4"
+        if (index in made or index in flagged) and not media_deleted:
             storage.put(key, f"clip {index}".encode())
         session.add(Clip(video_id=v.id, index=index, prompt=f"scene {index}", seconds=3,
-                         storage_key=key))
+                         storage_key=key if index in made else None))
     session.commit()
     return v
 
@@ -132,3 +133,36 @@ def test_ffmpeg_failure_is_a_409_and_the_video_stays_stopped(client, session, co
     assert after == before  # still failed, same failed_status and error
     assert (after["status"], after["failed_status"], after["error"]) == (
         "failed", "generating", STOPPED)
+
+
+# Fix 1: a clip the quality check flagged for a remake has storage_key cleared (the remake
+# signal), but its earlier file is still on disk. "As they are" means whatever file is on disk.
+
+
+def test_page_returns_each_clip_file_on_disk_even_when_flagged_for_a_remake(client, session,
+                                                                             config):
+    video = stopped_video(session, config, made=(0,), flagged=(1,))
+
+    clips = client.get(f"/api/videos/{video.id}").json()["clips"]
+
+    key = [f"videos/{video.id}/clip_{i}.mp4" for i in range(3)]
+    assert [c["file"] for c in clips] == [key[0], key[1], None]
+    assert [c["storage_key"] for c in clips] == [key[0], None, None]  # remake signal untouched
+    assert client.get(f"/api/media/{clips[1]['file']}").status_code == 200  # playable
+
+
+@pytest.mark.parametrize("made, flagged, joined", [
+    ((), (0, 1, 2), (0, 1, 2)),  # the owner's case: all 3 flagged, then the remake stopped
+    ((2,), (0,), (0, 2)),        # flagged and made mix; the missing clip 1 is skipped
+], ids=["all flagged", "flagged made and missing"])
+def test_publish_as_is_joins_clips_flagged_for_a_remake(client, session, config, fake_stitch,
+                                                       made, flagged, joined):
+    video = stopped_video(session, config, made=made, flagged=flagged)
+
+    done = client.post(f"/api/videos/{video.id}/publish-as-is")
+
+    assert done.status_code == 200, done.text
+    assert done.json()["status"] == "approved"
+    storage = Storage(config.media_dir)
+    [(paths, _, _)] = fake_stitch.calls
+    assert paths == [storage.path(f"videos/{video.id}/clip_{i}.mp4") for i in joined]

@@ -37,6 +37,16 @@ def _clip_key(video_id: int, index: int) -> str:
     return f"videos/{video_id}/clip_{index}.mp4"
 
 
+def clip_file_key(storage: Storage, clip: Clip) -> str | None:
+    """The clip's file key when that file is on disk, else None.
+
+    `clip.storage_key` is the remake signal; this says what file is
+    actually there, so a clip flagged for a remake still has one.
+    """
+    key = _clip_key(clip.video_id, clip.index)
+    return key if storage.exists(key) else None
+
+
 def _final_key(video_id: int) -> str:
     return f"videos/{video_id}/final.mp4"
 
@@ -318,7 +328,7 @@ def _fail(session: Session, video: Video, where: VideoStatus, message: str) -> N
 
 
 async def publish_as_is(session: Session, video: Video, config: Config) -> Video:
-    """Join only the clips already made and approve a stopped video.
+    """Join only the clip files on disk and approve a stopped video.
 
     Raises ValueError with one plain sentence when this video cannot be
     published as it is; the video is left exactly as it was.
@@ -332,14 +342,19 @@ async def publish_as_is(session: Session, video: Video, config: Config) -> Video
         VideoStatus.reviewing,
     ):
         raise ValueError("Only a stopped video with finished clips can be published as it is.")
-    made = [clip for clip in _clips(session, video) if clip.storage_key]
-    if not made:
+    storage = Storage(config.media_dir)
+    # "As they are" means whatever file is on disk: a clip flagged for a
+    # remake has its storage_key cleared, but its earlier file remains.
+    paths = []
+    for clip in _clips(session, video):
+        key = clip_file_key(storage, clip)
+        if key is not None:
+            paths.append(storage.path(key))
+    if not paths:
         raise ValueError("No clips have been made yet, so there is nothing to publish.")
     recipe = session.get(Pipeline, video.pipeline_id)
     if recipe is None:
         raise ValueError("This video's recipe could not be found, so it cannot be published.")
-    storage = Storage(config.media_dir)
-    paths = [storage.path(clip.storage_key) for clip in made]
     try:
         await asyncio.to_thread(
             stitch.stitch, paths, storage.path(_final_key(video.id)), recipe.video_resolution

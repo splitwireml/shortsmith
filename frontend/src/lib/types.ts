@@ -120,6 +120,9 @@ export interface Clip {
 	prompt: string;
 	seconds: number;
 	storage_key: string | null;
+	// The clip file actually on disk, or null before it is made. Differs from
+	// storage_key for a clip flagged for a remake, whose earlier file remains.
+	file: string | null;
 }
 
 export interface CostEvent {

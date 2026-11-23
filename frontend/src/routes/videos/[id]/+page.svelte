@@ -62,9 +62,7 @@
 	// Mirrors the publish rule: this video is practice, or practice mode
 	// is on now — either way approving never uploads it to YouTube.
 	const finishesAsPractice = $derived(isPracticeVideo || practiceNow);
-	const madeClipCount = $derived(
-		video?.clips.filter((clip) => clip.storage_key !== null).length ?? 0
-	);
+	const madeClipCount = $derived(video?.clips.filter((clip) => clip.file !== null).length ?? 0);
 	const canPublishAsIs = $derived(
 		video !== null &&
 			video.status === 'failed' &&
@@ -276,7 +274,10 @@
 						</button>
 					{/if}
 				</p>
-				<p class="muted small">Finished clips are kept, so retrying never pays for them twice.</p>
+				<p class="muted small">
+					Finished clips are kept, so retrying never pays for them twice. Clips flagged for a
+					remake are made again.
+				</p>
 				{#if canPublishAsIs}
 					<p class="muted small">
 						Joins the {madeClipCount} clip{madeClipCount === 1 ? '' : 's'} already made, skips

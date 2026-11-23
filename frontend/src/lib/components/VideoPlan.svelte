@@ -11,15 +11,24 @@
 
 	function clipState(clip: Clip | undefined): string {
 		if (!clip) return '';
-		return clip.storage_key ? ' · clip made' : ' · clip still to make';
+		if (clip.storage_key) return ' · clip made';
+		// No storage_key but a file on disk: flagged for a remake, earlier version kept.
+		if (clip.file) return ' · flagged for a remake — the earlier version is shown';
+		return ' · clip still to make';
 	}
 </script>
 
 {#snippet clipPlayer(clip: Clip | undefined)}
-	{#if clip?.storage_key && !video.media_deleted_at}
+	{#if clip?.file && !video.media_deleted_at}
 		<!-- Generated clips carry no caption track to point at. -->
 		<!-- svelte-ignore a11y_media_has_caption -->
-		<video class="clip-player" controls preload="metadata" src="/api/media/{clip.storage_key}">
+		<!-- ?v= changes after the one remake round, so a remade clip reloads instead of replaying the earlier file. -->
+		<video
+			class="clip-player"
+			controls
+			preload="metadata"
+			src="/api/media/{clip.file}?v={clip.storage_key ? video.review_rounds : 0}"
+		>
 			Your browser cannot play this clip here.
 		</video>
 	{/if}
@@ -63,8 +72,7 @@
 			<ul>
 				{#each video.clips as clip (clip.id)}
 					<li>
-						Clip {clip.index + 1} — {clip.seconds} seconds —
-						{clip.storage_key ? 'made' : 'still to make'}
+						Clip {clip.index + 1} — {clip.seconds} seconds{clipState(clip)}
 						{@render clipPlayer(clip)}
 					</li>
 				{/each}

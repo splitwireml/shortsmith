@@ -67,3 +67,35 @@ Per-clip delete or remake, server-side sorting, new status categories.
 - Status filter: "Show one status" / "All statuses".
 - Test files: `backend/tests/test_publish_as_is.py`, `frontend/src/lib/sort.test.ts`. The
   409 test also covers the cleaned-up case and an ffmpeg failure.
+
+## Fix 1 (2026-11-23): clips flagged for a remake are invisible
+Owner: "i'm not seeing the clips". Real case: a video's 3 clips were made and paid for, the
+quality check flagged all 3, which clears `clip.storage_key` (the remake signal), then the
+remake stopped on the budget. The original files `videos/{id}/clip_{i}.mp4` are still on disk,
+but the page shows "clip still to make" and publish-as-is refuses ("No clips have been made").
+
+Fix — "as they are" means whatever clip file is on disk:
+- `GET /videos/{id}`: each clip also returns `file`: the clip's media key when
+  `videos/{id}/clip_{index}.mp4` exists in storage, else `null`. (Do not change `storage_key`
+  semantics; the remake signal stays as it is.)
+- `pipeline.publish_as_is`: use clips whose file exists on disk (same key), in index order,
+  instead of `storage_key` set. The "no clips" refusal is based on that too.
+- Frontend: the clip player and "Publish as it is" (button + "N clips" count) use `clip.file`.
+  Scene label: `storage_key` → "clip made"; no `storage_key` but `file` → "flagged for a
+  remake — the earlier version is shown"; neither → "clip still to make".
+- Tests: a clip with a file on disk but `storage_key = None` is returned with `file` set, and
+  publish-as-is stitches it. Update existing tests only where they assumed `storage_key`.
+
+### Manager decisions (Fix 1)
+- One small function, `pipeline.clip_file_key(storage, clip)`, says which clip file is on disk;
+  `GET /videos/{id}` and publish-as-is both use it.
+- The clip player's address carries `?v=<review round>`: a remake overwrites the same file, so
+  without it the page could keep playing the earlier version. Holds while a video has at most
+  one remake round.
+- The Retry hint adds "Clips flagged for a remake are made again", since the page now shows
+  them and Retry pays for them again. The help article says a flagged clip is joined as the
+  version already made.
+- Tests: `stopped_video` in `test_publish_as_is.py` gained `flagged=`; no existing test changed.
+  Declined review finding: folding the flagged publish cases into the existing success test.
+- The running app needs a restart to pick this up: the rebuilt page is served at once, but the
+  old server sends no `file`, so clip players stay hidden until the restart.
