@@ -12,8 +12,9 @@ from fastapi import APIRouter, Depends, Query
 from sqlmodel import Session, col, select
 
 from app import costs
+from app.agents import planner
 from app.db import get_session, get_settings
-from app.models import CostEvent
+from app.models import ApprovalMode, CostEvent, Pipeline, Visibility
 
 router = APIRouter()
 
@@ -24,12 +25,26 @@ def cost_estimate(
     every_days: int = Query(default=1, ge=1),
     videos_per_run: int = Query(default=1, ge=1),
     resolution: Literal["360p", "720p", "1080p", "4k"] = "1080p",
+    clip_seconds: int = Query(default=15, ge=3, le=15),
+    clip_buffer_pct: int = Query(default=10, ge=0, le=20),
+    keyframes: bool = False,
     session: Session = Depends(get_session),
 ) -> dict:
     settings = get_settings(session)
     per_video = costs.estimate_video_usd(
         settings, seconds, resolution
     ) + costs.estimate_image_usd(settings)
+    if keyframes:
+        # Two frame pictures per clip; the planner's count already
+        # uses the range capped at 10 s for smooth scenes. The recipe
+        # is transient (never saved): only its clip fields are read.
+        recipe = Pipeline(
+            name="", niche="", objective="", audience="", genre="", art_style="",
+            target_seconds=int(seconds), every_days=1, videos_per_run=1,
+            approval_mode=ApprovalMode.manual, visibility=Visibility.private,
+            clip_seconds=clip_seconds, clip_buffer_pct=clip_buffer_pct, keyframes=True,
+        )
+        per_video += 2 * planner.clip_count_for(recipe) * costs.estimate_image_usd(settings)
     # ponytail: a 30-day month — this is a planning estimate, not a bill.
     per_month = per_video * videos_per_run * (30 / every_days)
     return {"per_video_usd": per_video, "per_month_usd": per_month}

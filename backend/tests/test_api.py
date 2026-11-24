@@ -176,7 +176,7 @@ def test_old_database_gains_recipe_video_columns_and_planner_counts_clips(tmp_pa
     engine = create_engine(f"sqlite:///{tmp_path / 'old.db'}")
     SQLModel.metadata.create_all(engine)
     with engine.begin() as conn:  # the recipe table as it was before these columns
-        for column in ("video_resolution", "clip_seconds", "clip_buffer_pct"):
+        for column in ("video_resolution", "clip_seconds", "clip_buffer_pct", "keyframes"):
             conn.execute(text(f"ALTER TABLE pipeline DROP COLUMN {column}"))
         conn.execute(text(
             "INSERT INTO pipeline (name, niche, objective, audience, region_notes, genre, art_style,"
@@ -188,7 +188,10 @@ def test_old_database_gains_recipe_video_columns_and_planner_counts_clips(tmp_pa
     with Session(engine) as session:
         old = session.get(Pipeline, 1)
         assert (old.video_resolution, old.clip_seconds, old.clip_buffer_pct) == ("1080p", 15, 10)
+        assert old.keyframes is True  # smooth scenes arrive switched on
+        assert clip_range(old) == (10, 10)  # so the migrated recipe's clips stop at 10 s
 
+    old.keyframes = False  # the counts below describe the old, uncapped ranges
     old.target_seconds = 30
     assert "Use 2 scenes" in brief_prompt(old, [], [])
     assert clip_range(old) == (14, 15)  # 15 s ± 10%, never past the model's 15 s

@@ -160,12 +160,23 @@ def main() -> None:
     from fakes import PLAN, fake_analyst, fake_helper, fake_model, fake_text_agents
 
     # Fresh temp DB: first two made are 1 and 2; the clamp drops ids not offered, so safe with none.
+    # Start and end frames throughout, the last scene continuing the second,
+    # so a walkthrough shows the smooth-scenes pictures on the video page.
     practice_plan = {
         **PLAN,
         "scenes": [
-            {**PLAN["scenes"][0], "asset_ids": [1, 2], "speaker_id": 1},
-            {**PLAN["scenes"][1], "asset_ids": [1]},
-            *PLAN["scenes"][2:],
+            {**PLAN["scenes"][0], "asset_ids": [1, 2], "speaker_id": 1,
+             "start_frame": "An orange cartoon cat upside down above a sofa, wide shot, bright light.",
+             "end_frame": "The cat mid-air, beginning to twist its front half, teal background.",
+             "continues": False},
+            {**PLAN["scenes"][1], "asset_ids": [1],
+             "start_frame": "The cat mid-air with its front half twisted, medium shot.",
+             "end_frame": "The cat twisted upright, all four paws reaching down to land.",
+             "continues": False},
+            {**PLAN["scenes"][2],
+             "start_frame": "",
+             "end_frame": "The cat landed softly on all four paws, looking pleased, close shot.",
+             "continues": True},
         ],
     }
 

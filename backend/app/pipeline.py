@@ -31,6 +31,7 @@ from app.models import (
     Asset,
     Clip,
     Pipeline,
+    Settings,
     Stage,
     UnitKind,
     Video,
@@ -59,6 +60,34 @@ def _final_key(video_id: int) -> str:
 
 def _thumb_key(video_id: int) -> str:
     return f"videos/{video_id}/thumb.png"
+
+
+def _frame_key(video_id: int, index: int, which: str) -> str:
+    return f"videos/{video_id}/frame_{index}_{which}.png"
+
+
+def _scene(scenes: list, index: int) -> dict:
+    return (scenes[index] or {}) if index < len(scenes) else {}
+
+
+def clip_frame_keys(
+    storage: Storage, clip: Clip, scenes: list
+) -> tuple[str | None, str | None]:
+    """The clip's start and end frame keys when those files are on disk.
+
+    A continuing scene has no start file of its own: its start frame
+    is the previous scene's end file.
+    """
+    scene = _scene(scenes, clip.index)
+    if scene.get("continues") and clip.index > 0:
+        start = _frame_key(clip.video_id, clip.index - 1, "end")
+    else:
+        start = _frame_key(clip.video_id, clip.index, "start")
+    end = _frame_key(clip.video_id, clip.index, "end")
+    return (
+        start if storage.exists(start) else None,
+        end if storage.exists(end) else None,
+    )
 
 
 def _scene_assets(session: Session, scene: dict, practice: bool) -> list[Asset]:
@@ -132,6 +161,111 @@ def _ref_count(count: int) -> str:
     return f"{count} reference picture" + ("" if count == 1 else "s")
 
 
+def _frames_to_draw(
+    storage: Storage, video: Video, clips: list[Clip], scenes: list
+) -> list[tuple[int, str, str, str]]:
+    """Described frames not on disk yet, in clip order, start then end.
+
+    A continuing scene draws no start: it picks up the previous end,
+    which is drawn as that scene's end frame. Every other described
+    frame is drawn, end frames included — one may be the next start.
+    """
+    todo: list[tuple[int, str, str, str]] = []
+    for clip in clips:
+        scene = _scene(scenes, clip.index)
+        continues = bool(scene.get("continues")) and clip.index > 0
+        for which in ("start", "end"):
+            if which == "start" and continues:
+                continue
+            description = scene.get(f"{which}_frame") or ""
+            key = _frame_key(video.id, clip.index, which)
+            if description and not storage.exists(key):
+                todo.append((clip.index, which, key, description))
+    return todo
+
+
+async def _draw_frames(
+    session: Session,
+    video: Video,
+    config: Config,
+    settings: Settings,
+    storage: Storage,
+    *,
+    clip_count: int,
+    scenes: list,
+    style: str,
+    thumb_bytes: bytes,
+    todo: list[tuple[int, str, str, str]],
+) -> None:
+    """Draw each missing frame and record it, in the order given."""
+    for index, which, key, description in todo:
+        scene = _scene(scenes, index)
+        scene_assets = _scene_assets(session, scene, settings.practice_mode)
+        # The same picker the clips use; the picture call takes bytes only.
+        refs = [
+            data
+            for _, data in _clip_references(
+                storage, scene_assets, thumb_bytes, settings.practice_mode
+            )
+        ]
+        prompt = f"{style}\n\n{description}" if style else description
+        if scene_assets:
+            names = ", ".join(
+                f"{asset.name} ({asset.role})"
+                if asset.kind == "character" and asset.role
+                else asset.name
+                for asset in scene_assets
+            )
+            prompt += f"\n\nIn this picture: {names}."
+        made = await media.generate_image(
+            prompt, references=refs, settings=settings, config=config
+        )
+        storage.put(key, made.data)
+        costs.record(
+            session,
+            stage=Stage.frames,
+            model=settings.image_model,
+            reason=f"Clip {index + 1} of {clip_count} — {which} frame",
+            input_tokens=made.input_tokens,
+            units=made.units,
+            unit_kind=made.unit_kind,
+            free=settings.practice_mode,
+            video=video,
+        )
+
+
+def _frames_for_clip(storage: Storage, clip: Clip, scenes: list) -> tuple[bytes, ...]:
+    """The frame pictures this clip animates between, if it has a start.
+
+    No start frame means no frames at all (today's reference call);
+    over 10 s the video model takes the start frame only (§9).
+    """
+    start, end = clip_frame_keys(storage, clip, scenes)
+    if start is None:
+        return ()
+    frames = [storage.path(start).read_bytes()]
+    if end is not None and clip.seconds <= 10:
+        frames.append(storage.path(end).read_bytes())
+    return tuple(frames)
+
+
+def _character_faces(
+    storage: Storage, scene_assets: list[Asset], practice: bool
+) -> list[tuple[str, bytes]]:
+    """Appearance pictures for a clip made from frames: at most two
+    characters, named, and nothing else — the frames carry the rest."""
+    refs: list[tuple[str, bytes]] = []
+    for asset in scene_assets:
+        if asset.kind != "character":
+            continue
+        look = _picture_bytes(storage, asset.appearance_key, practice)
+        if look is not None:
+            refs.append((asset.name, look))
+        if len(refs) >= 2:
+            break
+    return refs
+
+
 def _clips(session: Session, video: Video) -> list[Clip]:
     return list(
         session.exec(
@@ -159,6 +293,12 @@ async def _plan(session: Session, video: Video, config: Config) -> VideoStatus:
     plan = await planner.plan_video(session, video, config)
     for old in _clips(session, video):
         session.delete(old)
+    # The new plan must never animate the old plan's frame pictures;
+    # old clip files are simply overwritten when the new clips are made.
+    storage = Storage(config.media_dir)
+    for key in storage.list(f"videos/{video.id}/"):
+        if key.rsplit("/", 1)[-1].startswith("frame_"):
+            storage.delete(key)
     video.title = plan.title
     video.plan = plan.model_dump()
     session.add(video)
@@ -173,8 +313,12 @@ async def _plan(session: Session, video: Video, config: Config) -> VideoStatus:
 
 async def _generate(session: Session, video: Video, config: Config) -> VideoStatus:
     # Snapshot, not the live row: commits in this pass would refresh it, so
-    # a switch flipped mid-pass must wait for the next pass.
-    settings = db.get_settings(session).model_copy()
+    # a switch flipped mid-pass must wait for the next pass. A video already
+    # marked practice keeps making practice media, whatever the switch says.
+    current = db.get_settings(session)
+    settings = current.model_copy(
+        update={"practice_mode": current.practice_mode or video.practice}
+    )
     recipe = session.get(Pipeline, video.pipeline_id)
     if recipe is None:
         raise RuntimeError("This video's recipe could not be found, so its clips cannot be made.")
@@ -190,13 +334,19 @@ async def _generate(session: Session, video: Video, config: Config) -> VideoStat
     thumb_key = _thumb_key(video.id)
     missing = [clip for clip in clips if clip.storage_key is None]
     thumb_missing = not storage.exists(thumb_key)
+    # Frames are drawn only while the recipe's switch is on; clips use
+    # whatever frame files are already on disk either way.
+    frames_todo = (
+        _frames_to_draw(storage, video, clips, scenes) if recipe.keyframes else []
+    )
     upcoming = 0.0
     if not settings.practice_mode:
         upcoming = costs.estimate_video_usd(
             settings, sum(c.seconds for c in missing), resolution
         )
-        if thumb_missing:
-            upcoming += costs.estimate_image_usd(settings)
+        pictures = (1 if thumb_missing else 0) + len(frames_todo)
+        if pictures:
+            upcoming += pictures * costs.estimate_image_usd(settings)
     costs.check_budget(session, video, upcoming_usd=upcoming)
     if settings.practice_mode and (missing or thumb_missing) and not video.practice:
         # This video's media is practice media from here on, whatever the
@@ -205,9 +355,9 @@ async def _generate(session: Session, video: Video, config: Config) -> VideoStat
         session.add(video)
         session.commit()
 
-    # Thumbnail first: every clip call gets it as a subject reference, so
-    # the clips look like one video. It is drawn from the looks the plan
-    # uses, so the cast and setting on the thumbnail match the clips.
+    # Thumbnail first: frame pictures and frame-less clip calls get it as
+    # a subject reference, so the clips look like one video. It is drawn
+    # from the looks the plan uses, so its cast and setting match the clips.
     if thumb_missing:
         thumb_refs = _thumbnail_references(session, storage, scenes, settings.practice_mode)
         thumb = await media.generate_image(
@@ -227,6 +377,15 @@ async def _generate(session: Session, video: Video, config: Config) -> VideoStat
         )
     thumb_bytes = storage.path(thumb_key).read_bytes()
 
+    # Every missing frame before the first clip, so each clip can
+    # animate from its start picture to its end picture.
+    if frames_todo:
+        await _draw_frames(
+            session, video, config, settings, storage,
+            clip_count=len(clips), scenes=scenes, style=style,
+            thumb_bytes=thumb_bytes, todo=frames_todo,
+        )
+
     for clip in missing:
         # The style bible rides along on every clip for a consistent look;
         # the stored prompt stays the scene prompt alone, so a remade clip
@@ -236,7 +395,7 @@ async def _generate(session: Session, video: Video, config: Config) -> VideoStat
         # index, not stored on the clip, so a remade clip keeps them even
         # though the reviewer replaced its visual prompt. Assets deleted
         # or no longer usable since planning are skipped silently.
-        scene = (scenes[clip.index] or {}) if clip.index < len(scenes) else {}
+        scene = _scene(scenes, clip.index)
         narration = scene.get("narration") or ""
         scene_assets = _scene_assets(session, scene, settings.practice_mode)
         cast = [asset for asset in scene_assets if asset.kind == "character"]
@@ -289,7 +448,20 @@ async def _generate(session: Session, video: Video, config: Config) -> VideoStat
                 prompt += f'\n\nNarration, spoken by {speaker.name}{described}: "{narration}"'
             else:
                 prompt += f'\n\nNarration: "{narration}"'
-        references = _clip_references(storage, scene_assets, thumb_bytes, settings.practice_mode)
+        # With a start frame on disk the clip animates between its
+        # frames, and only the characters' faces ride along; without
+        # one it is exactly the reference call it was before frames.
+        frames = _frames_for_clip(storage, clip, scenes)
+        if frames:
+            references = _character_faces(storage, scene_assets, settings.practice_mode)
+        else:
+            references = _clip_references(
+                storage, scene_assets, thumb_bytes, settings.practice_mode
+            )
+        reason = (
+            f"Clip {clip.index + 1} of {len(clips)} — {clip.seconds} s of video, "
+            f"{_ref_count(len(frames) + len(references))}"
+        )
         try:
             made = await media.generate_clip(
                 prompt,
@@ -298,6 +470,7 @@ async def _generate(session: Session, video: Video, config: Config) -> VideoStat
                 settings=settings,
                 config=config,
                 references=references,
+                frames=frames,
             )
         except media.PaidButNotDelivered as exc:
             # The clip was charged for but its file never arrived:
@@ -306,10 +479,7 @@ async def _generate(session: Session, video: Video, config: Config) -> VideoStat
                 session,
                 stage=Stage.video,
                 model=settings.video_model,
-                reason=(
-                    f"Clip {clip.index + 1} of {len(clips)} — {clip.seconds} s of video, "
-                    f"{_ref_count(len(references))} (paid for, but the file never arrived)"
-                ),
+                reason=f"{reason} (paid for, but the file never arrived)",
                 input_tokens=exc.input_tokens,
                 units=float(clip.seconds),
                 unit_kind=UnitKind.video_seconds,
@@ -338,11 +508,7 @@ async def _generate(session: Session, video: Video, config: Config) -> VideoStat
                     session,
                     stage=Stage.video,
                     model=settings.video_model,
-                    reason=(
-                        f"Clip {clip.index + 1} of {len(clips)} — {clip.seconds} s of video, "
-                        f"{_ref_count(len(references))} "
-                        "(paid for, but the voice-over could not be mixed in)"
-                    ),
+                    reason=f"{reason} (paid for, but the voice-over could not be mixed in)",
                     input_tokens=made.input_tokens,
                     units=made.units,
                     unit_kind=made.unit_kind,
@@ -359,10 +525,7 @@ async def _generate(session: Session, video: Video, config: Config) -> VideoStat
             session,
             stage=Stage.video,
             model=settings.video_model,
-            reason=(
-                f"Clip {clip.index + 1} of {len(clips)} — {clip.seconds} s of video, "
-                f"{_ref_count(len(references))}"
-            ),
+            reason=reason,
             input_tokens=made.input_tokens,
             units=made.units,
             unit_kind=made.unit_kind,

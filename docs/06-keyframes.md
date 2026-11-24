@@ -122,3 +122,68 @@ committed (recipe switch → practice video → scene shows start/end pictures).
 
 No paid calls. Finish: 10-line "Done" note here, then `hc send t5d "<5 lines>"`, including
 "restart the app" (new column, new API fields).
+
+## Manager decisions
+
+### Before the tests (interfaces both K1 workers build against)
+- The clip text is built in `media.generate_clip`, so `media.py` joins K1's files. It gains
+  `frames: Sequence[bytes] = ()` — the start frame, then the end frame when there is one.
+  With frames, `references` holds only the scene characters' appearance pictures (≤2), each
+  labelled with the character's name. The text names each picture's role in plain words
+  ("first frame", "last frame", the names) and does not call frames "reference pictures";
+  without frames it is exactly today's text. Practice mode ignores both, as today.
+- One helper in `pipeline.py` answers "which frame files does this clip have" (keys on disk, a
+  continuing scene's start = the previous end key). The clip call and `GET /videos/{id}` both
+  use it, like `clip_file_key`. Frame code stays in `pipeline.py` (the generate stage owns it),
+  as small helpers outside `_generate`.
+- A clip uses frames only when it has a start frame: no start (no description, or a continuing
+  scene whose previous end file is missing) → today's reference call. Over 10 s → start only.
+  Frames are drawn only while the recipe's switch is on; a clip uses whatever frame files are
+  on disk (already paid for), even if the switch was turned off after they were drawn.
+- Every described frame is drawn (an end frame may be the next scene's start). All missing
+  frames are drawn before the first clip, clip order, start then end.
+- Frame references = `_clip_references(...)` as is (bytes only, since `generate_image` takes bytes).
+- Off: the planner's instructions and brief are byte-for-byte today's. The output schema
+  still has the three new fields (one `Scene` model); they are cleared after the call when off.
+- `_plan`'s up-front reserve does not add frames (cents; the generate check covers them).
+- `tests/practice_server.py` (K1 coder): its scripted plan describes start and end frames and
+  has one continuing scene, so the K2 walk-through shows pictures. `tests/fakes.PLAN` stays
+  as it is, so existing engine tests draw no frames.
+- The recipe form's estimate is priced by the server (`GET /costs/estimate`; the browser keeps
+  no prices), so the frames part is K1's: the endpoint gains `clip_seconds` (default 15),
+  `clip_buffer_pct` (default 10) and `keyframes` (default false = today's answer). With
+  `keyframes=true` it adds 2 × `planner.clip_count_for(...)` (the capped range) × the image
+  price per video. `api/costs.py` joins K1's files. K2's `fetchEstimate` sends the three from
+  the form; its vitest checks they reach the query string.
+- Answers to the K1 tester's questions: re-planning deletes the old `frame_*` files only (old
+  clip rows go as today; their files are overwritten when the new clips are made). A clip over
+  10 s still gets its described end frame drawn (it may start the next scene); this only
+  happens to plans made before the switch. A continuing scene's own `start_frame` text is
+  ignored. The planner clamp also clears `continues` when the previous scene has no end-frame
+  description, so a continuing scene always has a start to pick up. A clip's cost reason
+  counts every picture sent, frames included ("4 reference pictures").
+- Two existing tests describe the old default and now pass `keyframes=False`:
+  `test_api` (old database gains recipe columns) and `test_assets` (prompt unchanged without
+  usable assets).
+- K2's walk-through ran on the K1 code in the working tree (tests green, before K1's review
+  fixes) instead of waiting for the K1 commit, so both reviews ran at the same time.
+
+### K1 — backend
+- A video already marked practice keeps making practice media (thumbnail, frames, clips) even
+  after practice mode is turned off, so Retry never pays for clips animated from stand-in
+  pictures. A real video is a new video. (Review finding.)
+- `plan_video` works from one snapshot of the recipe, so the brief and the clamps agree even
+  if the recipe is edited while the planner runs.
+- The image price is looked up only when there are pictures to draw, so a clip-only retry
+  never needs one.
+- The frame guidance is part of the brief, not the planner's fixed instructions: one agent
+  serves both, and the prompt with the switch off is unchanged.
+- `costs.py` needed no edit: `Stage.frames` lives in `models.py`, and recording and the
+  summary work for any stage.
+- The estimate prices frames from a transient `Pipeline` (never saved), so it reuses the
+  planner's clip count as is.
+- Declined review finding: grouping the frames to draw per scene (the grouped version came
+  out longer).
+- `pipeline.py` is 731 lines (568 before): the frame helpers sit beside the reference
+  helpers, outside `_generate`. Next clean-up if it grows: move scene assets, references and
+  frames into one `pictures.py`.

@@ -66,7 +66,8 @@ All tables have `id` (int, primary key) and `created_at`.
   `image_model`, `voice_model` (defaults below).
 - **Pipeline**: `name, niche, objective, audience, region_notes, genre, art_style,
   target_seconds, video_resolution="1080p", clip_seconds=15 (3-15), clip_buffer_pct=10 (0-20,
-  each clip may be that % shorter or longer), every_days, videos_per_run, approval_mode (manual|auto),
+  each clip may be that % shorter or longer), keyframes=True ("Smooth scenes": a start and end
+  picture per clip, so clips stop at 10 s), every_days, videos_per_run, approval_mode (manual|auto),
   auto_approve_score=8, visibility (private|unlisted|public), extra_notes, active,
   last_run_at`.
 - **Asset**: `pipeline_id, kind (character|environment), name, role, description,
@@ -83,7 +84,7 @@ All tables have `id` (int, primary key) and `created_at`.
 - **Lesson**: `pipeline_id, video_id (optional origin), text, source (analytics|you), active`.
 - **CostEvent**: `pipeline_id?, video_id?, stage, model, input_tokens, output_tokens,
   units, unit_kind (tokens|video_seconds|images|audio_seconds), cost_usd, reason`.
-  Stages: `planning, video, thumbnail, review, analytics, help, assets, voice`.
+  Stages: `planning, video, thumbnail, frames, review, analytics, help, assets, voice`.
 - **Snapshot**: `video_id, checkpoint_hours, views, likes, comments, avg_view_seconds?,
   avg_view_percent?, shares?, subscribers_gained?`.
 
@@ -111,7 +112,7 @@ current status, runs it, and saves. The stage function returns the next status.
 | Status | Stage function | Next |
 |---|---|---|
 | `queued` | `plan` — planner agent → `Video.plan`, `title`, one `Clip` row per scene | `generating` |
-| `generating` | `generate` — every clip without a `storage_key`, thumbnail if missing, then stitch | `reviewing` |
+| `generating` | `generate` — thumbnail if missing, start/end frames if missing, every clip without a `storage_key`, then stitch | `reviewing` |
 | `reviewing` | `review` — reviewer agent watches `final.mp4` | `generating` if clips were flagged and `review_rounds < 1`; else `approved` if the pipeline auto-approves and the score is high enough; else `awaiting_approval` |
 | `awaiting_approval` | — waits for the human | `approved` / `rejected` |
 | `approved` | `publish` — set `publishing`, commit, upload, store `youtube_id` | `published` |
@@ -124,7 +125,8 @@ Terminal or resting: `published`, `rejected`, `failed`, `archived`.
   with "The upload was interrupted. Check your YouTube channel; if the video is not there,
   press Retry." (Y2). `# ponytail:` we do not query YouTube to auto-resolve this.
 - Before `plan`, `generate` and `review`: `costs.check_budget(video, upcoming_usd)` (C3).
-  For `generate`, `upcoming_usd` = missing clip seconds × the video price.
+  For `generate`, `upcoming_usd` = missing clip seconds × the video price, plus the
+  thumbnail and any missing frame pictures × the image price.
 
 ## The worker loop (`scheduler.py`)
 
@@ -158,15 +160,21 @@ purpose-built prompt:
 
 | Agent | Sees | Returns |
 |---|---|---|
-| planner | The pipeline brief rendered as ~15 lines · usable characters/settings, if any · up to 10 active lessons (you-sourced first) · the last 15 titles · allowed clip durations | `VideoPlan`: `title, hook, description, tags, style_bible, thumbnail_prompt, scenes[{prompt, seconds, narration, asset_ids, speaker_id}]` |
+| planner | The pipeline brief rendered as ~15 lines · usable characters/settings, if any · up to 10 active lessons (you-sourced first) · the last 15 titles · allowed clip durations | `VideoPlan`: `title, hook, description, tags, style_bible, thumbnail_prompt, scenes[{prompt, seconds, narration, asset_ids, speaker_id, start_frame, end_frame, continues}]` |
 | reviewer | The stitched video · the plan's title, hook and scene list with timestamps | `Review`: `score (1–10), summary, bad_clips[{index, problem, better_prompt}]` |
 | analyst | A compact table of the pipeline's last ≤20 published videos (title, hook, seconds, views, likes, avg % viewed, your rating) · current lessons | `lessons_to_add[]`, `lesson_ids_to_retire[]` |
 | helper.ask | The question · the 5 best-matching help articles · a 5-line app state summary | A short plain-language answer |
 | helper.suggest | One sentence from the user · the preset names | A filled-in pipeline form |
 
 `style_bible` (a few sentences describing look, palette, character) is prepended to every
-clip prompt — that is how clips stay visually consistent. The thumbnail is generated first and
-passed to every clip call as a subject reference image (research §1) for the same reason.
+clip prompt — that is how clips stay visually consistent. The thumbnail is generated first.
+Without start and end frames, it is passed to every clip call as a subject reference image
+(research §1), with the scene's character and setting pictures, for the same reason.
+With smooth scenes on, each clip's start and end frame pictures are drawn next (stage `frames`),
+using those same references and the thumbnail; the clip itself then receives only its frame
+pictures and up to two character appearance pictures, and animates between the frames.
+When the previous scene's end picture is on disk, a scene that `continues` uses it as its start
+frame, so the two clips join without a jump (docs/06-keyframes.md).
 Clips are independent calls of 3–15 whole seconds each (the model's limit), so a 60 s Short is
 four or more clips. We do not use the model's "extend" feature: separate clips are simpler to
 retry and to regenerate one at a time.
@@ -174,8 +182,8 @@ retry and to regenerate one at a time.
 ## Media (`media.py`) and practice mode
 
 ```python
-async def generate_clip(prompt: str, seconds: int, *, references, settings) -> MediaResult  # bytes + units + input tokens
-async def generate_image(prompt: str, *, references=(), settings) -> MediaResult  # thumbnails and asset pictures
+async def generate_clip(prompt: str, seconds: int, *, references, frames=(), settings) -> MediaResult  # bytes + units + input tokens
+async def generate_image(prompt: str, *, references=(), settings) -> MediaResult  # thumbnails, frames and asset pictures
 ```
 
 Both real versions use the Interactions API (`client.interactions.create`, research §1–2),
@@ -196,7 +204,8 @@ whatever the switch says now, so its coloured clips never reach YouTube.
 One small class, S3-shaped on purpose so an R2 / S3 version is a drop-in later (S1):
 `put(key, data)`, `path(key)`, `exists(key)`, `delete(key)`, `list(prefix)`, `size(prefix)`.
 Keys: `videos/{video_id}/clip_{index}.mp4`, `videos/{video_id}/final.mp4`,
-`videos/{video_id}/thumb.png`, `assets/{asset_id}/appearance.png` / `style.png` /
+`videos/{video_id}/thumb.png`, `videos/{video_id}/frame_{index}_start.png` / `_end.png`,
+`assets/{asset_id}/appearance.png` / `style.png` /
 `voice.wav` (`-practice` before the extension when made in practice mode). Reject any
 key that resolves outside the media folder. Retention never deletes under `assets/`.
 No interface class — there is one implementation.
@@ -224,7 +233,7 @@ GET  /pipelines       POST /pipelines        GET|PUT|DELETE /pipelines/{id}  (GE
 POST /pipelines/{id}/assets  → Asset (201)   PUT|DELETE /assets/{id}   POST /assets/{id}/make/{aspect}
 POST /pipelines/suggest   {description}  → pipeline fields (not saved)
 POST /pipelines/{id}/run  {count:1..3, is_test}  → queued videos
-GET  /videos?pipeline_id=&status=    GET /videos/{id}  → video + clips + cost events + snapshots
+GET  /videos?pipeline_id=&status=    GET /videos/{id}  → video + clips (each with file, start_frame, end_frame keys or null) + cost events + snapshots
 POST /videos/{id}/approve | /reject {reason?} | /retry | /feedback {rating, note?}
 DELETE /videos/{id}
 GET  /media/{key}                    file from storage (FileResponse)

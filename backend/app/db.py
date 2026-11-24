@@ -19,6 +19,7 @@ _NEW_COLUMNS = {
         "video_resolution": "VARCHAR NOT NULL DEFAULT '1080p'",
         "clip_seconds": "INTEGER NOT NULL DEFAULT 15",
         "clip_buffer_pct": "INTEGER NOT NULL DEFAULT 10",
+        "keyframes": "BOOLEAN NOT NULL DEFAULT 1",
     },
     "video": {
         "practice": "BOOLEAN NOT NULL DEFAULT 0",

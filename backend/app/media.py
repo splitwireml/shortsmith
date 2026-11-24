@@ -193,20 +193,38 @@ async def generate_clip(
     settings: Settings,
     config: Config,
     references: list[tuple[str, bytes]] | tuple[tuple[str, bytes], ...] = (),
+    frames: Sequence[bytes] = (),
 ) -> MediaResult:
     """One clip of `seconds` seconds.
 
-    `references` are (label, PNG bytes) subject references, sent first
-    and then named in order in the text part, as the Omni guide asks
-    (research §1, §8): each input's role in plain words.
+    `frames` are PNG bytes: the start frame, then the end frame when
+    there is one. `references` are (label, PNG bytes) subject
+    references. Every picture is sent first and then named in order
+    in the text part, as the Omni guide asks (research §1, §8–9):
+    each input's role in plain words.
     """
     if not 3 <= seconds <= 15:
         raise RuntimeError("A clip must be between 3 and 15 seconds long.")
     if settings.practice_mode:
         data = await asyncio.to_thread(_practice_clip, prompt, seconds)
         return MediaResult(data=data, units=float(seconds), unit_kind=UnitKind.video_seconds)
-    if not references:
-        ask: str | list = prompt
+    if frames:
+        if len(frames) > 1:
+            words = (
+                "Picture 1 is the first frame of this clip and picture 2 is its "
+                "last frame: animate smoothly from the first to the last."
+            )
+        else:
+            words = "Picture 1 is the first frame of this clip: animate smoothly from it."
+        for i, (label, _) in enumerate(references):
+            words += f" Picture {len(frames) + i + 1} shows {label}, so they keep their face."
+        ask: str | list = [
+            *(_image_part(data) for data in frames),
+            *(_image_part(data) for _, data in references),
+            {"type": "text", "text": f"{words}\n\n{prompt}"},
+        ]
+    elif not references:
+        ask = prompt
     else:
         named = " ".join(f"{i + 1}. {label}." for i, (label, _) in enumerate(references))
         ask = [
@@ -260,7 +278,7 @@ async def generate_image(
     settings: Settings,
     config: Config,
 ) -> MediaResult:
-    """One vertical picture (PNG bytes): a thumbnail or an asset aspect.
+    """One vertical picture (PNG bytes): a thumbnail, a frame or an asset aspect.
 
     `references` are PNG bytes sent before the prompt so the new
     picture matches them (research §2).

@@ -304,7 +304,7 @@ def test_make_voice_stores_id_and_sample_and_replaces_the_old_one(client, sessio
 
 @pytest.mark.parametrize("assets", ["none", "unusable"])
 def test_planner_prompt_is_unchanged_without_usable_assets(session, config, assets):
-    recipe = make_pipeline(session, extra_notes="Keep it upbeat.")
+    recipe = make_pipeline(session, extra_notes="Keep it upbeat.", keyframes=False)
     session.add(Lesson(pipeline_id=recipe.id, text="Open on the punchline.", source="you"))
     session.add(Video(pipeline_id=recipe.id, status="published", title="The Moon is drifting away"))
     session.commit()

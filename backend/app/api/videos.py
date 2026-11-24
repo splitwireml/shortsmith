@@ -75,11 +75,19 @@ def get_video(video_id: int, request: Request, session: Session = Depends(get_se
         select(Snapshot).where(Snapshot.video_id == video.id).order_by(col(Snapshot.id))
     ).all()
     storage = Storage(request.app.state.config.media_dir)
+    scenes = (video.plan or {}).get("scenes") or []
     # `file` is what is on disk; `storage_key` stays the remake signal (Fix 1).
-    clip_rows = [
-        {**clip.model_dump(mode="json"), "file": pipeline.clip_file_key(storage, clip)}
-        for clip in clips
-    ]
+    clip_rows = []
+    for clip in clips:
+        start_frame, end_frame = pipeline.clip_frame_keys(storage, clip, scenes)
+        clip_rows.append(
+            {
+                **clip.model_dump(mode="json"),
+                "file": pipeline.clip_file_key(storage, clip),
+                "start_frame": start_frame,
+                "end_frame": end_frame,
+            }
+        )
     return {
         **video.model_dump(mode="json"),
         "clips": clip_rows,

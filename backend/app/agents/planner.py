@@ -22,6 +22,9 @@ class Scene(BaseModel):
     narration: str = ""
     asset_ids: list[int] = Field(default_factory=list)  # characters/settings shown
     speaker_id: int | None = None  # the character who speaks the narration
+    start_frame: str = ""  # the scene's first moment as one still picture
+    end_frame: str = ""  # the scene's last moment as one still picture
+    continues: bool = False  # starts exactly where the previous scene ended
 
 
 class VideoPlan(BaseModel):
@@ -54,12 +57,16 @@ def clip_range(pipeline: Pipeline) -> tuple[int, int]:
     """Shortest and longest clip allowed: the recipe's clip length ± its buffer.
 
     Whole seconds inside the buffer, and never outside the 3-15 s the
-    video model can make.
+    video model can make. With start and end frames a clip is at most
+    10 s (research §9), so the whole range stops there.
     """
     base, pct = pipeline.clip_seconds, pipeline.clip_buffer_pct
     shortest = -(-base * (100 - pct) // 100)  # ceiling, in whole numbers
     longest = base * (100 + pct) // 100
-    return max(3, shortest), min(15, longest)
+    longest = min(15, longest)
+    if pipeline.keyframes:
+        longest = min(10, longest)
+    return min(max(3, shortest), longest), longest
 
 
 def clip_count_for(pipeline: Pipeline) -> int:
@@ -135,10 +142,19 @@ def brief_prompt(
     lines += [
         "",
         f"Use {clip_count} scenes. Each scene is one clip of about "
-        f"{pipeline.clip_seconds} seconds: any whole number from {shortest} to "
+        f"{min(pipeline.clip_seconds, longest)} seconds: any whole number from {shortest} to "
         f"{longest}, chosen to suit the scene. Together they should come close "
         "to the target length.",
     ]
+    if pipeline.keyframes:
+        lines += [
+            "For each scene, also describe its start frame and its end frame: the "
+            "scene's first and last moment, each as one still picture (who is where, "
+            "pose, framing and light — the same characters and setting as the scene). "
+            "Set continues when a scene picks up exactly where the previous scene "
+            "ended, with no cut; then its start_frame may be empty, because that "
+            "start is the previous scene's end frame.",
+        ]
     return "\n".join(lines)
 
 
@@ -146,6 +162,7 @@ async def plan_video(session: Session, video: Video, config: Config) -> VideoPla
     pipeline = session.get(Pipeline, video.pipeline_id)
     if pipeline is None:
         raise RuntimeError("This video's recipe could not be found, so it cannot be planned.")
+    pipeline = pipeline.model_copy()  # snapshot: a mid-plan recipe edit waits for the next plan
     # The user's own lessons first, newest first inside each group.
     lessons = list(
         session.exec(
@@ -183,8 +200,23 @@ async def plan_video(session: Session, video: Video, config: Config) -> VideoPla
     shortest, longest = clip_range(pipeline)
     for scene in plan.scenes:
         scene.seconds = min(max(scene.seconds, shortest), longest)
+    _clamp_scene_frames(plan, pipeline)
     _clamp_scene_assets(plan, offered, settings.practice_mode)
     return plan
+
+
+def _clamp_scene_frames(plan: VideoPlan, pipeline: Pipeline) -> None:
+    """Frames only exist when the recipe asks for them, and a scene can
+    only continue from a previous end frame that was described."""
+    if not pipeline.keyframes:
+        for scene in plan.scenes:
+            scene.start_frame = ""
+            scene.end_frame = ""
+            scene.continues = False
+        return
+    for index, scene in enumerate(plan.scenes):
+        if index == 0 or (scene.continues and not plan.scenes[index - 1].end_frame):
+            scene.continues = False
 
 
 def _clamp_scene_assets(plan: VideoPlan, offered: list[Asset], practice_mode: bool) -> None:

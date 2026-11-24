@@ -33,6 +33,7 @@ class Stage(str, Enum):
     planning = "planning"
     video = "video"
     thumbnail = "thumbnail"
+    frames = "frames"
     review = "review"
     analytics = "analytics"
     help = "help"
@@ -108,6 +109,7 @@ class PipelineBase(SQLModel):
     video_resolution: Literal["360p", "720p", "1080p", "4k"] = Field(default="1080p", sa_type=String)
     clip_seconds: int = Field(default=15, ge=3, le=15)  # the video model makes 3-15 s per clip
     clip_buffer_pct: int = Field(default=10, ge=0, le=20)  # each clip may be this % shorter or longer
+    keyframes: bool = True  # "Smooth scenes": draw a start and end picture for every clip
 
 
 class Pipeline(PipelineBase, table=True):
