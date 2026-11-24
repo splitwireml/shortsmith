@@ -258,3 +258,45 @@ video_id = resp["id"]
 ## 7. UNCONFIRMED list (all flagged inline above)
 
 (1) Our key's access to `gemini-omni-1.2-flash`, and whether `gemini-omni-flash-preview` (documented shut down, yet listed for our key) still works. (2) Omni via `generateContent`; Omni with `background=True`; Omni latency. (3) Billing basis of Omni extension turns and thinking tokens on Omni calls. (4) Live `gemini-nano-banana-2.1` call through Pydantic AI `ImageGenerator`. (5) Inline video limit (20 MB vs 100 MB) and video token rate (~100/s vs 263/s) — docs contradict themselves. (6) Any effect of `#Shorts`; classification of API uploads beyond the Help Center rule. (7) API equivalent of "Stayed to watch"; hour-level Shorts curves. (8) OAuth "In production" without verification for a single-user local app.
+
+## 8. Assets: reference pictures, designed voices, speech (verified 2026-11-24, docs only, no paid calls)
+
+Sources: [omni](https://aistudio.google.com/docs/omni.md) (Subject reference, Limitations), [voice-design](https://aistudio.google.com/docs/voice-design.md), [voices create](https://aistudio.google.com/api-reference/voices/create-voice.md), [speech-generation](https://aistudio.google.com/docs/speech-generation.md), [pricing](https://aistudio.google.com/docs/pricing.md#gemini-3.8-flash-tts).
+
+- **Omni references:** ≤6 images per request across all durations, ≤3 per character, ≤2 characters; works for generate, edit and prompt-based extend. Inline `{"type": "image", "data": b64, "mime_type": "image/png"}` parts before the text part (§1). Describe each input's role in plain words.
+- **Omni has no audio input:** "Uploading audio inputs or audio references is unsupported in the current version of the API." "Voice editing is not supported." A designed voice cannot be passed to Omni; voices reach a video only as separately generated speech mixed in with ffmpeg.
+- **Pictures have no lasting Google id:** Files API uploads live 48 h (§3). Keep pictures in our storage and send inline.
+- **Designed voice** (Voices API, Beta, `/v1beta/voices`; installed `google-genai` 2.34.0 has `client.voices` and `client.aio.voices` with `create/get/list/delete`; docs need ≥2.25.0). Docs build the client with `http_options={"api_version": "v1beta"}`.
+  ```python
+  voice = await client.aio.voices.create(
+      store=True,                      # REQUIRED true for "prompted" (else INVALID_ARGUMENT)
+      voice={
+          "model": "gemini-3.8-flash-tts",   # optional; service default otherwise
+          "type": "prompted",
+          "display_name": "Mira",
+          "language_code": "en-US",
+          "gender": "female",                # optional; docs examples use "male"/"female"
+          "prompted": {"input": "A warm, curious young woman with a light Irish accent."},
+      },
+  )
+  voice.id                          # "voice_…" — persistent, 1-year TTL, 200 stored voices per project
+  voice.sample_audio.data           # base64 WAV preview (audio/wav), only on create/get for prompted voices
+  await client.aio.voices.delete(id=voice.id)
+  ```
+  Put lasting traits (age, gender, timbre, accent) in the voice prompt; use `speech_metadata.style` for per-line emotion. 1–2 sentences.
+- **Speech with that voice** (Interactions, `gemini-3.8-flash-tts`):
+  ```python
+  interaction = await client.aio.interactions.create(
+      model="gemini-3.8-flash-tts",
+      input=[{"type": "user_input", "content": [{
+          "type": "text", "text": "The line to say.",
+          "annotations": [{"type": "speech_metadata", "style": "warm and curious"}],  # optional
+      }]}],
+      response_format={"type": "audio"},
+      generation_config={"speech_config": [{"voice": voice_id}]},
+  )
+  wav = base64.b64decode(interaction.output_audio.data)
+  ```
+  Unary output is a complete WAV with RIFF header: 24 kHz, mono, 16-bit PCM (stdlib `wave` reads its length).
+- **Prices** (`gemini-3.8-flash-tts`, paid tier): input $0.50/1M text through 2026-12-31, **$1.00 from 2027-01-01**; output $9.00/1M audio (= $0.00225 per 10 s) through 2026-12-31, **$18.00/1M from 2027-01-01** (= $0.0045 per 10 s) → 25 audio tokens per second. Use the 2027 rates.
+- UNCONFIRMED: whether `voices.create` itself is billed (docs and pricing page are silent); exact Python kwargs of the SDK's `voices.create` (generated `*args/**kwargs` wrapper — the docs' Python example above is the shape); whether the `"gender"` field is required.
