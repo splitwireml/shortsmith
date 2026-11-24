@@ -246,3 +246,26 @@ Finish: append a 10-line "Done" note here (what works, what is UNCONFIRMED until
 use, decisions), then `hc send t5d "<5 lines>"`. Say the running app needs a restart (new tables,
 new API fields; `pnpm build` swaps the page at once). Message `t5d` earlier only if the feature
 is impossible as specified.
+
+## Manager decisions
+
+### A1 — assets backend
+- Renaming `generate_thumbnail` to `generate_image` touched the tests that patch it
+  (`test_engine`, `test_media`, `test_publish_as_is`, `test_real_run`) and
+  `tests/practice_server.py`, outside the A1 file list. `scripts/real_run.py` follows the
+  `estimate_thumbnail_usd` → `estimate_image_usd` rename (it prices asset pictures too).
+- `tests/test_real_run.py` no longer depends on port 8484: with the owner's app running there,
+  4 tests failed ("appears to be running"). Its fixture stubs `_app_is_running` to False; the
+  refusal test stubs it to True.
+- `tests/practice_server.py` stubs the voice calls like the media calls and takes
+  `PRACTICE_PORT` (default 8484), so a walk-through can run beside the owner's app.
+- `voice_model` is editable through `PUT /settings` like the other models (same priced-model check).
+- At render time, assets deleted or not ready in the current mode are skipped (pictures, cast
+  names, speaker line). Switching "Used in new videos" off does not change a video already
+  planned: it only decides what the planner is offered.
+- Asset ids are never reused (`sqlite_autoincrement`), so a saved plan cannot point at a newer
+  character after a delete.
+- A clip paid for but never delivered also records its reference-picture input tokens.
+- `TEXT_RESERVE_USD` moved to `costs.py` (assets and the pipeline both use it).
+- Declined review finding: a lock so two Make clicks at the same moment cannot both pass the
+  monthly budget check (one local user; cents).

@@ -40,8 +40,14 @@ def real_run():
 
 
 @pytest.fixture
-def fakes(monkeypatch, config, session):
-    """Paid media, stitching and YouTube replaced; a fake token file in the temp data folder."""
+def fakes(monkeypatch, config, session, real_run):
+    """Paid media, stitching and YouTube replaced; a fake token file in the temp data folder.
+
+    The app is also pretended not to be running, so the owner's open
+    app on 127.0.0.1:8484 cannot refuse runs that are about something
+    else; the refusal test stubs it back to running.
+    """
+    monkeypatch.setattr(real_run, "_app_is_running", lambda: False)
     config.youtube_token_path.write_text('{"token": "fake-test-token"}')
     spy = SimpleNamespace(clips=[], uploads=[], stats=[], fail_clips=False)
 
@@ -68,7 +74,7 @@ def fakes(monkeypatch, config, session):
         return dict(STATS)
 
     monkeypatch.setattr(media, "generate_clip", clip)
-    monkeypatch.setattr(media, "generate_thumbnail", thumbnail)
+    monkeypatch.setattr(media, "generate_image", thumbnail)
     monkeypatch.setattr(stitch, "stitch", stitched)
     monkeypatch.setattr(youtube, "upload", upload)
     monkeypatch.setattr(youtube, "set_thumbnail", lambda *args, **kwargs: None)
@@ -189,25 +195,10 @@ def test_refuses_after_an_uncertain_upload_attempt(real_run, fakes, config, sess
     assert practice_mode(session) is True
 
 
-def test_refuses_while_the_app_is_running(real_run, fakes, config, session, capsys):
-    import socket
-
-    listener = None
-    try:
-        listener = socket.socket()
-        # Without this, bind fails for ~30 s after the app stops (TIME_WAIT)
-        # and the test would find nothing answering on the port.
-        listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        listener.bind(("127.0.0.1", 8484))
-        listener.listen(1)
-    except OSError:
-        listener = None  # something already answers there; same refusal applies
-    try:
-        with fake_text_agents(plan=TWO_SCENES) as calls:
-            assert call(real_run.main, config) != 0
-    finally:
-        if listener is not None:
-            listener.close()
+def test_refuses_while_the_app_is_running(real_run, fakes, config, session, capsys, monkeypatch):
+    monkeypatch.setattr(real_run, "_app_is_running", lambda: True)
+    with fake_text_agents(plan=TWO_SCENES) as calls:
+        assert call(real_run.main, config) != 0
     out = capsys.readouterr()
     assert (out.out + out.err).strip(), "refusal must say why"
     assert (calls["planner"], fakes.uploads) == ([], [])

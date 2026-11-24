@@ -3,7 +3,7 @@
 Interface choices where docs/02-architecture.md is silent:
 - `await pipeline.advance(session, video, config)` runs one stage, saves, and never raises
   (a failing stage leaves the video `failed`).
-- The pipeline calls `media.generate_clip` / `media.generate_thumbnail` through the module,
+- The pipeline calls `media.generate_clip` / `media.generate_image` through the module,
   so a test can wrap them.
 - Clip.index is 0-based (keys look like `clip_0.mp4`); the reviewer's bad_clips use it.
 """
@@ -77,7 +77,7 @@ def probe(path) -> dict:
 def media_calls(monkeypatch):
     """Counts media calls (practice versions still run). Prompt fragments in `fail` fail once."""
     spy = SimpleNamespace(clips=[], thumbnails=0, fail=set())
-    real_clip, real_thumbnail = media.generate_clip, media.generate_thumbnail
+    real_clip, real_thumbnail = media.generate_clip, media.generate_image
 
     async def clip(*args, **kwargs):
         prompt = args[0] if args else kwargs["prompt"]
@@ -92,7 +92,7 @@ def media_calls(monkeypatch):
         return await real_thumbnail(*args, **kwargs)
 
     monkeypatch.setattr(media, "generate_clip", clip)
-    monkeypatch.setattr(media, "generate_thumbnail", thumbnail)
+    monkeypatch.setattr(media, "generate_image", thumbnail)
     return spy
 
 
@@ -291,7 +291,7 @@ def test_paid_but_not_delivered_clip_is_still_recorded(session, config, monkeypa
             "The video service could not finish this clip. Press Retry to try again."
         )
 
-    monkeypatch.setattr(media, "generate_thumbnail", thumbnail)
+    monkeypatch.setattr(media, "generate_image", thumbnail)
     monkeypatch.setattr(media, "generate_clip", clip)
 
     with fake_text_agents():
@@ -324,7 +324,7 @@ def test_over_the_per_video_cap_fails_before_generating(session, config, media_c
         raise AssertionError("Media must not be generated when the video is over its cap.")
 
     monkeypatch.setattr(media, "generate_clip", forbidden)
-    monkeypatch.setattr(media, "generate_thumbnail", forbidden)
+    monkeypatch.setattr(media, "generate_image", forbidden)
 
     with fake_text_agents():
         advance_until_rest(session, video, config)
@@ -379,7 +379,7 @@ def test_a_video_made_with_practice_off_is_not_practice(
         clips_saw_practice.append(kwargs["settings"].practice_mode)
         return media.MediaResult(data=b"fake-mp4", units=3.0, unit_kind=UnitKind.video_seconds)
 
-    monkeypatch.setattr(media, "generate_thumbnail", thumbnail)
+    monkeypatch.setattr(media, "generate_image", thumbnail)
     monkeypatch.setattr(media, "generate_clip", clip)
     monkeypatch.setattr(stitch, "stitch", lambda paths, out, resolution: out.write_bytes(b"final"))
     video = queue_video(session, make_pipeline(session))

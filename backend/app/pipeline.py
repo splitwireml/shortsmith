@@ -21,16 +21,20 @@ from datetime import UTC, datetime
 
 from sqlmodel import Session, col, select
 
-from app import costs, db, media, stitch, youtube
+from app import assets, costs, db, media, stitch, youtube
 from app.agents import planner, reviewer
 from app.config import Config
-from app.models import ApprovalMode, Clip, Pipeline, Stage, UnitKind, Video, VideoStatus
+from app.models import (
+    ApprovalMode,
+    Asset,
+    Clip,
+    Pipeline,
+    Stage,
+    UnitKind,
+    Video,
+    VideoStatus,
+)
 from app.storage import Storage
-
-# ponytail: flat reserve for one text call (planning, review). The
-# real token cost is cents and unknowable before the call, so reserve
-# a dime instead of estimating.
-TEXT_RESERVE_USD = 0.10
 
 
 def _clip_key(video_id: int, index: int) -> str:
@@ -55,6 +59,77 @@ def _thumb_key(video_id: int) -> str:
     return f"videos/{video_id}/thumb.png"
 
 
+def _scene_assets(session: Session, scene: dict, practice: bool) -> list[Asset]:
+    """The assets a planned scene names that are still usable, in plan order.
+
+    Deleted and no-longer-ready assets are skipped silently (the plan
+    may predate a remake or the practice switch). `active` is not
+    checked here: that toggle gates new planning, not rendering a
+    video that was already planned with the asset.
+    """
+    found = []
+    for asset_id in scene.get("asset_ids") or []:
+        asset = session.get(Asset, asset_id)
+        if asset is not None and assets.is_ready(asset, practice):
+            found.append(asset)
+    return found
+
+
+def _picture_bytes(storage: Storage, key: str | None, practice: bool) -> bytes | None:
+    """A usable picture's bytes, or None: unusable and missing both skip."""
+    usable = assets.usable_picture_key(key, practice)
+    if usable is None or not storage.exists(usable):
+        return None
+    return storage.path(usable).read_bytes()
+
+
+def _thumbnail_references(
+    session: Session, storage: Storage, scenes: list, practice: bool
+) -> list[bytes]:
+    """Looks the plan uses, first scene first, each asset once, at most 6."""
+    refs: list[bytes] = []
+    seen: set[int] = set()
+    for scene in scenes:
+        for asset in _scene_assets(session, scene or {}, practice):
+            if asset.id in seen:
+                continue
+            seen.add(asset.id)
+            data = _picture_bytes(storage, asset.appearance_key, practice)
+            if data is not None:
+                refs.append(data)
+            if len(refs) >= 6:
+                return refs
+    return refs
+
+
+def _clip_references(
+    storage: Storage, scene_assets: list[Asset], thumb_bytes: bytes, practice: bool
+) -> list[tuple[str, bytes]]:
+    """References for one clip: cast looks, the setting, then the thumbnail."""
+    refs: list[tuple[str, bytes]] = []
+    for asset in scene_assets:
+        if asset.kind != "character":
+            continue
+        look = _picture_bytes(storage, asset.appearance_key, practice)
+        if look is not None:
+            refs.append((f"{asset.name} — how they look", look))
+        style = _picture_bytes(storage, asset.style_key, practice)
+        if style is not None:
+            refs.append((f"{asset.name} — their outfit and style", style))
+    for asset in scene_assets:
+        if asset.kind != "environment":
+            continue
+        look = _picture_bytes(storage, asset.appearance_key, practice)
+        if look is not None:
+            refs.append((f"The setting: {asset.name}", look))
+    # Omni takes at most 6; the thumbnail always keeps the last place.
+    return refs[:5] + [("This video's thumbnail, for the overall look", thumb_bytes)]
+
+
+def _ref_count(count: int) -> str:
+    return f"{count} reference picture" + ("" if count == 1 else "s")
+
+
 def _clips(session: Session, video: Video) -> list[Clip]:
     return list(
         session.exec(
@@ -71,11 +146,11 @@ async def _plan(session: Session, video: Video, config: Config) -> VideoStatus:
     settings = db.get_settings(session)
     recipe = session.get(Pipeline, video.pipeline_id)
     if settings.practice_mode:
-        upcoming = TEXT_RESERVE_USD
+        upcoming = costs.TEXT_RESERVE_USD
     elif recipe is not None:
         upcoming = costs.estimate_video_usd(
             settings, recipe.target_seconds, recipe.video_resolution
-        ) + costs.estimate_thumbnail_usd(settings)
+        ) + costs.estimate_image_usd(settings)
     else:
         upcoming = 0.0
     costs.check_budget(session, video, upcoming_usd=upcoming)
@@ -119,7 +194,7 @@ async def _generate(session: Session, video: Video, config: Config) -> VideoStat
             settings, sum(c.seconds for c in missing), resolution
         )
         if thumb_missing:
-            upcoming += costs.estimate_thumbnail_usd(settings)
+            upcoming += costs.estimate_image_usd(settings)
     costs.check_budget(session, video, upcoming_usd=upcoming)
     if settings.practice_mode and (missing or thumb_missing) and not video.practice:
         # This video's media is practice media from here on, whatever the
@@ -129,15 +204,20 @@ async def _generate(session: Session, video: Video, config: Config) -> VideoStat
         session.commit()
 
     # Thumbnail first: every clip call gets it as a subject reference, so
-    # the clips look like one video.
+    # the clips look like one video. It is drawn from the looks the plan
+    # uses, so the cast and setting on the thumbnail match the clips.
     if thumb_missing:
-        thumb = await media.generate_thumbnail(thumb_prompt, settings=settings, config=config)
+        thumb_refs = _thumbnail_references(session, storage, scenes, settings.practice_mode)
+        thumb = await media.generate_image(
+            thumb_prompt, references=thumb_refs, settings=settings, config=config
+        )
         storage.put(thumb_key, thumb.data)
         costs.record(
             session,
             stage=Stage.thumbnail,
             model=settings.image_model,
-            reason="Thumbnail picture",
+            reason="Thumbnail picture" + (f", {_ref_count(len(thumb_refs))}" if thumb_refs else ""),
+            input_tokens=thumb.input_tokens,
             units=thumb.units,
             unit_kind=thumb.unit_kind,
             free=settings.practice_mode,
@@ -150,14 +230,40 @@ async def _generate(session: Session, video: Video, config: Config) -> VideoStat
         # the stored prompt stays the scene prompt alone, so a remade clip
         # can simply replace it.
         prompt = f"{style}\n\n{clip.prompt}" if style else clip.prompt
-        # The planned narration steers the clip's audio. Looked up by index
-        # (not stored on the clip) so a remade clip keeps its line even
-        # though the reviewer replaced its visual prompt.
-        narration = ""
-        if clip.index < len(scenes):
-            narration = (scenes[clip.index] or {}).get("narration") or ""
+        # The planned scene (narration, cast, speaker) is looked up by
+        # index, not stored on the clip, so a remade clip keeps them even
+        # though the reviewer replaced its visual prompt. Assets deleted
+        # or no longer usable since planning are skipped silently.
+        scene = (scenes[clip.index] or {}) if clip.index < len(scenes) else {}
+        narration = scene.get("narration") or ""
+        scene_assets = _scene_assets(session, scene, settings.practice_mode)
+        cast = [asset for asset in scene_assets if asset.kind == "character"]
+        if cast:
+            names = ", ".join(
+                f"{asset.name} ({asset.role})" if asset.role else asset.name for asset in cast
+            )
+            prompt += f"\n\nIn this scene: {names}."
         if narration:
-            prompt += f'\n\nNarration: "{narration}"'
+            # Until voice-over (A3), Omni's own audio speaks the line,
+            # steered by the character's voice description. A speaker
+            # who is no longer a ready, voiced character falls back to
+            # the plain narration line.
+            speaker_id = scene.get("speaker_id")
+            speaker = session.get(Asset, speaker_id) if speaker_id is not None else None
+            if speaker is not None and (
+                speaker.kind != "character"
+                or not assets.is_ready(speaker, settings.practice_mode)
+                or not assets.has_usable_voice(speaker, settings.practice_mode)
+            ):
+                speaker = None
+            if speaker is not None:
+                prompt += (
+                    f'\n\nNarration, spoken by {speaker.name} '
+                    f'({speaker.voice_prompt}): "{narration}"'
+                )
+            else:
+                prompt += f'\n\nNarration: "{narration}"'
+        references = _clip_references(storage, scene_assets, thumb_bytes, settings.practice_mode)
         try:
             made = await media.generate_clip(
                 prompt,
@@ -165,9 +271,9 @@ async def _generate(session: Session, video: Video, config: Config) -> VideoStat
                 resolution=resolution,
                 settings=settings,
                 config=config,
-                reference_image=thumb_bytes,
+                references=references,
             )
-        except media.PaidButNotDelivered:
+        except media.PaidButNotDelivered as exc:
             # The clip was charged for but its file never arrived:
             # the ledger still records it (C1), then the stage fails.
             costs.record(
@@ -175,9 +281,10 @@ async def _generate(session: Session, video: Video, config: Config) -> VideoStat
                 stage=Stage.video,
                 model=settings.video_model,
                 reason=(
-                    f"Clip {clip.index + 1} of {len(clips)} — {clip.seconds} s of "
-                    "video (paid for, but the file never arrived)"
+                    f"Clip {clip.index + 1} of {len(clips)} — {clip.seconds} s of video, "
+                    f"{_ref_count(len(references))} (paid for, but the file never arrived)"
                 ),
+                input_tokens=exc.input_tokens,
                 units=float(clip.seconds),
                 unit_kind=UnitKind.video_seconds,
                 video=video,
@@ -194,7 +301,11 @@ async def _generate(session: Session, video: Video, config: Config) -> VideoStat
             session,
             stage=Stage.video,
             model=settings.video_model,
-            reason=f"Clip {clip.index + 1} of {len(clips)} — {clip.seconds} s of video",
+            reason=(
+                f"Clip {clip.index + 1} of {len(clips)} — {clip.seconds} s of video, "
+                f"{_ref_count(len(references))}"
+            ),
+            input_tokens=made.input_tokens,
             units=made.units,
             unit_kind=made.unit_kind,
             free=settings.practice_mode,
@@ -208,7 +319,7 @@ async def _generate(session: Session, video: Video, config: Config) -> VideoStat
 
 
 async def _review(session: Session, video: Video, config: Config) -> VideoStatus:
-    costs.check_budget(session, video, upcoming_usd=TEXT_RESERVE_USD)
+    costs.check_budget(session, video, upcoming_usd=costs.TEXT_RESERVE_USD)
     storage = Storage(config.media_dir)
     final_key = _final_key(video.id)
     if not storage.exists(final_key):

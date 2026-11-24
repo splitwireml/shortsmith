@@ -39,7 +39,7 @@ def fake_stitch(monkeypatch):
 
     monkeypatch.setattr(stitch, "stitch", join)
     monkeypatch.setattr(media, "generate_clip", no_paid_media)
-    monkeypatch.setattr(media, "generate_thumbnail", no_paid_media)
+    monkeypatch.setattr(media, "generate_image", no_paid_media)
     return spy
 
 

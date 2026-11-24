@@ -21,7 +21,18 @@ from sqlmodel import Session
 from starlette.responses import Response
 
 from app import db, pipeline, scheduler
-from app.api import costs, help, insights, media, pipelines, settings, status, videos, youtube
+from app.api import (
+    assets,
+    costs,
+    help,
+    insights,
+    media,
+    pipelines,
+    settings,
+    status,
+    videos,
+    youtube,
+)
 from app.config import Config
 
 logging.getLogger("httpx").setLevel(logging.WARNING)
@@ -69,6 +80,7 @@ def create_app(config: Config | None = None) -> FastAPI:
 
     for router in (
         pipelines.router,
+        assets.router,
         videos.router,
         media.router,
         settings.router,

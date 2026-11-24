@@ -12,6 +12,9 @@ from app.models import Settings
 
 # Defaults match the model defaults, so old rows read the same as new ones.
 _NEW_COLUMNS = {
+    "settings": {
+        "voice_model": "VARCHAR NOT NULL DEFAULT 'gemini-3.8-flash-tts'",
+    },
     "pipeline": {
         "video_resolution": "VARCHAR NOT NULL DEFAULT '1080p'",
         "clip_seconds": "INTEGER NOT NULL DEFAULT 15",

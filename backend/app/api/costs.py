@@ -29,7 +29,7 @@ def cost_estimate(
     settings = get_settings(session)
     per_video = costs.estimate_video_usd(
         settings, seconds, resolution
-    ) + costs.estimate_thumbnail_usd(settings)
+    ) + costs.estimate_image_usd(settings)
     # ponytail: a 30-day month — this is a planning estimate, not a bill.
     per_month = per_video * videos_per_run * (30 / every_days)
     return {"per_video_usd": per_video, "per_month_usd": per_month}

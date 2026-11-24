@@ -1,7 +1,8 @@
 """Planner: recipe brief in, a full video plan out (V2).
 
-Sees only the brief, up to 10 active lessons (the user's own first) and
-the last 15 titles of the same recipe. Nothing else.
+Sees only the brief, up to 10 active lessons (the user's own first), the
+last 15 titles of the same recipe, and — when the recipe has usable
+characters or settings — their list. Nothing else.
 """
 
 from pydantic import BaseModel, Field
@@ -9,15 +10,18 @@ from pydantic_ai import Agent
 from sqlalchemy import case
 from sqlmodel import Session, col, select
 
+from app import assets, db
 from app.agents.base import run_agent
 from app.config import Config
-from app.models import Lesson, LessonSource, Pipeline, Stage, Video
+from app.models import Asset, Lesson, LessonSource, Pipeline, Stage, Video
 
 
 class Scene(BaseModel):
     prompt: str
     seconds: int = Field(ge=3, le=15)  # one clip is 3–15 whole seconds
     narration: str = ""
+    asset_ids: list[int] = Field(default_factory=list)  # characters/settings shown
+    speaker_id: int | None = None  # the character who speaks the narration
 
 
 class VideoPlan(BaseModel):
@@ -73,8 +77,35 @@ def clip_count_for(pipeline: Pipeline) -> int:
     return min(range(1, target // 3 + 2), key=miss)
 
 
-def brief_prompt(pipeline: Pipeline, lessons: list[Lesson], titles: list[str]) -> str:
-    """Everything the planner is shown, and nothing more (V2)."""
+def _asset_line(asset: Asset, practice_mode: bool) -> str:
+    if asset.kind == "environment":
+        line = f"- [{asset.id}] {asset.name} — setting."
+        if asset.description:
+            line += f" {asset.description}"
+        return line
+    line = f"- [{asset.id}] {asset.name} — character."
+    if asset.role:
+        line += f" Role: {asset.role}."
+    if asset.description:
+        line += f" {asset.description}"
+    if assets.has_usable_voice(asset, practice_mode):
+        line += " Voice: yes"
+    return line
+
+
+def brief_prompt(
+    pipeline: Pipeline,
+    lessons: list[Lesson],
+    titles: list[str],
+    offered: list[Asset] | None = None,
+    *,
+    practice_mode: bool = True,
+) -> str:
+    """Everything the planner is shown, and nothing more (V2).
+
+    With no usable assets this is byte-for-byte the brief as it was
+    before characters and settings existed.
+    """
     shortest, longest = clip_range(pipeline)
     clip_count = clip_count_for(pipeline)
     lines = [
@@ -87,9 +118,17 @@ def brief_prompt(pipeline: Pipeline, lessons: list[Lesson], titles: list[str]) -
         f"Art style: {pipeline.art_style}",
         f"Target length: about {pipeline.target_seconds} seconds in total",
         f"Extra notes: {pipeline.extra_notes or '—'}",
-        "",
-        "Lessons (follow these):",
     ]
+    if offered:
+        lines += ["", "Characters and settings you can use (refer to them by number):"]
+        lines += [_asset_line(asset, practice_mode) for asset in offered]
+        lines += [
+            "Per scene, list in asset_ids the numbers shown in it (at most 2 characters "
+            "and 1 setting); set speaker_id to the character who speaks that scene's "
+            "narration, only one marked \"Voice: yes\"; leave both empty when no asset "
+            "fits. Assets are optional — never force them in."
+        ]
+    lines += ["", "Lessons (follow these):"]
     lines += [f"- {lesson.text}" for lesson in lessons] or ["- (none yet)"]
     lines += ["", "Recent titles for this recipe (do not repeat these):"]
     lines += [f"- {title}" for title in titles] or ["- (none yet)"]
@@ -128,9 +167,11 @@ async def plan_video(session: Session, video: Video, config: Config) -> VideoPla
             .limit(15)
         ).all()
     )
+    settings = db.get_settings(session)
+    offered = assets.offered_assets(session, pipeline.id, settings.practice_mode)
     plan = await run_agent(
         agent,
-        brief_prompt(pipeline, lessons, titles),
+        brief_prompt(pipeline, lessons, titles, offered, practice_mode=settings.practice_mode),
         stage=Stage.planning,
         session=session,
         config=config,
@@ -142,4 +183,39 @@ async def plan_video(session: Session, video: Video, config: Config) -> VideoPla
     shortest, longest = clip_range(pipeline)
     for scene in plan.scenes:
         scene.seconds = min(max(scene.seconds, shortest), longest)
+    _clamp_scene_assets(plan, offered, settings.practice_mode)
     return plan
+
+
+def _clamp_scene_assets(plan: VideoPlan, offered: list[Asset], practice_mode: bool) -> None:
+    """Keep only what was offered and what one clip call can show.
+
+    Unknown or unoffered ids go, then the Omni reference limit: the
+    first 2 characters and the first setting per scene. A speaker
+    survives only as an offered character with a usable voice.
+    """
+    by_id = {asset.id: asset for asset in offered}
+    for scene in plan.scenes:
+        kept: list[int] = []
+        characters = places = 0
+        for asset_id in scene.asset_ids:
+            asset = by_id.get(asset_id)
+            if asset is None or asset_id in kept:
+                continue
+            if asset.kind == "character":
+                if characters >= 2:
+                    continue
+                characters += 1
+            else:
+                if places >= 1:
+                    continue
+                places += 1
+            kept.append(asset_id)
+        scene.asset_ids = kept
+        speaker = by_id.get(scene.speaker_id) if scene.speaker_id is not None else None
+        if (
+            speaker is None
+            or speaker.kind != "character"
+            or not assets.has_usable_voice(speaker, practice_mode)
+        ):
+            scene.speaker_id = None

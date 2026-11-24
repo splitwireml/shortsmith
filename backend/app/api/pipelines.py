@@ -12,6 +12,7 @@ from sqlmodel import Session, col, select
 
 from app import costs
 from app.agents import helper
+from app.assets import recipe_assets
 from app.db import get_session
 from app.models import Pipeline, PipelineBase, Video, VideoStatus
 from app.presets import PRESETS
@@ -88,8 +89,11 @@ async def suggest_pipeline(
 
 
 @router.get("/pipelines/{pipeline_id}")
-def get_pipeline(pipeline_id: int, session: Session = Depends(get_session)) -> Pipeline:
-    return _get_or_404(session, pipeline_id)
+def get_pipeline(pipeline_id: int, session: Session = Depends(get_session)) -> dict:
+    """The recipe with its characters and settings nested in (docs/05-assets.md)."""
+    pipeline = _get_or_404(session, pipeline_id)
+    assets = [asset.model_dump() for asset in recipe_assets(session, pipeline.id)]
+    return {**pipeline.model_dump(), "assets": assets}
 
 
 @router.put("/pipelines/{pipeline_id}")

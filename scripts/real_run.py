@@ -159,7 +159,7 @@ async def _run(config: Config) -> int:
                 )
                 estimate = costs.estimate_video_usd(
                     settings, TARGET_SECONDS, REAL_RUN_RESOLUTION
-                ) + costs.estimate_thumbnail_usd(settings)
+                ) + costs.estimate_image_usd(settings)
                 if ledger_total + estimate > LEDGER_LIMIT_USD:
                     return _refuse(
                         f"the cost ledger already holds ${ledger_total:.2f} and "

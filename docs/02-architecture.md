@@ -12,15 +12,15 @@ or run. Requirement IDs (P1, V2, C3…) refer to `docs/01-product.md`.
 | API | FastAPI + uvicorn | — |
 | Data | SQLite through SQLModel | Table classes double as API schemas. `create_all` at start-up; `db.init_db` adds the few columns added since v1. |
 | Text agents | **Pydantic AI** | Planner, reviewer, analyst, helper. Typed outputs, built-in usage numbers, offline test models. |
-| Video + image generation | **google-genai**, only inside `media.py` | Pydantic AI does not generate video. One file owns the SDK. |
+| Video, image + voice generation | **google-genai**, only inside `media.py` and `voice.py` | Pydantic AI does not generate video. Two files own the SDK. |
 | Stitching | `ffmpeg` via `subprocess` | Already on the machine. |
 | YouTube | `google-api-python-client`, `google-auth-oauthlib`, only inside `youtube.py` | — |
 | Background work | One `asyncio` task started in FastAPI's lifespan | No Celery, no APScheduler. State lives in the database, so a laptop that sleeps simply resumes. |
 | Frontend | SvelteKit (Svelte 5 runes, TypeScript), `adapter-static` SPA, plain CSS | No UI kit, no chart library — bars are CSS. |
 
-The rule on SDKs: `agents/` is the only place that imports `pydantic_ai`; `media.py` the only
-place that imports `google.genai`; `youtube.py` the only place that imports Google API
-clients. Everything else is plain Python and is testable without a network.
+The rule on SDKs: `agents/` is the only place that imports `pydantic_ai`; `media.py` and
+`voice.py` the only places that import `google.genai`; `youtube.py` the only place that imports
+Google API clients. Everything else is plain Python and is testable without a network.
 
 ## Layout
 
@@ -35,7 +35,9 @@ backend/
     presets.py         The recipe presets (plain dicts)
     storage.py         Local media store with S3-style keys
     costs.py           Price table, record(), check_budget(), summary()
-    media.py           generate_clip(), generate_thumbnail() — real and practice versions
+    media.py           generate_clip(), generate_image() — real and practice versions
+    voice.py           create_voice(), delete_voice() — designed voices, real and practice
+    assets.py          Making asset aspects; what counts as usable in each mode
     stitch.py          ffmpeg: join clips into one 1080×1920 MP4
     youtube.py         connect(), status(), upload(), fetch_stats()
     pipeline.py        One function per stage + advance(video)
@@ -46,7 +48,7 @@ backend/
       base.py          build_model(role), run_agent() — the one path that records cost
       planner.py  reviewer.py  analyst.py  helper.py
     api/
-      pipelines.py videos.py media.py costs.py insights.py settings.py status.py youtube.py help.py
+      pipelines.py assets.py videos.py media.py costs.py insights.py settings.py status.py youtube.py help.py
   tests/
 frontend/              SvelteKit app (see "Frontend")
 data/                  Created at runtime, git-ignored: app.db, media/, youtube_token.json
@@ -61,12 +63,17 @@ All tables have `id` (int, primary key) and `created_at`.
   `retention_days=14`, `max_storage_gb=5`, `practice_mode=True`, `onboarding_done=False`,
   and per role a model and effort: `planner_model/effort`, `reviewer_model/effort`,
   `analyst_model/effort`, `helper_model/effort`, `video_model`,
-  `image_model` (defaults below).
+  `image_model`, `voice_model` (defaults below).
 - **Pipeline**: `name, niche, objective, audience, region_notes, genre, art_style,
   target_seconds, video_resolution="1080p", clip_seconds=15 (3-15), clip_buffer_pct=10 (0-20,
   each clip may be that % shorter or longer), every_days, videos_per_run, approval_mode (manual|auto),
   auto_approve_score=8, visibility (private|unlisted|public), extra_notes, active,
   last_run_at`.
+- **Asset**: `pipeline_id, kind (character|environment), name, role, description,
+  appearance_prompt/key, style_prompt/key, voice_prompt, voice_gender, voice_language,
+  voice_id, voice_sample_key, active` (docs/05-assets.md). Ready means an appearance
+  picture; practice-made files and voices carry `practice` in their key/id and count
+  as not made in real mode.
 - **Video**: `pipeline_id, status, is_test, practice, title, plan (JSON), review (JSON),
   review_rounds, error, failed_status, youtube_id, published_at, rating (-1|0|1),
   media_deleted_at`. `practice` records that the media was made in practice mode.
@@ -75,8 +82,8 @@ All tables have `id` (int, primary key) and `created_at`.
   That single rule gives both V3 and V4.
 - **Lesson**: `pipeline_id, video_id (optional origin), text, source (analytics|you), active`.
 - **CostEvent**: `pipeline_id?, video_id?, stage, model, input_tokens, output_tokens,
-  units, unit_kind (tokens|video_seconds|images), cost_usd, reason`.
-  Stages: `planning, video, thumbnail, review, analytics, help`.
+  units, unit_kind (tokens|video_seconds|images|audio_seconds), cost_usd, reason`.
+  Stages: `planning, video, thumbnail, review, analytics, help, assets, voice`.
 - **Snapshot**: `video_id, checkpoint_hours, views, likes, comments, avg_view_seconds?,
   avg_view_percent?, shares?, subscribers_gained?`.
 
@@ -90,6 +97,7 @@ All tables have `id` (int, primary key) and `created_at`.
 | helper (help "ask", recipe suggestion) | `gemini-4-hydrogen` | low |
 | video | `gemini-omni-1.2-flash` (size per recipe, default 1080p; 9:16) | — |
 | thumbnail | `gemini-nano-banana-2.1` (the current Nano Banana 2 line; half the price of 2.0). `gemini-3-pro-image` = Nano Banana Pro, selectable in Advanced settings | — |
+| voice | `gemini-3.8-flash-tts` (designed voices and speech) | — |
 
 All six ids were confirmed on the owner's API key with a free metadata call. Exact call shapes, effort
 parameter names, prices and limits are in `docs/research.md` — that file wins over anyone's
@@ -150,7 +158,7 @@ purpose-built prompt:
 
 | Agent | Sees | Returns |
 |---|---|---|
-| planner | The pipeline brief rendered as ~15 lines · up to 10 active lessons (you-sourced first) · the last 15 titles · allowed clip durations | `VideoPlan`: `title, hook, description, tags, style_bible, thumbnail_prompt, scenes[{prompt, seconds, narration}]` |
+| planner | The pipeline brief rendered as ~15 lines · usable characters/settings, if any · up to 10 active lessons (you-sourced first) · the last 15 titles · allowed clip durations | `VideoPlan`: `title, hook, description, tags, style_bible, thumbnail_prompt, scenes[{prompt, seconds, narration, asset_ids, speaker_id}]` |
 | reviewer | The stitched video · the plan's title, hook and scene list with timestamps | `Review`: `score (1–10), summary, bad_clips[{index, problem, better_prompt}]` |
 | analyst | A compact table of the pipeline's last ≤20 published videos (title, hook, seconds, views, likes, avg % viewed, your rating) · current lessons | `lessons_to_add[]`, `lesson_ids_to_retire[]` |
 | helper.ask | The question · the 5 best-matching help articles · a 5-line app state summary | A short plain-language answer |
@@ -166,8 +174,8 @@ retry and to regenerate one at a time.
 ## Media (`media.py`) and practice mode
 
 ```python
-async def generate_clip(prompt: str, seconds: int, *, settings) -> MediaResult      # bytes + units for costing
-async def generate_thumbnail(prompt: str, *, settings) -> MediaResult
+async def generate_clip(prompt: str, seconds: int, *, references, settings) -> MediaResult  # bytes + units + input tokens
+async def generate_image(prompt: str, *, references=(), settings) -> MediaResult  # thumbnails and asset pictures
 ```
 
 Both real versions use the Interactions API (`client.interactions.create`, research §1–2),
@@ -188,7 +196,9 @@ whatever the switch says now, so its coloured clips never reach YouTube.
 One small class, S3-shaped on purpose so an R2 / S3 version is a drop-in later (S1):
 `put(key, data)`, `path(key)`, `exists(key)`, `delete(key)`, `list(prefix)`, `size(prefix)`.
 Keys: `videos/{video_id}/clip_{index}.mp4`, `videos/{video_id}/final.mp4`,
-`videos/{video_id}/thumb.png`. Reject any key that resolves outside the media folder.
+`videos/{video_id}/thumb.png`, `assets/{asset_id}/appearance.png` / `style.png` /
+`voice.wav` (`-practice` before the extension when made in practice mode). Reject any
+key that resolves outside the media folder. Retention never deletes under `assets/`.
 No interface class — there is one implementation.
 
 ## Costs (`costs.py`)
@@ -210,7 +220,8 @@ JSON, prefix `/api`. Table models are returned directly unless noted.
 GET  /status                         {checks:[{name, ok, message}], onboarding_done, practice_mode}
 GET  /settings        PUT /settings
 GET  /presets
-GET  /pipelines       POST /pipelines        GET|PUT|DELETE /pipelines/{id}
+GET  /pipelines       POST /pipelines        GET|PUT|DELETE /pipelines/{id}  (GET nests assets:[…])
+POST /pipelines/{id}/assets  → Asset (201)   PUT|DELETE /assets/{id}   POST /assets/{id}/make/{aspect}
 POST /pipelines/suggest   {description}  → pipeline fields (not saved)
 POST /pipelines/{id}/run  {count:1..3, is_test}  → queued videos
 GET  /videos?pipeline_id=&status=    GET /videos/{id}  → video + clips + cost events + snapshots

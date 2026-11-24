@@ -21,6 +21,7 @@ _MODEL_FIELDS = (
     "helper_model",
     "video_model",
     "image_model",
+    "voice_model",
 )
 
 
@@ -45,6 +46,7 @@ class SettingsUpdate(BaseModel):
     helper_effort: str | None = None
     video_model: str | None = None
     image_model: str | None = None
+    voice_model: str | None = None
 
 
 @router.get("/settings")

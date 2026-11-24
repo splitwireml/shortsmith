@@ -39,10 +39,21 @@ PRICES: dict[str, dict[str, float]] = {
     "gemini-3.1-flash-image": {"per_image": 0.067},
     "gemini-3.1-flash-lite-image": {"per_image": 0.0336},
     "gemini-3-pro-image": {"per_image": 0.134},
+    # Speech (research section 8): the 2027-01-01 rates from day one,
+    # like Argon, so the ledger never understates.
+    "gemini-3.8-flash-tts": {"input_per_1m": 1.00, "audio_output_per_1m": 18.00},
 }
 
 # Video output tokens for one second, by resolution (research section 1).
 VIDEO_TOKENS_PER_SECOND = {"360p": 1931, "720p": 5792, "1080p": 8688, "4k": 17376}
+
+# Speech output tokens for one second of audio (research section 8).
+AUDIO_TOKENS_PER_SECOND = 25
+
+# ponytail: flat reserve for one call whose real token cost is cents
+# and unknowable before the call (planning, review, designing a
+# voice), so reserve a dime instead of estimating.
+TEXT_RESERVE_USD = 0.10
 
 
 class BudgetExceeded(Exception):
@@ -82,6 +93,10 @@ def _price(
         if "per_image" not in rates:
             raise ValueError(f"No per-image price is listed for the model {model!r}.")
         cost += units * rates["per_image"]
+    elif unit_kind == UnitKind.audio_seconds:
+        if "audio_output_per_1m" not in rates:
+            raise ValueError(f"No audio price is listed for the model {model!r}.")
+        cost += units * AUDIO_TOKENS_PER_SECOND * rates["audio_output_per_1m"] / 1_000_000
     return cost
 
 
@@ -160,8 +175,8 @@ def estimate_video_usd(settings: Settings, seconds: float, resolution: str) -> f
     )
 
 
-def estimate_thumbnail_usd(settings: Settings) -> float:
-    """What one thumbnail will cost, for the pre-spend budget check (C3)."""
+def estimate_image_usd(settings: Settings) -> float:
+    """What one picture will cost, for the pre-spend budget check (C3)."""
     return _price(
         settings.image_model,
         resolution=None,

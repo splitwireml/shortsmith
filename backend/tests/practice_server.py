@@ -2,7 +2,8 @@
 
     cd backend && uv run python tests/practice_server.py
 
-Runs on 127.0.0.1:8484 with a throwaway temp data folder, a fake Gemini
+Runs on 127.0.0.1:8484 (or $PRACTICE_PORT, when the owner's app holds
+8484) with a throwaway temp data folder, a fake Gemini
 key, practice mode on, and every text agent (planner, reviewer, analyst,
 helper) replaced by the scripted fakes in this folder — so a whole UI
 walkthrough, help “ask” and recipe suggestion included, never makes a
@@ -40,6 +41,7 @@ PRACTICE_ANALYSIS = {
     "lesson_ids_to_retire": [],
 }
 
+import os
 import sys
 import tempfile
 from contextlib import ExitStack
@@ -93,7 +95,7 @@ def create_practice_app():
     """The app on a temp folder with a fake key. Importing this runs nothing."""
     from sqlmodel import Session
 
-    from app import media
+    from app import media, voice
     from app.config import Config
     from app.db import get_settings
     from app.main import create_app
@@ -114,22 +116,33 @@ def create_practice_app():
         session.commit()
     # The fake key cannot pass a real lookup; the system check says it works.
     media.check_key = lambda config: True
-    # Media stays on the practice path even if practice mode is
-    # switched off in Settings during the walkthrough.
-    real_clip, real_thumbnail = media.generate_clip, media.generate_thumbnail
+    # Media and voices stay on the practice path even if practice mode
+    # is switched off in Settings during the walkthrough.
+    real_clip, real_image = media.generate_clip, media.generate_image
+    real_create_voice = voice.create_voice
 
     async def practice_clip(prompt, seconds, *, settings, **kw):
         return await real_clip(
             prompt, seconds, settings=settings.model_copy(update={"practice_mode": True}), **kw
         )
 
-    async def practice_thumbnail(prompt, *, settings, **kw):
-        return await real_thumbnail(
+    async def practice_image(prompt, *, settings, **kw):
+        return await real_image(
             prompt, settings=settings.model_copy(update={"practice_mode": True}), **kw
         )
 
+    async def practice_create_voice(*args, settings, **kw):
+        return await real_create_voice(
+            *args, settings=settings.model_copy(update={"practice_mode": True}), **kw
+        )
+
+    async def practice_delete_voice(*args, **kw):
+        return None  # practice voices live nowhere; never call Google
+
     media.generate_clip = practice_clip
-    media.generate_thumbnail = practice_thumbnail
+    media.generate_image = practice_image
+    voice.create_voice = practice_create_voice
+    voice.delete_voice = practice_delete_voice
     print(f"Practice data folder: {data_dir}")
     return app
 
@@ -146,8 +159,11 @@ def main() -> None:
         stack.enter_context(fake_helper(PRACTICE_ANSWER))
         stack.enter_context(helper.suggest_agent.override(model=fake_model(SUGGESTION)))
         app = create_practice_app()
-        print("Practice server: http://127.0.0.1:8484 (Ctrl-C to stop)")
-        uvicorn.run(app, host="127.0.0.1", port=8484)
+        # The owner's app holds 8484; a walkthrough alongside it picks
+        # another port, e.g. PRACTICE_PORT=8485.
+        port = int(os.environ.get("PRACTICE_PORT", "8484"))
+        print(f"Practice server: http://127.0.0.1:{port} (Ctrl-C to stop)")
+        uvicorn.run(app, host="127.0.0.1", port=port)
 
 
 if __name__ == "__main__":

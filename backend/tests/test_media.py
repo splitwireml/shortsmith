@@ -89,7 +89,7 @@ def _install(
 def test_thumbnail_jpeg_becomes_png(tmp_path, monkeypatch):
     seen = _install(monkeypatch, image_data=_image(tmp_path, ".jpg"))
     out = asyncio.run(
-        media.generate_thumbnail(
+        media.generate_image(
             "p", settings=Settings(practice_mode=False), config=_config(tmp_path)
         )
     )
@@ -101,7 +101,7 @@ def test_thumbnail_png_passes_through_unchanged(tmp_path, monkeypatch):
     png = _image(tmp_path, ".png")
     _install(monkeypatch, image_data=png)
     out = asyncio.run(
-        media.generate_thumbnail(
+        media.generate_image(
             "p", settings=Settings(practice_mode=False), config=_config(tmp_path)
         )
     )

@@ -36,12 +36,15 @@ class Stage(str, Enum):
     review = "review"
     analytics = "analytics"
     help = "help"
+    assets = "assets"
+    voice = "voice"
 
 
 class UnitKind(str, Enum):
     tokens = "tokens"
     video_seconds = "video_seconds"
     images = "images"
+    audio_seconds = "audio_seconds"
 
 
 class ApprovalMode(str, Enum):
@@ -81,6 +84,7 @@ class Settings(SQLModel, table=True):
     helper_effort: str = "low"
     video_model: str = "gemini-omni-1.2-flash"
     image_model: str = "gemini-nano-banana-2.1"
+    voice_model: str = "gemini-3.8-flash-tts"
 
 
 class PipelineBase(SQLModel):
@@ -117,6 +121,38 @@ class Pipeline(PipelineBase, table=True):
     # Set on delete: the row stays for video history and cost reports,
     # but recipe routes hide it and no new work is queued for it.
     deleted_at: datetime | None = None
+
+
+class Asset(SQLModel, table=True):
+    """A reusable character or setting belonging to one recipe (docs/05-assets.md).
+
+    Ready means `appearance_key` is set; style and voice are optional.
+    Practice-made files carry `-practice` in their key and practice
+    voices a `practice-voice-…` id, so real runs can tell them apart
+    without an extra column.
+    """
+
+    # Saved plans refer to assets by id, so an id must never be reused
+    # for a different character after a delete (SQLite otherwise may).
+    __table_args__ = {"sqlite_autoincrement": True}
+
+    id: int | None = Field(default=None, primary_key=True)
+    created_at: datetime = Field(default_factory=_now)
+    pipeline_id: int = Field(foreign_key="pipeline.id")
+    kind: str  # "character" | "environment"; the API validates it
+    name: str
+    role: str = ""
+    description: str = ""
+    appearance_prompt: str = ""
+    appearance_key: str | None = None
+    style_prompt: str = ""
+    style_key: str | None = None
+    voice_prompt: str = ""
+    voice_gender: str = ""  # "" | "female" | "male"
+    voice_language: str = "en-US"
+    voice_id: str | None = None
+    voice_sample_key: str | None = None
+    active: bool = True
 
 
 class Video(SQLModel, table=True):
