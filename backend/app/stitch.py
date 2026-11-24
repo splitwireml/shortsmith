@@ -1,4 +1,4 @@
-"""Join clips into one vertical MP4 at the recipe's video size, with ffmpeg.
+"""Join clips into one vertical MP4, and mix a voice-over over one clip.
 
 Every clip is scaled and padded to the same frame, then joined with the
 concat filter so clips from separate calls (possibly different sizes)
@@ -54,3 +54,28 @@ def stitch(clip_paths: list[Path], output_path: Path, resolution: str = "1080p")
         str(output_path),
     ]
     run_ffmpeg(args, "Joining the clips together")
+
+
+def mix_voice(clip_path: Path | str, wav_path: Path | str, out_path: Path | str) -> None:
+    """Mix a spoken WAV over a clip: clip sound quieter, voice at full.
+
+    The voice is padded with silence (`apad`) and mixed at the longest
+    input, so it never ends early; `-shortest` then bounds the output
+    to the copied video stream — the picture sets the length, whatever
+    the clip's own audio track does. The video is copied, not re-encoded.
+    """
+    mix = (
+        "[0:a]aresample=48000,aformat=channel_layouts=stereo,volume=0.3[clip];"
+        "[1:a]aresample=48000,aformat=channel_layouts=stereo,apad[voice];"
+        "[clip][voice]amix=inputs=2:duration=longest:dropout_transition=0:normalize=0[a]"
+    )
+    run_ffmpeg(
+        [
+            "-i", str(clip_path), "-i", str(wav_path),
+            "-filter_complex", mix,
+            "-map", "0:v:0", "-map", "[a]",
+            "-c:v", "copy", "-c:a", "aac", "-shortest",
+            str(out_path),
+        ],
+        "Mixing the voice-over",
+    )

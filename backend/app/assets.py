@@ -8,9 +8,6 @@ the generator both judge usability through the helpers here, so the
 rule lives in exactly one place.
 """
 
-import io
-import wave
-
 from sqlmodel import Session, col, select
 
 from app import costs, media, voice
@@ -175,14 +172,6 @@ async def make_picture(
     return asset
 
 
-def _wav_seconds(data: bytes) -> float:
-    try:
-        with wave.open(io.BytesIO(data)) as sample:
-            return sample.getnframes() / sample.getframerate()
-    except (wave.Error, EOFError):
-        return 0.0
-
-
 async def make_voice(
     session: Session,
     asset: Asset,
@@ -218,7 +207,7 @@ async def make_voice(
         stage=Stage.assets,
         model=settings.voice_model,
         reason=f"Character {asset.name} — voice",
-        units=_wav_seconds(wav),
+        units=voice.wav_seconds(wav),
         unit_kind=UnitKind.audio_seconds,
         free=practice,
         pipeline=recipe,

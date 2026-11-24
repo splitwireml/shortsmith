@@ -288,3 +288,36 @@ is impossible as specified.
   as one page of form bindings rather than split further.
 - Declined review finding: replacing the whole-recipe refetch after a card's switch with an
   in-place row update (one local user; simpler as it is).
+
+### A3 — voice-over
+- A voice-over's cost is recorded as soon as the line is spoken, before the clip call, not at the
+  clip's checkpoint: a clip that then fails still leaves the paid speech in the ledger, and Retry
+  speaks and records again. If the mix fails after a paid clip, that clip's cost is recorded
+  before the video fails (its key stays unset, so Retry makes it again).
+- "Speaker without a usable voice → the A1 behaviour": a ready character without a usable voice
+  (say, a practice voice in real mode) gets `Narration, spoken by Mira (<voice description>)`;
+  a deleted or not-ready speaker gets the plain `Narration:` line.
+- The mix lets the picture set the length (voice padded, `amix` longest, `-shortest`), so a
+  clip whose own sound track is shorter than its picture does not cut the line early.
+- `voice.speak` refuses an empty or unreadable WAV, so a bad answer fails before the clip is paid
+  for; one `voice.wav_seconds` serves both the sample and the spoken line.
+- `tests/test_assets.py`: the A1 voiced-speaker check now expects the voice-over prompt.
+- Declined review finding: adding speech to the generation budget check (cents next to the
+  clips' dollars).
+
+## Done (2026-11-24)
+- Works in tests and practice mode: characters and settings per recipe (appearance, style and
+  look pictures; a Google designed voice), each part made on its own and recorded at stage
+  `assets` under the recipe; the planner offers ready ones; clips get their pictures as named
+  references (at most 6) with the call's input tokens on the cost event; a voiced narrator is a
+  voice-over (stage `voice`) mixed over the clip; the recipe section, editor, scene names, costs
+  labels, voice model setting and two help articles in the web app.
+- Gates: backend 100 passed; frontend `pnpm check` 0 errors, `pnpm build` ok, vitest 29 passed.
+  No paid or network calls were made.
+- UNCONFIRMED until the owner makes the first real character: `voices.create` (shape from the
+  installed SDK; whether it is billed — recorded as the sample's seconds), the speech call and
+  its WAV, how Omni uses several labelled reference pictures, reference-picture token prices.
+- Restart the app: new table, settings column and API fields. `pnpm build` already swapped the
+  page, so until then the recipe page shows an empty "Characters and settings" that cannot save.
+- Next clean-up if it grows: `pipeline.py` is about 570 lines (`_generate` now carries
+  references and voice-over, with three similar video cost records).

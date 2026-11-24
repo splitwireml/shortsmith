@@ -407,7 +407,10 @@ def test_clips_get_cast_setting_and_thumbnail_references_in_order(session, confi
     assert ("Mira" in labels[0], "Bo" in labels[2], "Old library" in labels[4]) == (True, True, True)
     assert all(s in first_prompt for s in ("In this scene:", "Mira (narrator fox)", "Bo (sidekick)"))
     narration = [s["narration"] for s in PLAN["scenes"]]
-    assert f'Narration, spoken by Mira (a warm, bright young voice): "{narration[0]}"' in first_prompt
+    # Since A3, a voiced speaker is a voice-over: no narration line for Omni.
+    assert "Narration" not in first_prompt and narration[0] not in first_prompt
+    assert first_prompt.rstrip().endswith(
+        "No narration and no dialogue: natural sound and music only.")
     # A scene without assets is exactly today's call: the thumbnail and the same prompt.
     assert [as_bytes(r) for r in second] == [thumb]
     assert second_prompt == f'{PLAN["style_bible"]}\n\n{PLAN["scenes"][1]["prompt"]}\n\nNarration: "{narration[1]}"'

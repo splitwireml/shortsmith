@@ -36,9 +36,9 @@ backend/
     storage.py         Local media store with S3-style keys
     costs.py           Price table, record(), check_budget(), summary()
     media.py           generate_clip(), generate_image() — real and practice versions
-    voice.py           create_voice(), delete_voice() — designed voices, real and practice
+    voice.py           create_voice(), delete_voice(), speak() — designed voices and speech, real and practice
     assets.py          Making asset aspects; what counts as usable in each mode
-    stitch.py          ffmpeg: join clips into one 1080×1920 MP4
+    stitch.py          ffmpeg: join clips into one 1080×1920 MP4, mix_voice() a voice-over over one clip
     youtube.py         connect(), status(), upload(), fetch_stats()
     pipeline.py        One function per stage + advance(video)
     scheduler.py       The worker loop: what is due, do it

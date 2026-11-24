@@ -17,11 +17,13 @@ silently retry — start-up turns it into a plain failure instead.
 """
 
 import asyncio
+import tempfile
 from datetime import UTC, datetime
+from pathlib import Path
 
 from sqlmodel import Session, col, select
 
-from app import assets, costs, db, media, stitch, youtube
+from app import assets, costs, db, media, stitch, voice, youtube
 from app.agents import planner, reviewer
 from app.config import Config
 from app.models import (
@@ -243,24 +245,48 @@ async def _generate(session: Session, video: Video, config: Config) -> VideoStat
                 f"{asset.name} ({asset.role})" if asset.role else asset.name for asset in cast
             )
             prompt += f"\n\nIn this scene: {names}."
+        spoken = None
         if narration:
-            # Until voice-over (A3), Omni's own audio speaks the line,
-            # steered by the character's voice description. A speaker
-            # who is no longer a ready, voiced character falls back to
-            # the plain narration line.
+            # A ready character with a usable voice narrates as a
+            # voice-over (A3): the line is spoken — and its cost
+            # recorded — before the clip is made, so a speech or clip
+            # failure never hides money already spent, and Omni is
+            # told to stay silent. A ready character without a usable
+            # voice keeps the A1 line, Omni's own audio steered by
+            # their voice description; anyone else gets plain narration.
             speaker_id = scene.get("speaker_id")
-            speaker = session.get(Asset, speaker_id) if speaker_id is not None else None
-            if speaker is not None and (
-                speaker.kind != "character"
-                or not assets.is_ready(speaker, settings.practice_mode)
-                or not assets.has_usable_voice(speaker, settings.practice_mode)
-            ):
-                speaker = None
-            if speaker is not None:
-                prompt += (
-                    f'\n\nNarration, spoken by {speaker.name} '
-                    f'({speaker.voice_prompt}): "{narration}"'
+            candidate = session.get(Asset, speaker_id) if speaker_id is not None else None
+            speaker = (
+                candidate
+                if candidate is not None
+                and candidate.kind == "character"
+                and assets.is_ready(candidate, settings.practice_mode)
+                else None
+            )
+            voice_id = (
+                assets.usable_voice_id(speaker.voice_id, settings.practice_mode)
+                if speaker is not None
+                else None
+            )
+            if speaker is not None and voice_id is not None:
+                spoken = await voice.speak(
+                    narration, voice_id, settings=settings, config=config
                 )
+                costs.record(
+                    session,
+                    stage=Stage.voice,
+                    model=settings.voice_model,
+                    reason=f"Clip {clip.index + 1} of {len(clips)} — voice-over by {speaker.name}",
+                    input_tokens=spoken.input_tokens,
+                    units=spoken.units,
+                    unit_kind=spoken.unit_kind,
+                    free=settings.practice_mode,
+                    video=video,
+                )
+                prompt += "\n\nNo narration and no dialogue: natural sound and music only."
+            elif speaker is not None:
+                described = f" ({speaker.voice_prompt})" if speaker.voice_prompt else ""
+                prompt += f'\n\nNarration, spoken by {speaker.name}{described}: "{narration}"'
             else:
                 prompt += f'\n\nNarration: "{narration}"'
         references = _clip_references(storage, scene_assets, thumb_bytes, settings.practice_mode)
@@ -292,7 +318,39 @@ async def _generate(session: Session, video: Video, config: Config) -> VideoStat
             )
             raise
         key = _clip_key(video.id, clip.index)
-        storage.put(key, made.data)
+        if spoken is None:
+            storage.put(key, made.data)
+        else:
+            try:
+                with tempfile.TemporaryDirectory() as tmp:
+                    clip_path, wav_path = Path(tmp) / "clip.mp4", Path(tmp) / "voice.wav"
+                    out_path = Path(tmp) / "mixed.mp4"
+                    clip_path.write_bytes(made.data)
+                    wav_path.write_bytes(spoken.data)
+                    await asyncio.to_thread(stitch.mix_voice, clip_path, wav_path, out_path)
+                    storage.put(key, out_path.read_bytes())
+            except (OSError, RuntimeError):
+                # The clip was paid for but never landed (its key stays
+                # unset, so Retry remakes it): like PaidButNotDelivered,
+                # the ledger still records it before the stage fails.
+                # ponytail: ffmpeg on our own files, so this is rare.
+                costs.record(
+                    session,
+                    stage=Stage.video,
+                    model=settings.video_model,
+                    reason=(
+                        f"Clip {clip.index + 1} of {len(clips)} — {clip.seconds} s of video, "
+                        f"{_ref_count(len(references))} "
+                        "(paid for, but the voice-over could not be mixed in)"
+                    ),
+                    input_tokens=made.input_tokens,
+                    units=made.units,
+                    unit_kind=made.unit_kind,
+                    free=settings.practice_mode,
+                    resolution=resolution,
+                    video=video,
+                )
+                raise
         clip.storage_key = key
         session.add(clip)
         # record() commits at once, saving this clip and its cost together:

@@ -119,7 +119,7 @@ def create_practice_app():
     # Media and voices stay on the practice path even if practice mode
     # is switched off in Settings during the walkthrough.
     real_clip, real_image = media.generate_clip, media.generate_image
-    real_create_voice = voice.create_voice
+    real_create_voice, real_speak = voice.create_voice, voice.speak
 
     async def practice_clip(prompt, seconds, *, settings, **kw):
         return await real_clip(
@@ -136,12 +136,18 @@ def create_practice_app():
             *args, settings=settings.model_copy(update={"practice_mode": True}), **kw
         )
 
+    async def practice_speak(*args, settings, **kw):
+        return await real_speak(
+            *args, settings=settings.model_copy(update={"practice_mode": True}), **kw
+        )
+
     async def practice_delete_voice(*args, **kw):
         return None  # practice voices live nowhere; never call Google
 
     media.generate_clip = practice_clip
     media.generate_image = practice_image
     voice.create_voice = practice_create_voice
+    voice.speak = practice_speak
     voice.delete_voice = practice_delete_voice
     print(f"Practice data folder: {data_dir}")
     return app
