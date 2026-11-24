@@ -1,75 +1,51 @@
 <script lang="ts">
-	// The voice part of a character: the words describing it, its own
-	// Make button, and a short sample to listen to once it is made.
+	// The voice make screen: the words in one sentence, the language,
+	// the buttons, then a sample to listen to once it is made.
 	import { VOICE_LANGUAGES, isPracticeVoice } from '$lib/assets';
 	import Field from './Field.svelte';
 
 	type Props = {
+		summary: string;
 		prompt: string;
-		gender: string;
 		language: string;
 		sampleKey: string | null;
 		version?: number;
 		voiceId: string | null;
+		changed: boolean;
 		priceHint: string;
 		busy: boolean;
 		disabled?: boolean;
 		error?: string;
 		onMake: () => void;
+		onLooksGood: () => void;
+		onKeepCurrent: () => void;
+		onSkip?: () => void;
 	};
 
 	let {
-		prompt = $bindable(),
-		gender = $bindable(),
-		language = $bindable(),
-		sampleKey,
-		version = 0,
-		voiceId,
-		priceHint,
-		busy,
-		disabled = false,
-		error = '',
-		onMake
+		summary, prompt = $bindable(), language = $bindable(), sampleKey,
+		version = 0, voiceId, changed, priceHint, busy, disabled = false,
+		error = '', onMake, onLooksGood, onKeepCurrent, onSkip
 	}: Props = $props();
 
 	const made = $derived(voiceId !== null || sampleKey !== null);
 	const practiceVoice = $derived(isPracticeVoice(voiceId));
-	const knownLanguage = $derived(VOICE_LANGUAGES.some((option) => option.code === language));
+	const knownLanguage = $derived(
+		VOICE_LANGUAGES.some((option) => option.code === language)
+	);
 </script>
 
-<section class="card stack" id="make-voice">
-	<div>
-		<h2>Voice — how they sound</h2>
+<section class="card stack">
+	{#if summary}
+		<p>{summary}</p>
+	{:else}
 		<p class="muted">
-			A voice of their own for speaking the narration over the pictures, like a storyteller.
-			This part is optional — a character without one can still appear in videos.
+			No words yet. Add them under “Fine-tune the words” below, then make the voice.
 		</p>
-	</div>
-
-	<Field
-		label="Describe the voice"
-		help="One or two sentences about lasting things: how old they sound, warm or brisk, any accent. For example, “A warm, curious young woman with a light Irish accent.” Feelings for one line, like cheerful or sad, are chosen when each video is made — leave those out here."
-		inputId="input-voice-prompt"
-	>
-		<textarea
-			id="input-voice-prompt"
-			bind:value={prompt}
-			disabled={busy || disabled}
-			placeholder="e.g. A warm, curious young woman with a light Irish accent"
-		></textarea>
-	</Field>
-
-	<Field
-		label="Gender"
-		help="You may leave this as Not set and just describe the voice in your own words above."
-		inputId="input-voice-gender"
-	>
-		<select id="input-voice-gender" bind:value={gender} disabled={busy || disabled}>
-			<option value="">Not set</option>
-			<option value="female">Female</option>
-			<option value="male">Male</option>
-		</select>
-	</Field>
+	{/if}
+	<p class="muted small">
+		A voice of their own for speaking the narration over the pictures, like a storyteller.
+	</p>
 
 	<Field
 		label="Language"
@@ -91,13 +67,32 @@
 	{/if}
 
 	<p class="row">
-		<button class="btn btn-primary" disabled={busy || disabled} onclick={onMake}>
-			{busy ? 'Making…' : made ? 'Make again' : 'Make'}
-		</button>
+		{#if !made}
+			<button class="btn btn-primary" disabled={busy || disabled} onclick={onMake}>
+				{busy ? 'Making…' : 'Make the voice'}
+			</button>
+			{#if onSkip}
+				<button class="linklike" disabled={busy || disabled} onclick={onSkip}>Skip</button>
+			{/if}
+		{:else if changed}
+			<button class="btn btn-primary" disabled={busy || disabled} onclick={onMake}>
+				{busy ? 'Making…' : 'Make the new voice'}
+			</button>
+			<button class="btn" disabled={busy || disabled} onclick={onKeepCurrent}>
+				Keep the current one →
+			</button>
+		{:else}
+			<button class="btn btn-primary" disabled={busy || disabled} onclick={onLooksGood}>
+				Looks good →
+			</button>
+			<button class="btn" disabled={busy || disabled} onclick={onMake}>
+				{busy ? 'Making…' : 'Make again'}
+			</button>
+		{/if}
 		<span class="muted small">{priceHint}</span>
 	</p>
 	<p class="muted small">
-		Making the voice again replaces it with a new one made from the words above.
+		Making the voice again replaces it with a new one made from the words below.
 	</p>
 
 	{#if sampleKey}
@@ -108,11 +103,12 @@
 					This sample is only a test tone, not the voice. Make the voice again with practice
 					mode off to hear the real voice and use it in real videos.
 				</p>
+			{:else if changed}
+				<p>Press play to hear the current voice:</p>
 			{:else}
 				<p>Press play to hear a short sample:</p>
 			{/if}
 			{#key `${sampleKey}-${version}`}
-				<!-- The sample is a short spoken preview; there is no written track for it. -->
 				<!-- svelte-ignore a11y_media_has_caption -->
 				<audio controls src="/api/media/{sampleKey}?v={version}">
 					Your browser cannot play this sound here.
@@ -120,6 +116,23 @@
 			{/key}
 		</div>
 	{:else}
-		<p class="muted">No voice yet. Describe the voice above, then press Make.</p>
+		<p class="muted">No voice yet.</p>
 	{/if}
+
+	<details>
+		<summary>Fine-tune the words</summary>
+		<p class="muted small">
+			The exact words sent to make this voice. Change them if you like, then make it again.
+		</p>
+		<textarea aria-label="Fine-tune the words" bind:value={prompt} disabled={busy || disabled}>
+		</textarea>
+	</details>
 </section>
+
+<style>
+	summary {
+		font-weight: 700;
+		cursor: pointer;
+		margin-bottom: 0.5rem;
+	}
+</style>

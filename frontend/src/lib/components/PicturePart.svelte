@@ -1,47 +1,33 @@
 <script lang="ts">
-	// One picture part of a character or a setting: the words for it,
-	// its own Make button, and the picture once it has been made.
+	// A picture make screen: the words in one sentence, the buttons
+	// right under them, then the picture. The exact words sent can be
+	// changed under "Fine-tune the words".
 	import { isPracticeKey } from '$lib/assets';
-	import Field from './Field.svelte';
 
 	type Props = {
-		id: string;
-		title: string;
-		intro: string;
-		promptLabel: string;
-		promptHelp: string;
-		placeholder: string;
-		inputId: string;
+		summary: string;
 		prompt: string;
 		pictureKey: string | null;
 		version?: number;
 		pictureAlt: string;
+		makeLabel: string;
+		newLabel: string;
+		changed: boolean;
 		priceHint: string;
 		busy: boolean;
 		disabled?: boolean;
 		error?: string;
 		note?: string;
 		onMake: () => void;
+		onLooksGood: () => void;
+		onKeepCurrent: () => void;
+		onSkip?: () => void;
 	};
 
 	let {
-		id,
-		title,
-		intro,
-		promptLabel,
-		promptHelp,
-		placeholder,
-		inputId,
-		prompt = $bindable(),
-		pictureKey,
-		version = 0,
-		pictureAlt,
-		priceHint,
-		busy,
-		disabled = false,
-		error = '',
-		note = '',
-		onMake
+		summary, prompt = $bindable(), pictureKey, version = 0, pictureAlt,
+		makeLabel, newLabel, changed, priceHint, busy, disabled = false,
+		error = '', note = '', onMake, onLooksGood, onKeepCurrent, onSkip
 	}: Props = $props();
 
 	let pictureFailed = $state(false);
@@ -54,32 +40,49 @@
 	});
 </script>
 
-<section class="card stack" {id}>
-	<div>
-		<h2>{title}</h2>
-		<p class="muted">{intro}</p>
-		{#if note}
-			<p class="muted small">{note}</p>
-		{/if}
-	</div>
-
-	<Field label={promptLabel} help={promptHelp} {inputId}>
-		<textarea {placeholder} id={inputId} bind:value={prompt} disabled={busy || disabled}></textarea>
-	</Field>
+<section class="card stack">
+	{#if summary}
+		<p>{summary}</p>
+	{:else}
+		<p class="muted">
+			No words yet. Add them under “Fine-tune the words” below, then make the picture.
+		</p>
+	{/if}
+	{#if note}<p class="muted small">{note}</p>{/if}
 
 	{#if error}
 		<div class="error-box"><p>{error}</p></div>
 	{/if}
 
 	<p class="row">
-		<button class="btn btn-primary" disabled={busy || disabled} onclick={onMake}>
-			{busy ? 'Making…' : pictureKey ? 'Make again' : 'Make'}
-		</button>
+		{#if !pictureKey}
+			<button class="btn btn-primary" disabled={busy || disabled} onclick={onMake}>
+				{busy ? 'Making…' : makeLabel}
+			</button>
+			{#if onSkip}
+				<button class="linklike" disabled={busy || disabled} onclick={onSkip}>Skip</button>
+			{/if}
+		{:else if changed}
+			<button class="btn btn-primary" disabled={busy || disabled} onclick={onMake}>
+				{busy ? 'Making…' : newLabel}
+			</button>
+			<button class="btn" disabled={busy || disabled} onclick={onKeepCurrent}>
+				Keep the current one →
+			</button>
+		{:else}
+			<button class="btn btn-primary" disabled={busy || disabled} onclick={onLooksGood}>
+				Looks good →
+			</button>
+			<button class="btn" disabled={busy || disabled} onclick={onMake}>
+				{busy ? 'Making…' : 'Make again'}
+			</button>
+		{/if}
 		<span class="muted small">{priceHint}</span>
 	</p>
 
 	{#if pictureKey && !pictureFailed}
 		<div>
+			{#if changed}<p class="muted small">The current picture:</p>{/if}
 			<img
 				class="part-picture"
 				src="/api/media/{pictureKey}?v={version}"
@@ -93,29 +96,31 @@
 	{:else if pictureKey}
 		<p class="muted">The picture has been made, but it could not be shown just now.</p>
 	{:else}
-		<div class="no-picture">No picture yet</div>
+		<p class="muted">No picture yet.</p>
 	{/if}
+
+	<details>
+		<summary>Fine-tune the words</summary>
+		<p class="muted small">
+			The exact words sent to make this picture. Change them if you like, then make it again.
+		</p>
+		<textarea aria-label="Fine-tune the words" bind:value={prompt} disabled={busy || disabled}>
+		</textarea>
+	</details>
 </section>
 
 <style>
 	.part-picture {
-		width: min(12rem, 70%);
+		width: min(10rem, 60%);
 		aspect-ratio: 9 / 16;
 		object-fit: cover;
 		border-radius: 10px;
 		border: 1px solid var(--line);
 	}
 
-	.no-picture {
-		width: min(12rem, 70%);
-		aspect-ratio: 9 / 16;
-		border: 1px dashed #9db3a7;
-		border-radius: 10px;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		text-align: center;
-		color: var(--ink-soft);
-		padding: 0.5rem;
+	summary {
+		font-weight: 700;
+		cursor: pointer;
+		margin-bottom: 0.5rem;
 	}
 </style>
