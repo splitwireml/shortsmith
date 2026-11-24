@@ -11,13 +11,14 @@
 	import { plainDate, timeAgo } from '$lib/format';
 	import { practiceState, refreshPractice } from '$lib/practice.svelte';
 	import { statusExplanation } from '$lib/status';
-	import type { Pipeline, Video, VideoDetail } from '$lib/types';
+	import type { Asset, Pipeline, Video, VideoDetail } from '$lib/types';
 	import { onMount } from 'svelte';
 
 	const videoId = $derived(page.params.id ?? '');
 
 	let video = $state<VideoDetail | null>(null);
 	let recipeName = $state('');
+	let recipeAssets = $state<Asset[]>([]);
 	let loading = $state(true);
 	let loadError = $state('');
 	let notice = $state('');
@@ -93,8 +94,10 @@
 			try {
 				const recipe = await api.get<Pipeline>(`/pipelines/${next.pipeline_id}`);
 				recipeName = recipe.name;
+				recipeAssets = recipe.assets ?? [];
 			} catch {
 				recipeName = '';
+				recipeAssets = [];
 			}
 		} catch (caught) {
 			if (!silent) {
@@ -384,7 +387,7 @@
 			</section>
 		{/if}
 
-		<VideoPlan {video} />
+		<VideoPlan {video} assets={recipeAssets} />
 
 		<VideoReview {video} />
 

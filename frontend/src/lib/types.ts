@@ -42,6 +42,43 @@ export interface Pipeline extends PipelineInput {
 	created_at: string;
 	active: boolean;
 	last_run_at: string | null;
+	// Only the one-recipe answer carries these; lists leave it out.
+	assets?: Asset[];
+}
+
+export type AssetKind = 'character' | 'environment';
+
+export interface Asset {
+	id: number;
+	created_at: string;
+	pipeline_id: number;
+	kind: AssetKind;
+	name: string;
+	role: string;
+	description: string;
+	appearance_prompt: string;
+	appearance_key: string | null;
+	style_prompt: string;
+	style_key: string | null;
+	voice_prompt: string;
+	voice_gender: string;
+	voice_language: string;
+	voice_id: string | null;
+	voice_sample_key: string | null;
+	active: boolean;
+}
+
+export interface AssetInput {
+	kind: AssetKind;
+	name: string;
+	role: string;
+	description: string;
+	appearance_prompt: string;
+	style_prompt: string;
+	voice_prompt: string;
+	voice_gender: string;
+	voice_language: string;
+	active: boolean;
 }
 
 export interface Settings {
@@ -63,6 +100,7 @@ export interface Settings {
 	helper_effort: string;
 	video_model: string;
 	image_model: string;
+	voice_model: string;
 }
 
 export interface SystemCheck {
@@ -84,7 +122,13 @@ export interface VideoPlan {
 	tags?: string[];
 	style_bible?: string;
 	thumbnail_prompt?: string;
-	scenes?: { prompt?: string; seconds?: number; narration?: string }[];
+	scenes?: {
+		prompt?: string;
+		seconds?: number;
+		narration?: string;
+		asset_ids?: number[];
+		speaker_id?: number | null;
+	}[];
 }
 
 export interface VideoReview {

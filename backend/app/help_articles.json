@@ -371,5 +371,31 @@
 		"pages": ["/setup", "/"],
 		"keywords": ["first", "practice video", "try", "test video", "coloured"],
 		"show_me": { "href": "/setup", "highlight": "setup-steps" }
+	},
+	{
+		"id": "characters-and-settings",
+		"title": "Characters and settings",
+		"body": "Characters and settings are optional extras for a recipe: a character is someone who can appear in video after video, and a setting is a place your videos can keep returning to. Open a recipe, find “Characters and settings”, add one, and give it a name and a few words about who or what it is. Each part is made on its own with its own Make button: a character needs an appearance picture before it is ready (a style picture is an optional extra), and a setting needs its look picture. Every Make costs a few cents with practice mode off and is written down on the Money spent page under “Characters and settings”; pictures made in practice mode must be made again with practice mode off before real videos can use them. Only ones that are ready and switched on under “Used in new videos” are considered when a new video is planned, a scene can show at most two characters in one setting, and videos never have to use them — recipes work just as well with none at all.",
+		"pages": [
+			"/pipelines/[id]",
+			"/pipelines/[id]/assets/[assetId]",
+			"/pipelines/[id]/assets/new",
+			"/videos/[id]",
+			"/costs"
+		],
+		"keywords": ["character", "setting", "place", "cast", "reference", "picture", "look", "same person"]
+	},
+	{
+		"id": "character-voices",
+		"title": "Character voices",
+		"body": "A character can have their own voice for speaking the narration, heard over the pictures like a storyteller rather than speaking on screen. On the character's page, describe the voice in a sentence or two — how old they sound, warm or brisk, any accent — choose its language, then press Make on the voice card and press play on the short sample to hear it. Making the voice again replaces it with a new one from your words; each Make costs a few cents with practice mode off, and a practice voice must be made again with practice mode off before real videos can use it. When a new video is planned, a character whose voice is ready may be chosen to narrate a scene, and the plan on the video's page then says “Narrated by” and their name.",
+		"pages": [
+			"/pipelines/[id]",
+			"/pipelines/[id]/assets/[assetId]",
+			"/pipelines/[id]/assets/new",
+			"/videos/[id]",
+			"/costs"
+		],
+		"keywords": ["voice", "narrator", "character", "speak", "sound", "accent", "language", "reference"]
 	}
 ]

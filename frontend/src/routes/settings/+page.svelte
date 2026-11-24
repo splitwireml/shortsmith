@@ -49,7 +49,8 @@
 				helper_model: form.helper_model,
 				helper_effort: form.helper_effort,
 				video_model: form.video_model,
-				image_model: form.image_model
+				image_model: form.image_model,
+				voice_model: form.voice_model
 			});
 			setPractice(form.practice_mode);
 			notice = 'Your settings have been saved.';
@@ -249,6 +250,14 @@
 					inputId="input-image-model"
 				>
 					<input id="input-image-model" bind:value={form.image_model} required />
+				</Field>
+
+				<Field
+					label="Making character voices"
+					help="Makes a character's voice and speaks narration in it. Starting name: gemini-3.8-flash-tts."
+					inputId="input-voice-model"
+				>
+					<input id="input-voice-model" bind:value={form.voice_model} required />
 				</Field>
 			</details>
 

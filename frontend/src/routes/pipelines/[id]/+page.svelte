@@ -2,6 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { api } from '$lib/api';
+	import CharactersAndSettings from '$lib/components/CharactersAndSettings.svelte';
 	import Field from '$lib/components/Field.svelte';
 	import Money from '$lib/components/Money.svelte';
 	import PipelineForm from '$lib/components/PipelineForm.svelte';
@@ -104,10 +105,13 @@
 		actionError = '';
 		notice = '';
 		try {
-			pipeline = await api.put<Pipeline>(`/pipelines/${pipelineId}`, {
+			const updated = await api.put<Pipeline>(`/pipelines/${pipelineId}`, {
 				...inputOf(pipeline),
 				active
 			});
+			// Keep the characters and settings already shown if this
+			// answer does not carry them.
+			pipeline = { ...updated, assets: updated.assets ?? pipeline.assets };
 			notice = pipeline.active
 				? 'The schedule is running. New videos will start on their own at this pace.'
 				: 'This recipe is paused. It will not start new videos on its own.';
@@ -125,7 +129,8 @@
 		saveError = '';
 		notice = '';
 		try {
-			pipeline = await api.put<Pipeline>(`/pipelines/${pipelineId}`, formData);
+			const updated = await api.put<Pipeline>(`/pipelines/${pipelineId}`, formData);
+			pipeline = { ...updated, assets: updated.assets ?? pipeline?.assets };
 			notice = 'Your changes have been saved.';
 		} catch (caught) {
 			saveError =
@@ -271,6 +276,12 @@
 				</p>
 			</div>
 		</section>
+
+		<CharactersAndSettings
+			{pipelineId}
+			assets={pipeline.assets ?? []}
+			onChanged={() => load(true)}
+		/>
 
 		<section>
 			<h2>Videos from this recipe</h2>

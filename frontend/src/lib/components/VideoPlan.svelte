@@ -1,9 +1,22 @@
 <script lang="ts">
 	// Read-only: the plan a video was made from, with each scene's
 	// clip progress shown beside the scene itself.
-	import type { Clip, VideoDetail } from '$lib/types';
+	import type { Asset, Clip, VideoDetail } from '$lib/types';
 
-	let { video }: { video: VideoDetail } = $props();
+	let { video, assets = [] }: { video: VideoDetail; assets?: Asset[] } = $props();
+
+	const namesById = $derived(new Map(assets.map((entry) => [entry.id, entry.name])));
+
+	function namesFor(ids: number[] | undefined): string[] {
+		return (ids ?? [])
+			.map((id) => namesById.get(id))
+			.filter((name): name is string => name !== undefined && name !== '');
+	}
+
+	function speakerName(id: number | null | undefined): string {
+		if (id === null || id === undefined) return '';
+		return namesById.get(id) ?? '';
+	}
 
 	function clipFor(index: number): Clip | undefined {
 		return video.clips.find((candidate) => candidate.index === index);
@@ -57,12 +70,18 @@
 			<ol class="scene-list">
 				{#each video.plan.scenes as scene, index (index)}
 					{@const clip = clipFor(index)}
+					{@const withNames = namesFor(scene.asset_ids)}
+					{@const narrator = speakerName(scene.speaker_id)}
 					<li>
 						<strong>Scene {index + 1}</strong>{#if scene.seconds}
 							({scene.seconds} seconds){/if}: {scene.prompt ?? ''}<span class="muted"
 							>{clipState(clip)}</span
 						>
 						{#if scene.narration}<br /><span class="muted">Says: “{scene.narration}”</span>{/if}
+						{#if withNames.length > 0}<br /><span class="muted"
+								>With: {withNames.join(', ')}</span
+							>{/if}
+						{#if narrator}<br /><span class="muted">Narrated by {narrator}</span>{/if}
 						{@render clipPlayer(clip)}
 					</li>
 				{/each}

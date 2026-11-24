@@ -151,10 +151,20 @@ def main() -> None:
     import uvicorn
 
     from app.agents import helper
-    from fakes import fake_analyst, fake_helper, fake_model, fake_text_agents
+    from fakes import PLAN, fake_analyst, fake_helper, fake_model, fake_text_agents
+
+    # Fresh temp DB: first two made are 1 and 2; the clamp drops ids not offered, so safe with none.
+    practice_plan = {
+        **PLAN,
+        "scenes": [
+            {**PLAN["scenes"][0], "asset_ids": [1, 2], "speaker_id": 1},
+            {**PLAN["scenes"][1], "asset_ids": [1]},
+            *PLAN["scenes"][2:],
+        ],
+    }
 
     with ExitStack() as stack:
-        stack.enter_context(fake_text_agents())
+        stack.enter_context(fake_text_agents(practice_plan))
         stack.enter_context(fake_analyst(PRACTICE_ANALYSIS))
         stack.enter_context(fake_helper(PRACTICE_ANSWER))
         stack.enter_context(helper.suggest_agent.override(model=fake_model(SUGGESTION)))

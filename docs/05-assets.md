@@ -269,3 +269,22 @@ is impossible as specified.
 - `TEXT_RESERVE_USD` moved to `costs.py` (assets and the pipeline both use it).
 - Declined review finding: a lock so two Make clicks at the same moment cannot both pass the
   monthly budget check (one local user; cents).
+
+### A2 — assets frontend
+- `voice_model` has a field in Advanced settings ("Making character voices"), like the other models.
+- `tests/practice_server.py` plans with ids 1 and 2 in its first scenes, so a walk-through shows
+  "With: …" and "Narrated by …" (the first two characters or settings made on its fresh
+  database; the planner's clamp drops ids that are not offered).
+- "Used in new videos" lives only on the recipe card: the editor's copy announced a change
+  before it was saved.
+- Make checks its own prompt before saving anything, so a refused Make never leaves a draft.
+- Voice languages and codes: English US / UK / Australia / India (`en-US`, `en-GB`, `en-AU`,
+  `en-IN`), Spanish `es-ES`, French `fr-FR`, German `de-DE`, Hindi `hi-IN`, Portuguese `pt-BR`.
+- A setting's two text boxes read "Where the story happens" (description) and "What the picture
+  should show" (look prompt), so they do not ask for the same thing twice.
+- A practice voice sample is labelled as a test tone, with the advice to make it again with
+  practice mode off.
+- `AssetEditor.svelte` is about 490 lines (picture and voice cards are already split out); left
+  as one page of form bindings rather than split further.
+- Declined review finding: replacing the whole-recipe refetch after a card's switch with an
+  in-place row update (one local user; simpler as it is).

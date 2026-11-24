@@ -51,7 +51,9 @@ const STAGE_LABELS: Record<string, string> = {
 	thumbnail: 'Thumbnail picture',
 	review: 'Checking quality',
 	analytics: 'Learning from results',
-	help: 'Help answers'
+	help: 'Help answers',
+	assets: 'Characters and settings',
+	voice: 'Voice-over'
 };
 
 export function stageLabel(stage: string): string {
@@ -64,5 +66,9 @@ export const STAGE_WHY: Record<string, string> = {
 	thumbnail: 'Making the still picture viewers see first. A few cents each.',
 	review: 'Watching the finished video and scoring it. A few cents.',
 	analytics: 'Studying viewer numbers and writing short lessons. A few cents, at most once a day.',
-	help: 'Answering your questions in the help drawer. A few cents a question.'
+	help: 'Answering your questions in the help drawer. A few cents a question.',
+	assets:
+		'Making the pictures and voices for characters and settings. A few cents each time you make one part, with practice mode off.',
+	voice:
+		'A character speaking the narration over the clip in their own voice. A few cents a line, with practice mode off.'
 };
