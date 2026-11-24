@@ -300,3 +300,20 @@ Sources: [omni](https://aistudio.google.com/docs/omni.md) (Subject reference, Li
   Unary output is a complete WAV with RIFF header: 24 kHz, mono, 16-bit PCM (stdlib `wave` reads its length).
 - **Prices** (`gemini-3.8-flash-tts`, paid tier): input $0.50/1M text through 2026-12-31, **$1.00 from 2027-01-01**; output $9.00/1M audio (= $0.00225 per 10 s) through 2026-12-31, **$18.00/1M from 2027-01-01** (= $0.0045 per 10 s) → 25 audio tokens per second. Use the 2027 rates.
 - UNCONFIRMED: whether `voices.create` itself is billed (docs and pricing page are silent); exact Python kwargs of the SDK's `voices.create` (generated `*args/**kwargs` wrapper — the docs' Python example above is the shape); whether the `"gender"` field is required.
+
+## 9. First and last frame (verified 2026-11-24, docs only)
+
+Source: [omni](https://aistudio.google.com/docs/omni.md) "Image to video generation", "First and last frame interpolation", "Tasks parameter", "Limitations".
+
+- **Start frame only** (image to video): one image part + prompt; the model decides how to use the image from the prompt, so say "use this picture as the first frame". Works up to **15 s**.
+- **Start + end frame**: two image parts, then a text part describing the transition. **3–10 s only**; two frames with a duration over 10 s → invalid argument error.
+  ```python
+  input=[
+      {"type": "image", "data": first_b64, "mime_type": "image/png"},
+      {"type": "image", "data": last_b64, "mime_type": "image/png"},
+      {"type": "text", "text": "Picture 1 is the first frame and picture 2 the last frame. Animate smoothly from one to the other: ..."},
+  ]
+  ```
+- Do not use `<FIRST_FRAME>` / `<LAST_FRAME>` / `<IMAGE_REF_0>` tags (deprecated). `generation_config={"video_config": {"task": "image_to_video"}}` is a fallback only — it "adds strict constraints, such as limiting input images".
+- Reference images: ≤6 per request "across all video durations".
+- UNCONFIRMED: frames and subject-reference pictures in the same call (docs show them only separately); whether the frames count toward the 6.
