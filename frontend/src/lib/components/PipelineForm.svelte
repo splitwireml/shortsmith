@@ -21,17 +21,43 @@
 	let monthlyBudget = $state<number | null>(null);
 	let estimateRun = 0;
 
+	// With Smooth scenes on, new clips are at most 10 seconds. The switch
+	// only caps what the length control shows and allows: the saved length
+	// itself changes only when the person moves that control, so saving
+	// an unrelated edit never rewrites it. Estimates price the saved
+	// length (the server applies the same cap) until then.
+	const clipMax = $derived(value.keyframes ? 10 : 15);
+	const shownClipSeconds = $derived(
+		value.keyframes && Number(value.clip_seconds) > 10 ? 10 : value.clip_seconds
+	);
+
+	function clipSecondsEdited(event: Event) {
+		value.clip_seconds = (event.currentTarget as HTMLInputElement).valueAsNumber;
+	}
+
 	// Priced by the server with its own price table; refreshed (debounced)
-	// whenever the length, size or pace changes.
+	// whenever the length, size, clip length, Smooth scenes or pace changes.
 	$effect(() => {
-		const seconds = Number(value.target_seconds);
-		const everyDays = Number(value.every_days);
-		const perRun = Number(value.videos_per_run);
-		const resolution = value.video_resolution;
-		if (!(seconds > 0 && everyDays >= 1 && perRun >= 1)) return;
+		// Captured now, so the debounced call prices these choices even
+		// if the form changes again while it waits.
+		const wanted = {
+			target_seconds: Number(value.target_seconds),
+			every_days: Number(value.every_days),
+			videos_per_run: Number(value.videos_per_run),
+			video_resolution: value.video_resolution,
+			clip_seconds: Number(value.clip_seconds),
+			clip_buffer_pct: Number(value.clip_buffer_pct),
+			keyframes: Boolean(value.keyframes)
+		};
+		// The price on screen belongs to the last choices priced; clear
+		// it until these are priced, so new words never sit over it.
+		estimate = null;
+		estimateFailed = false;
+		if (!(wanted.target_seconds > 0 && wanted.every_days >= 1 && wanted.videos_per_run >= 1)) return;
+		if (!Number.isFinite(wanted.clip_seconds) || !Number.isFinite(wanted.clip_buffer_pct)) return;
 		const run = ++estimateRun;
 		const timer = setTimeout(() => {
-			fetchEstimate(seconds, everyDays, perRun, resolution)
+			fetchEstimate(wanted)
 				.then((next) => {
 					if (run !== estimateRun) return;
 					estimate = next;
@@ -41,7 +67,10 @@
 					if (run === estimateRun) estimateFailed = true;
 				});
 		}, 350);
-		return () => clearTimeout(timer);
+		return () => {
+			estimateRun++;
+			clearTimeout(timer);
+		};
 	});
 
 	onMount(() => {
@@ -154,8 +183,23 @@
 	</Field>
 
 	<Field
-		label="Clip length (seconds, 3–15)"
-		help="A video is made of short clips joined together, and this sets how long each one is, so it decides how many clips a video needs: a 30-second video with 15-second clips is 2 clips. Longer clips mean fewer joins. The video maker cannot make more than 15 seconds at once."
+		label="Smooth scenes"
+		help="Draws a start and an end picture for every clip first, so scenes join smoothly and match your characters. Adds about 7 cents per clip. Clips are at most 10 seconds."
+		id="field-keyframes"
+		inputId="input-keyframes"
+	>
+		<input id="input-keyframes" type="checkbox" bind:checked={value.keyframes} />
+		<p class="muted small switch-note">
+			Adds start and end pictures for each clip, so scenes join smoothly. About 7 cents per clip
+			outside practice mode.
+		</p>
+	</Field>
+
+	<Field
+		label="Clip length (seconds, 3–{clipMax})"
+		help={value.keyframes
+			? 'A video is made of short clips joined together, and this sets how long each one is, so it decides how many clips a video needs: a 30-second video with 10-second clips is 3 clips. Longer clips mean fewer joins. With Smooth scenes on, clips are at most 10 seconds, so a video simply gets more, shorter clips.'
+			: 'A video is made of short clips joined together, and this sets how long each one is, so it decides how many clips a video needs: a 30-second video with 15-second clips is 2 clips. Longer clips mean fewer joins. The video maker cannot make more than 15 seconds at once.'}
 		id="field-clip-seconds"
 		inputId="input-clip-seconds"
 	>
@@ -163,16 +207,23 @@
 			id="input-clip-seconds"
 			type="number"
 			min="3"
-			max="15"
+			max={clipMax}
 			step="1"
 			required
-			bind:value={value.clip_seconds}
+			value={shownClipSeconds}
+			oninput={clipSecondsEdited}
 		/>
+		{#if value.keyframes}
+			<p class="muted small clip-note">
+				Smooth scenes is on, so clips are at most 10 seconds. Videos simply get more, shorter
+				clips.
+			</p>
+		{/if}
 	</Field>
 
 	<Field
 		label="Clip length leeway: ±{value.clip_buffer_pct}%"
-		help="Lets the planner make each clip a little shorter or longer than the length above, to suit the scene. 0% means every clip is exactly that length. Clips never go past 15 seconds."
+		help="Lets the planner make each clip a little shorter or longer than the length above, to suit the scene. 0% means every clip is exactly that length. Clips never go past {clipMax} seconds with these choices."
 		id="field-clip-buffer"
 		inputId="input-clip-buffer"
 	>
@@ -265,7 +316,11 @@
 	</Field>
 
 	<div class="card" id="field-estimate">
-		<h3>Estimated clip and thumbnail cost with practice mode off</h3>
+		<h3>
+			{value.keyframes
+				? 'Estimated clip, start and end picture and thumbnail cost with practice mode off'
+				: 'Estimated clip and thumbnail cost with practice mode off'}
+		</h3>
 		{#if estimate}
 			<p>
 				About <strong><Money usd={estimate.per_video_usd} /></strong> per video, about
@@ -286,7 +341,13 @@
 		<p class="muted small">
 			Making the moving clips is nearly all of the cost, charged for every second at your
 			chosen video size. Planning and the quality check add a few cents per video on top.
-			In practice mode the clips and thumbnail are free.
+			{#if value.keyframes}
+				With Smooth scenes on, the start and end pictures add about 7 cents a clip and are
+				counted above. In practice mode the clips, the start and end pictures and the thumbnail
+				are free.
+			{:else}
+				In practice mode the clips and thumbnail are free.
+			{/if}
 		</p>
 	</div>
 
@@ -300,5 +361,10 @@
 <style>
 	.submit-row {
 		margin-top: 1rem;
+	}
+
+	.clip-note,
+	.switch-note {
+		margin: 0.4rem 0 0;
 	}
 </style>

@@ -1,6 +1,6 @@
 <script lang="ts">
 	// Read-only: the plan a video was made from, with each scene's
-	// clip progress shown beside the scene itself.
+	// start and end pictures and clip shown beside the scene itself.
 	import type { Asset, Clip, VideoDetail } from '$lib/types';
 
 	let { video, assets = [] }: { video: VideoDetail; assets?: Asset[] } = $props();
@@ -31,19 +31,41 @@
 	}
 </script>
 
-{#snippet clipPlayer(clip: Clip | undefined)}
-	{#if clip?.file && !video.media_deleted_at}
-		<!-- Generated clips carry no caption track to point at. -->
-		<!-- svelte-ignore a11y_media_has_caption -->
-		<!-- ?v= changes after the one remake round, so a remade clip reloads instead of replaying the earlier file. -->
-		<video
-			class="clip-player"
-			controls
-			preload="metadata"
-			src="/api/media/{clip.file}?v={clip.storage_key ? video.review_rounds : 0}"
-		>
-			Your browser cannot play this clip here.
-		</video>
+{#snippet framePicture(key: string, caption: string, alt: string)}
+	<figure class="frame-figure">
+		<img class="frame-picture" src="/api/media/{key}" {alt} />
+		<figcaption class="muted small">{caption}</figcaption>
+	</figure>
+{/snippet}
+
+{#snippet sceneMedia(clip: Clip | undefined, label: string)}
+	{@const startFrame = clip?.start_frame ?? null}
+	{@const endFrame = clip?.end_frame ?? null}
+	{#if !video.media_deleted_at && (startFrame || endFrame || clip?.file)}
+		<div class="scene-media">
+			{#if startFrame}
+				{@render framePicture(startFrame, 'Start picture', `Start picture for ${label}`)}
+			{/if}
+			{#if startFrame && endFrame}
+				<span class="frame-arrow" aria-hidden="true">→</span>
+			{/if}
+			{#if endFrame}
+				{@render framePicture(endFrame, 'End picture', `End picture for ${label}`)}
+			{/if}
+			{#if clip?.file}
+				<!-- Generated clips carry no caption track to point at. -->
+				<!-- svelte-ignore a11y_media_has_caption -->
+				<!-- ?v= changes after the one remake round, so a remade clip reloads instead of replaying the earlier file. -->
+				<video
+					class="clip-player"
+					controls
+					preload="metadata"
+					src="/api/media/{clip.file}?v={clip.storage_key ? video.review_rounds : 0}"
+				>
+					Your browser cannot play this clip here.
+				</video>
+			{/if}
+		</div>
 	{/if}
 {/snippet}
 
@@ -82,7 +104,7 @@
 								>With: {withNames.join(', ')}</span
 							>{/if}
 						{#if narrator}<br /><span class="muted">Narrated by {narrator}</span>{/if}
-						{@render clipPlayer(clip)}
+						{@render sceneMedia(clip, `scene ${index + 1}`)}
 					</li>
 				{/each}
 			</ol>
@@ -92,7 +114,7 @@
 				{#each video.clips as clip (clip.id)}
 					<li>
 						Clip {clip.index + 1} — {clip.seconds} seconds{clipState(clip)}
-						{@render clipPlayer(clip)}
+						{@render sceneMedia(clip, `clip ${clip.index + 1}`)}
 					</li>
 				{/each}
 			</ul>
@@ -108,12 +130,41 @@
 		padding-left: 1.4rem;
 	}
 
+	.scene-media {
+		display: flex;
+		gap: 0.6rem;
+		align-items: flex-start;
+		flex-wrap: wrap;
+		margin-top: 0.5rem;
+	}
+
+	.frame-figure {
+		margin: 0;
+		flex: none;
+		text-align: center;
+	}
+
+	.frame-picture {
+		display: block;
+		width: 4.5rem;
+		aspect-ratio: 9 / 16;
+		object-fit: cover;
+		border-radius: 8px;
+		border: 1px solid var(--line);
+		background: var(--wash);
+	}
+
+	.frame-arrow {
+		align-self: center;
+		color: var(--ink-soft);
+	}
+
 	.clip-player {
 		display: block;
 		width: min(10rem, 100%);
 		aspect-ratio: 9 / 16;
 		background: #000;
 		border-radius: 8px;
-		margin-top: 0.5rem;
+		flex: none;
 	}
 </style>

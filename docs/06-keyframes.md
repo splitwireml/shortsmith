@@ -187,3 +187,35 @@ No paid calls. Finish: 10-line "Done" note here, then `hc send t5d "<5 lines>"`,
 - `pipeline.py` is 731 lines (568 before): the frame helpers sit beside the reference
   helpers, outside `_generate`. Next clean-up if it grows: move scene assets, references and
   frames into one `pictures.py`.
+
+### K2 — frontend
+- The switch caps only what the clip-length control shows and its top. The stored clip length
+  changes only when the owner moves that control, so every existing recipe (15 s, switch on)
+  keeps its 15 s for when the switch goes off. Estimates price the stored value; the server
+  caps it. (Review finding: saving a rename silently stored 10 s.)
+- A recipe without a `keyframes` value reads as on, like the server's default.
+- Under the switch, a short visible line (pictures per clip, about 7 cents outside practice
+  mode); the spec's full help line is under "What is this?", like the form's other fields.
+- `fetchEstimate` takes one object of recipe fields. The estimate clears while new inputs are
+  priced, so an old price never sits beside the new settings.
+- A scene shows its start and end pictures as soon as they exist, before its clip; a picture
+  that fails to load shows its alt text. The frontend plan type leaves out the frame
+  descriptions: the page reads the clip's frame keys only.
+- The video page's practice notice says the start and end pictures are coloured stand-ins too.
+
+## Done (2026-11-24)
+- Works in tests and practice mode: "Smooth scenes" on every recipe (on by default, existing
+  recipes too; clips at most 10 s). The planner describes each scene's first and last picture
+  and which scenes continue; generation draws missing frames after the thumbnail (stage
+  `frames`, in the budget check), then animates each clip from start to end frame with up to
+  two character faces; retries and reviewer remakes reuse frames, re-planning deletes them.
+- Web app: the switch, the 10 s cap on the clip length, estimates with the pictures, start →
+  end pictures beside each scene, "Start and end frames" on the costs page, one help article.
+- Gates: backend 112 passed; `pnpm check` 0 errors, `pnpm build` ok, vitest 31 passed. The
+  practice walk-through in Chrome passed every step. No paid or network calls were made.
+- UNCONFIRMED until the first real smooth video: Omni taking two frames plus character faces
+  in one call (and whether frames count toward its 6 pictures), how closely it lands on the
+  end frame, and the real input-token cost of frame pictures with references.
+- Restart the app: new recipe column and API fields. `pnpm build` already swapped the page, so
+  until then the switch shows but does nothing and scenes show no pictures.
+- Next clean-up if it grows: `pipeline.py` is 731 lines (see the K1 decisions).

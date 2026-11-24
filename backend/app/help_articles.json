@@ -397,5 +397,13 @@
 			"/costs"
 		],
 		"keywords": ["voice", "narrator", "character", "speak", "sound", "accent", "language", "reference"]
+	},
+	{
+		"id": "smooth-scenes",
+		"title": "Smooth scenes (start and end frames)",
+		"body": "Turn Smooth scenes on or off at “Smooth scenes” on the recipe form. For a recipe you have already saved, the same switch is under “Change this recipe”. In practice mode the start and end pictures are free coloured test pictures. With practice mode off they add about 7 cents per clip. When Smooth scenes is on, Shortsmith draws a start picture and an end picture for every clip first. Each clip then moves from its start picture to its end picture. If a scene carries straight on from the one before, it starts from the same picture the last scene ended with. There is then no jump between the scenes. Your characters and setting also stay looking the same, because the pictures are drawn from them. Clips are at most 10 seconds while Smooth scenes is on. A video simply has more, shorter clips. You can see the start and end pictures beside each clip in Scenes on the video page. Turn Smooth scenes off for longer clips of up to 15 seconds with no extra pictures. Money for these pictures is listed as “Start and end frames”.",
+		"pages": ["/pipelines/new", "/pipelines/[id]", "/videos/[id]", "/costs"],
+		"keywords": ["frame", "first frame", "last frame", "smooth", "transition", "jump", "keyframe"],
+		"show_me": { "href": "/pipelines/new", "highlight": "field-keyframes" }
 	}
 ]

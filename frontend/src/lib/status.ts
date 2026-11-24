@@ -49,6 +49,7 @@ const STAGE_LABELS: Record<string, string> = {
 	planning: 'Planning',
 	video: 'Making clips',
 	thumbnail: 'Thumbnail picture',
+	frames: 'Start and end frames',
 	review: 'Checking quality',
 	analytics: 'Learning from results',
 	help: 'Help answers',
@@ -64,6 +65,8 @@ export const STAGE_WHY: Record<string, string> = {
 	planning: 'Writing the idea, the title and the scene-by-scene plan. This costs a few cents.',
 	video: 'Making the moving clips, charged for every second of video. This is nearly all of the cost.',
 	thumbnail: 'Making the still picture viewers see first. A few cents each.',
+	frames:
+		'Drawing the start and end picture for each clip, so scenes join smoothly. A few cents a picture, with practice mode off.',
 	review: 'Watching the finished video and scoring it. A few cents.',
 	analytics: 'Studying viewer numbers and writing short lessons. A few cents, at most once a day.',
 	help: 'Answering your questions in the help drawer. A few cents a question.',

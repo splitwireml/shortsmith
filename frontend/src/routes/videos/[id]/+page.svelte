@@ -245,9 +245,9 @@
 		{#if isPracticeVideo}
 			<div class="practice-notice">
 				<p>
-					<strong>This is a practice video.</strong> Its clips are plain coloured test clips, not
-					real footage, and it will never be uploaded to YouTube. To make real videos, turn
-					practice mode off in <a href="/settings">Settings</a>.
+					<strong>This is a practice video.</strong> Its clips and its start and end pictures are
+					plain coloured stand-ins, not real footage, and it will never be uploaded to YouTube.
+					To make real videos, turn practice mode off in <a href="/settings">Settings</a>.
 				</p>
 			</div>
 		{/if}

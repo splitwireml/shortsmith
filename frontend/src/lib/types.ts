@@ -33,6 +33,7 @@ export interface PipelineInput {
 	video_resolution: VideoResolution;
 	clip_seconds: number;
 	clip_buffer_pct: number;
+	keyframes: boolean;
 }
 
 export type VideoResolution = '360p' | '720p' | '1080p' | '4k';
@@ -167,6 +168,10 @@ export interface Clip {
 	// The clip file actually on disk, or null before it is made. Differs from
 	// storage_key for a clip flagged for a remake, whose earlier file remains.
 	file: string | null;
+	// The start and end picture files on disk, or null before they are made.
+	// A scene that carries on from the last one shares its end picture here.
+	start_frame: string | null;
+	end_frame: string | null;
 }
 
 export interface CostEvent {

@@ -44,7 +44,10 @@
 			extra_notes: source.extra_notes,
 			video_resolution: source.video_resolution,
 			clip_seconds: source.clip_seconds,
-			clip_buffer_pct: source.clip_buffer_pct
+			clip_buffer_pct: source.clip_buffer_pct,
+			// Older answers may not mention Smooth scenes yet; it is on
+			// by default. The form then caps the clip length it shows.
+			keyframes: source.keyframes ?? true
 		};
 	}
 
@@ -58,12 +61,7 @@
 			]);
 			pipeline = nextPipeline;
 			videos = nextVideos;
-			void fetchEstimate(
-				nextPipeline.target_seconds,
-				nextPipeline.every_days,
-				nextPipeline.videos_per_run,
-				nextPipeline.video_resolution
-			)
+			void fetchEstimate(inputOf(nextPipeline))
 				.then((estimate) => (scheduleEstimate = estimate))
 				.catch(() => (scheduleEstimate = null));
 			// The form is only filled once, so a background refresh never
@@ -131,6 +129,12 @@
 		try {
 			const updated = await api.put<Pipeline>(`/pipelines/${pipelineId}`, formData);
 			pipeline = { ...updated, assets: updated.assets ?? pipeline?.assets };
+			// The schedule price belongs to the last saved recipe; clear
+			// it until the saved one is priced, not at the next poll.
+			scheduleEstimate = null;
+			void fetchEstimate(inputOf(updated))
+				.then((estimate) => (scheduleEstimate = estimate))
+				.catch(() => (scheduleEstimate = null));
 			notice = 'Your changes have been saved.';
 		} catch (caught) {
 			saveError =
@@ -207,9 +211,11 @@
 				At this pace Shortsmith makes {pipeline.videos_per_run}
 				{pipeline.videos_per_run === 1 ? 'video' : 'videos'} every {pipeline.every_days}
 				{pipeline.every_days === 1 ? 'day' : 'days'} on its own{#if scheduleEstimate},
-					about <strong><Money usd={scheduleEstimate.per_month_usd} /> a month</strong> in clips
-					and thumbnails with practice mode off (planning and checking add a few cents a
-					video){/if}.
+					about <strong><Money usd={scheduleEstimate.per_month_usd} /> a month</strong>
+					{pipeline.keyframes !== false
+						? 'in clips, start and end pictures and thumbnails'
+						: 'in clips and thumbnails'} with practice mode off (planning and checking add a
+					few cents a video){/if}.
 			</p>
 			{#if pipeline.active}
 				<p class="row">

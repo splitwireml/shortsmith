@@ -24,9 +24,17 @@
 			visibility: 'private',
 			extra_notes: '',
 			video_resolution: '1080p',
-			clip_seconds: 15,
-			clip_buffer_pct: 10
+			clip_seconds: 10,
+			clip_buffer_pct: 10,
+			keyframes: true
 		};
+	}
+
+	// Smooth scenes is the usual way now: an answer that does not
+	// mention it yet still means it is on. The clip length is kept as
+	// given; the form only caps what its length control shows.
+	function withSmoothScenes(input: PipelineInput): PipelineInput {
+		return { ...input, keyframes: input.keyframes ?? true };
 	}
 
 	let formData = $state<PipelineInput>(blankForm());
@@ -43,7 +51,7 @@
 	const fromSetup = $derived(page.url.searchParams.get('from') === 'setup');
 
 	function pickPreset(preset: PipelineInput) {
-		formData = { ...preset };
+		formData = withSmoothScenes({ ...preset });
 		chosenPreset = preset.name;
 	}
 
@@ -71,7 +79,7 @@
 			const filled = await api.post<PipelineInput>('/pipelines/suggest', {
 				description: sentence
 			});
-			formData = { ...filled };
+			formData = withSmoothScenes({ ...filled });
 			chosenPreset = '';
 			suggestNotice =
 				'The form below has been filled in. Read through it and change anything that is not quite right, then save.';

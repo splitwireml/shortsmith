@@ -138,9 +138,9 @@
 			<h2>Where the money goes, by step</h2>
 			{#if practiceState.on}
 				<p>
-					Practice mode is on: making clips, the thumbnail picture, pictures and voices for
-					characters and settings, and voice-overs are free, so those steps show $0.00. Writing
-					the plan and checking quality can still cost a few cents.
+					Practice mode is on: making clips, the start and end pictures, the thumbnail picture,
+					pictures and voices for characters and settings, and voice-overs are free, so those
+					steps show $0.00. Writing the plan and checking quality can still cost a few cents.
 				</p>
 			{/if}
 			<BarList items={stageItems} emptyText="Nothing has been spent yet." />
