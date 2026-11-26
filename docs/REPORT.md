@@ -92,3 +92,28 @@ The failed 400 attempt was rejected before any work started and was not billed.
 3. The Google app is in "Testing", so the sign-in expires every 7 days. The app says so and
    offers Reconnect (Y3). Publishing the OAuth app removes that limit.
 4. The app has no database migrations (v1). A later change to a table needs a fresh `data/app.db`.
+
+## Open items (updated 2026-11-26)
+Everything from the characters, start/end frames and step-by-step maker work (A1–A3, K1–K2,
+W1) is tested only with mocks and practice mode. Details stay in each plan doc's Done notes.
+
+**Untested with real calls.** One real character plus one two-clip smooth video, about $0.85,
+covers every item below.
+- Making a voice (`voices.create`): the exact call shape, whether `gender` is required, and
+  whether it is billed. For now the cost is recorded as the sample's seconds.
+  See `05-assets.md` Done and `research.md` §8.
+- The speech call (`gemini-3.8-flash-tts`) and the WAV it returns. See `05-assets.md` Done.
+- How Omni uses several labelled reference pictures, and the token price of those pictures.
+  See `05-assets.md` Done.
+- Omni given two frames and character faces in the same call: whether it works, and whether
+  the frames count toward its limit of 6 pictures. See `06-keyframes.md` and `research.md` §9.
+- How closely a clip ends on its end frame, and the real input cost of frame pictures.
+  See `06-keyframes.md` Done.
+
+**Clean-ups, to do if these files grow.**
+- `backend/app/pipeline.py` is 731 lines. Move the scene assets, references and frame helpers
+  into their own file. See `06-keyframes.md` K1 decisions.
+- `frontend/.../AssetWizard.svelte` is about 390 lines. Move the Make calls into the make
+  screens. See `07-asset-wizard.md` W1 close.
+
+**Still open from the build** (see "What is left" above): the first real YouTube upload.
