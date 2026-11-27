@@ -31,8 +31,14 @@ def _provider_checks(settings: Settings, config: Config) -> list[dict]:
     for provider in dict.fromkeys(name for name in in_use if name != "google"):
         if providers.api_key(provider, config):
             ok, message = True, f"{providers.NAMES[provider]} key found (not checked)"
+        elif settings.practice_mode:
+            # Practice is already on, so do not suggest turning it on.
+            ok, message = True, (
+                f"No {providers.NAMES[provider]} key was found. Add {providers.key_name(provider)} "
+                "to the .env file before you turn practice mode off; practice mode needs no key."
+            )
         else:
-            ok, message = settings.practice_mode, providers.no_key_message(provider)
+            ok, message = False, providers.no_key_message(provider)
         checks.append({"name": provider, "ok": ok, "message": message})
     return checks
 

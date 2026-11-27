@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { api } from '$lib/api';
 	import Field from '$lib/components/Field.svelte';
+	import MediaChoices from '$lib/components/MediaChoices.svelte';
 	import YoutubeConnect from '$lib/components/YoutubeConnect.svelte';
 	import { setPractice } from '$lib/practice.svelte';
 	import type { Settings } from '$lib/types';
@@ -50,7 +51,11 @@
 				helper_effort: form.helper_effort,
 				video_model: form.video_model,
 				image_model: form.image_model,
-				voice_model: form.voice_model
+				voice_model: form.voice_model,
+				video_provider: form.video_provider,
+				image_provider: form.image_provider,
+				voice_provider: form.voice_provider,
+				narrator_voice: form.narrator_voice
 			});
 			setPractice(form.practice_mode);
 			notice = 'Your settings have been saved.';
@@ -174,6 +179,7 @@
 
 			<details id="advanced-settings">
 				<summary><strong>Advanced: the names under the hood</strong></summary>
+				<MediaChoices bind:form />
 				<p class="muted">
 					The starting choices work well. Change these only if you know the exact name you want —
 					a name Shortsmith cannot price will be refused, so nothing is spent at an unknown
@@ -236,29 +242,6 @@
 					</select>
 				</Field>
 
-				<Field
-					label="Making the moving clips"
-					help="Makes each video clip. Starting name: gemini-omni-1.2-flash. Video size and clip length are set on each recipe."
-					inputId="input-video-model"
-				>
-					<input id="input-video-model" bind:value={form.video_model} required />
-				</Field>
-
-				<Field
-					label="Making the thumbnail picture"
-					help="Makes the still picture viewers see first. Starting name: gemini-nano-banana-2.1. Other known names: gemini-3.1-flash-image, gemini-3.1-flash-lite-image, gemini-3-pro-image."
-					inputId="input-image-model"
-				>
-					<input id="input-image-model" bind:value={form.image_model} required />
-				</Field>
-
-				<Field
-					label="Making character voices"
-					help="Makes a character's voice and speaks narration in it. Starting name: gemini-3.8-flash-tts."
-					inputId="input-voice-model"
-				>
-					<input id="input-voice-model" bind:value={form.voice_model} required />
-				</Field>
 			</details>
 
 			<p class="submit-row">

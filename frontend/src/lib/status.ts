@@ -73,5 +73,5 @@ export const STAGE_WHY: Record<string, string> = {
 	assets:
 		'Making the pictures and voices for characters and settings. A few cents each time you make one part, with practice mode off.',
 	voice:
-		'A character speaking the narration over the clip in their own voice. A few cents a line, with practice mode off.'
+		'A character or the narrator speaking the narration over the clip. A few cents a line, with practice mode off.'
 };

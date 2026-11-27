@@ -398,3 +398,102 @@ in `AGENTS.md`. `help_articles.json` is P2's.
   are (the test_voiceover pattern).
 - `dry_run.py` is about 360 lines, one file as the contract named it. `pipeline.py` is 760
   lines (731): `_generate` shrank from 228 to 195 lines through `_narration()`.
+
+### P2 — written before the tester starts (tester and coder build against this)
+
+The server side is P1's, as committed: `GET /settings` returns `video_provider`,
+`image_provider`, `voice_provider` (`google|openrouter|sunra|openai`; video never `openai`) and
+`narrator_voice`; `PUT /settings` takes them; `GET /status` adds checks named `openrouter`,
+`sunra`, `openai`; making an asset while blocked is a 409 with the sentence above. No backend
+change in P2 except `help_articles.json`.
+
+**`frontend/src/lib/providers.ts` — the contract.** Plain data + pure functions, no Svelte.
+
+```ts
+export type MediaKind = 'video' | 'image' | 'voice';
+export type Provider = 'google' | 'openrouter' | 'sunra' | 'openai';
+export const PROVIDER_LABELS: Record<Provider, string>; // Google, OpenRouter, Sunra, "OpenAI or compatible"
+export function providerChoices(kind: MediaKind): Provider[]; // in that order; video has no openai
+export function switchProvider(kind: MediaKind, provider: Provider): Partial<Settings>;
+export function charactersAllowed(
+	settings: Pick<Settings, 'video_provider' | 'image_provider' | 'voice_provider'>
+): boolean; // true only when all three are 'google' (mirrors assets.characters_allowed)
+```
+
+- `switchProvider` returns the fields to assign: video → `{video_provider, video_model}`, image
+  → `{image_provider, image_model}`, voice → `{voice_provider, voice_model, narrator_voice}`.
+  Defaults: google `gemini-omni-1.2-flash` / `gemini-nano-banana-2.1` / `gemini-3.8-flash-tts`
+  / `Kore` (today's); openrouter and sunra `google/gemini-omni-1.2-flash` /
+  `google/gemini-nano-banana-2.1` / `google/gemini-3.8-flash-tts` / `Kore`; openai — /
+  `gpt-image-2.6-sunburst` / `gpt-4o-mini-tts` / `alloy`.
+- `types.ts` `Settings` gains the four fields; the settings save sends them.
+
+**Settings page (Advanced).** Above each of the clip, picture and voice model boxes, a select
+"Made by" with `providerChoices`; changing it assigns `switchProvider(...)` to the form (the
+person can still edit the model box after). While the voice provider is not Google, a
+"Narrator voice" box under the voice model. While any of the three is not Google, one line under
+them: "Characters and settings only work when clips, pictures and voices all come from Google."
+Help text (via `Field`'s "What is this?"): keys live in the `.env` file (`OPENROUTER_API_KEY`,
+`SUNRA_API_KEY`, `OPENAI_API_KEY`, and `OPENAI_BASE_URL` for another OpenAI-compatible server),
+never in the app; practice mode tries any of them free, with no key; OpenAI makes no videos;
+OpenAI's speech models stop working on 6 January 2027 and OpenAI names no replacement for them.
+The page is already 293 lines: the three media rows, the narrator box and the line move into one
+component bound to the form (e.g. `MediaChoices.svelte`), so the page does not grow.
+
+**Recipe page.** It also loads `GET /settings` and passes `blocked = !charactersAllowed(...)`
+to `CharactersAndSettings`. Blocked: the section shows "Characters and settings only work with
+Google for now." and a link "Switch clips, pictures and voices back to Google in Advanced
+settings" that lands on Settings with Advanced settings open and highlighted
+(`/settings?highlight=advanced-settings`; the page opens the `<details>` for that highlight).
+No add buttons; existing cards stay, greyed, their names not links, "Used in new videos"
+disabled. Not blocked: exactly today's section. The asset pages themselves are unchanged (Make
+answers the 409 sentence if someone gets there).
+
+**Small text changes.** `SystemChecks` labels: `openrouter` "OpenRouter key", `sunra` "Sunra
+key", `openai` "OpenAI key". `STAGE_WHY.voice`: "A character or the narrator speaking the
+narration over the clip. A few cents a line, with practice mode off." `help_articles.json`:
+one short article `other-providers`, "Using OpenRouter, Sunra or OpenAI" (where to switch, keys
+in `.env`, practice is free and creates nothing real, characters need Google for all three, the
+narrator voice, OpenAI has no video and its voices end 2027-01-06, an unknown model name is
+refused until its price is added), `show_me` → `/settings`, highlight `advanced-settings`;
+`advanced-settings`, `characters-and-settings` and `character-voices` get a sentence each only
+where they would now be wrong.
+
+**Tests** (vitest, pure): `providers.test.ts` — each kind × provider fills the right model (voice
+also the narrator voice); video offers no OpenAI; `charactersAllowed` false when any one of the
+three is not Google. The section's notice and the settings rows are checked in the reviewer's
+walk (W1 precedent: component state is not in the pure tests).
+
+**The walk** (reviewer, Chrome, `PRACTICE_PORT=8486 uv run python tests/practice_server.py`
+after `pnpm build`; the owner's app on 8484 is never touched): (1) all Google: make a recipe from
+a preset, add a character with a practice appearance; (2) Settings → Advanced: clips Sunra,
+pictures OpenRouter, voice OpenAI → the boxes fill, Narrator voice `alloy` shows, the line
+shows; save, reload, still there; (3) home: the three key checks show; (4) recipe: the notice,
+the link lands on Advanced open, no add buttons, the card greyed; (5) make a practice video → it
+reaches "Needs you" with clips, start and end pictures, and the narrator's tone over each
+narrated clip ("voice-over by the narrator" cost lines at $0); (6) pick OpenAI for pictures,
+then Google again before saving → the box is back to `gemini-nano-banana-2.1`; (7) all back to
+Google and save → the line and narrator box go, the recipe shows the add buttons and the card
+as before.
+- P2 tester's choices, adopted: `switchProvider` returns exactly the listed fields (extra keys
+  fail, so a switch never touches another kind's fields); `switchProvider('video', 'openai')`
+  is not specified (never offered); labels are checked in the walk.
+
+### P2 — after the code and the review
+- The review's Chrome walk on 8486 passed steps 1–7 and 9 (practice video through Sunra,
+  OpenRouter and OpenAI reached "Needs you" with clips, start and end pictures and a narrator
+  tone over each narrated clip at $0; back to Google restored everything); "Show me" while
+  already on Settings left Advanced closed. Fixed: the shared highlight opens the `<details>`
+  it points into, and every link to the provider rows targets `media-choices`.
+- Advanced settings open with the provider rows ("Who makes the clips, pictures and voices");
+  the exact-name advice stays with the text-model rows. The model labels became "Making the
+  pictures" and "Making voices" (they are no longer only the thumbnail or character voices).
+- Status, wording only (the one backend change besides help): a missing provider key while
+  practice mode is on says practice needs no key, so a green "Working" never sits beside "turn
+  practice mode on".
+- Blocked recipe section: the notice replaces the intro, cards read "Not used for now", the
+  switch is disabled and keeps its value. The recipe page reads `/settings` once on entry,
+  outside its 5 s poll; if that fails the section shows as not blocked (Make still answers the
+  409 sentence).
+- Declined review finding: `charactersAllowed` reads a missing provider field as Google, so the
+  new page on a not-yet-restarted server shows no false block.

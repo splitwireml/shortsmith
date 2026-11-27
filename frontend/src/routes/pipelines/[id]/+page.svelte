@@ -8,7 +8,8 @@
 	import PipelineForm from '$lib/components/PipelineForm.svelte';
 	import VideoCard from '$lib/components/VideoCard.svelte';
 	import { fetchEstimate, type CostEstimate } from '$lib/estimate';
-	import type { Pipeline, PipelineInput, Video } from '$lib/types';
+	import { charactersAllowed } from '$lib/providers';
+	import type { Pipeline, PipelineInput, Settings, Video } from '$lib/types';
 	import { onMount } from 'svelte';
 
 	const pipelineId = $derived(page.params.id ?? '');
@@ -25,6 +26,7 @@
 	let saving = $state(false);
 	let busyAction = $state('');
 	let testCount = $state('1');
+	let charactersBlocked = $state(false);
 
 	function inputOf(source: Pipeline): PipelineInput {
 		return {
@@ -166,6 +168,12 @@
 
 	onMount(() => {
 		void load();
+		// Once on entry, apart from the recipe: if it fails the section is
+		// not blocked, and the server still refuses Make with its sentence.
+		void api
+			.get<Settings>('/settings')
+			.then((settings) => (charactersBlocked = !charactersAllowed(settings)))
+			.catch(() => {});
 		const timer = setInterval(() => void load(true), 5000);
 		return () => clearInterval(timer);
 	});
@@ -286,6 +294,7 @@
 		<CharactersAndSettings
 			{pipelineId}
 			assets={pipeline.assets ?? []}
+			blocked={charactersBlocked}
 			onChanged={() => load(true)}
 		/>
 

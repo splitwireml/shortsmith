@@ -4,6 +4,9 @@
 export function highlightElement(id: string) {
 	const element = document.getElementById(id);
 	if (!element) return;
+	// Inside a closed box such as Settings' “Advanced” it would stay hidden.
+	const details = element.closest('details');
+	if (details) details.open = true;
 	element.scrollIntoView({ block: 'center' });
 	element.classList.add('highlight-pulse');
 	setTimeout(() => element.classList.remove('highlight-pulse'), 2600);

@@ -102,6 +102,13 @@ export interface Settings {
 	video_model: string;
 	image_model: string;
 	voice_model: string;
+	// Who makes clips, pictures and voices (lib/providers.ts); the three
+	// models above are that provider's names.
+	video_provider: string;
+	image_provider: string;
+	voice_provider: string;
+	// The preset voice that speaks narration while voices are not Google's.
+	narrator_voice: string;
 }
 
 export interface SystemCheck {

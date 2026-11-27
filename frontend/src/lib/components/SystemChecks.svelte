@@ -7,7 +7,10 @@
 		gemini: 'Key for making videos',
 		youtube: 'YouTube connection',
 		ffmpeg: 'Clip-joining tool',
-		disk: 'Space on this laptop'
+		disk: 'Space on this laptop',
+		openrouter: 'OpenRouter key',
+		sunra: 'Sunra key',
+		openai: 'OpenAI key'
 	};
 </script>
 
