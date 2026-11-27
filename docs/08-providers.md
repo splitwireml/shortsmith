@@ -497,3 +497,15 @@ as before.
   409 sentence).
 - Declined review finding: `charactersAllowed` reads a missing provider field as Google, so the
   new page on a not-yet-restarted server shows no false block.
+
+## Done (2026-11-27)
+- Works in tests and practice mode: clips from Google, OpenRouter or Sunra; pictures and voices
+  also from OpenAI or a compatible server (Advanced settings). A non-Google voice narrates over a
+  silent clip; characters and settings pause (greyed, Make refused) while anything is not Google.
+- Practice runs each provider's real request code against the built-in fake: no key, nothing
+  leaves the laptop. Practice off without a key stops first, naming the `.env` line to add.
+- Ledger: reported costs as is, else the table; undelivered finished or timed-out jobs count as paid.
+- Gates: backend 131 passed (19 new), `pnpm check` 0 errors, vitest 65 (22 new), build ok. Reviews:
+  P1 3 fixed / 5 declined, P2 6 / 1; Chrome walk passed. No paid or provider calls; coders were Opus.
+- UNCONFIRMED until each provider's first real call: `REPORT.md`, "Open items".
+- Restart the app (new Settings columns); until then 8484 shows provider choices that are not kept.

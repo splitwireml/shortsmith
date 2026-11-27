@@ -93,7 +93,7 @@ The failed 400 attempt was rejected before any work started and was not billed.
    offers Reconnect (Y3). Publishing the OAuth app removes that limit.
 4. The app has no database migrations (v1). A later change to a table needs a fresh `data/app.db`.
 
-## Open items (updated 2026-11-26)
+## Open items (updated 2026-11-27)
 Everything from the characters, start/end frames and step-by-step maker work (A1–A3, K1–K2,
 W1) is tested only with mocks and practice mode. Details stay in each plan doc's Done notes.
 
@@ -110,9 +110,27 @@ covers every item below.
 - How closely a clip ends on its end frame, and the real input cost of frame pictures.
   See `06-keyframes.md` Done.
 
+**Other media providers: dry runs only, no keys yet** (`08-providers.md`). Every request is
+built from `research-providers.md` and checked only against the built-in fake. Before real use,
+one small real call per provider and kind, with its key in `.env` and practice mode off:
+- OpenRouter: a 3 s clip with first and last frames as data URLs (UNCONFIRMED there), one
+  picture, one speech line (WAV header and sample rate); that `usage.cost` reaches the ledger.
+- Sunra: `Authorization: Key` (documented) or `Bearer` (its own client); the status, result and
+  file shapes (the docs' example outputs are empty); the Nano Banana `text-to-image` fields
+  (UNCONFIRMED); `units` in dollars for each model; how long file links last.
+- OpenAI or compatible: `/images/edits` as JSON (sent) or multipart (the docs' example); that a
+  `quality: high` 1152x2048 picture bills about $0.0424; the `/audio/speech` WAV header (a
+  streamed WAV can carry a bogus length). Its speech models shut down on 2027-01-06.
+- Speech from OpenRouter and OpenAI is priced from the table by audio seconds (no cost in the
+  answer); the line's text side is not counted. Check against the first real bill.
+- A job still running after 10 minutes is recorded as paid; the first slow real job shows
+  whether 10 minutes is enough.
+
 **Clean-ups, to do if these files grow.**
-- `backend/app/pipeline.py` is 731 lines. Move the scene assets, references and frame helpers
+- `backend/app/pipeline.py` is 761 lines. Move the scene assets, references and frame helpers
   into their own file. See `06-keyframes.md` K1 decisions.
+- `backend/app/providers/dry_run.py` is 357 lines, one fake for three providers. Split it per
+  provider if it grows. The recipe page is 349 lines.
 - `frontend/.../AssetWizard.svelte` is about 390 lines. Move the Make calls into the make
   screens. See `07-asset-wizard.md` W1 close.
 
