@@ -5,7 +5,9 @@ practice files carry `-practice` in their key and practice voices a
 `practice-voice-…` id. In real mode those count as not made and are
 never sent to Google; practice mode may use either. The planner and
 the generator both judge usability through the helpers here, so the
-rule lives in exactly one place.
+rule lives in exactly one place. Characters and settings work with
+Google only for now (docs/08-providers.md): while any media comes from
+another provider none is offered or sent, and nothing is deleted.
 """
 
 from sqlmodel import Session, col, select
@@ -14,6 +16,17 @@ from app import costs, media, voice
 from app.config import Config
 from app.models import Asset, Pipeline, Settings, Stage, UnitKind
 from app.storage import Storage
+
+
+GOOGLE_ONLY = (
+    "Characters and settings only work with Google for now. Switch clips, pictures and "
+    "voices back to Google in Advanced settings to make them."
+)
+
+
+def characters_allowed(settings: Settings) -> bool:
+    """True only while clips, pictures and voices all come from Google."""
+    return settings.video_provider == settings.image_provider == settings.voice_provider == "google"
 
 
 def picture_key(asset_id: int, aspect: str, practice: bool) -> str:
@@ -62,12 +75,15 @@ def recipe_assets(session: Session, pipeline_id: int) -> list[Asset]:
     )
 
 
-def offered_assets(session: Session, pipeline_id: int, practice_mode: bool) -> list[Asset]:
-    """The assets the planner may use: ready and switched on."""
+def offered_assets(session: Session, pipeline_id: int, settings: Settings) -> list[Asset]:
+    """The assets the planner may use: ready and switched on, and none at
+    all while another provider makes the media."""
+    if not characters_allowed(settings):
+        return []
     return [
         asset
         for asset in recipe_assets(session, pipeline_id)
-        if asset.active and is_ready(asset, practice_mode)
+        if asset.active and is_ready(asset, settings.practice_mode)
     ]
 
 
@@ -165,6 +181,7 @@ async def make_picture(
         input_tokens=result.input_tokens,
         units=result.units,
         unit_kind=result.unit_kind,
+        cost_usd=result.cost_usd,
         free=practice,
         pipeline=recipe,
     )

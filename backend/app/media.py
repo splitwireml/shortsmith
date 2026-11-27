@@ -1,55 +1,45 @@
 """Video clips and pictures: one of two files that import google-genai.
 
-Real calls use the Interactions API exactly as in docs/research.md §1–2:
+Google's real calls use the Interactions API exactly as in docs/research.md §1–2:
 video always asks for `delivery: "uri"` and downloads through the Files
 API, with a long timeout because latency is undocumented. In practice
-mode both make a coloured test file with ffmpeg instead (V5) — free,
-instant, no network. Callers record the cost; practice results are
-recorded at $0. Designed voices live in `voice.py`, the other file
-allowed to import the SDK.
+mode Google's calls make a coloured test file with ffmpeg instead (V5) —
+free, instant, no network. Other providers chosen in Settings take the
+same inputs in `app/providers/`; in practice mode their real request
+code runs against the dry-run fake. Callers record the cost; practice
+results are recorded at $0. Designed voices live in `voice.py`, the
+other file allowed to import the SDK.
 """
 
 import asyncio
 import base64
+import dataclasses
 import tempfile
 from collections.abc import Sequence
-from dataclasses import dataclass
 from pathlib import Path
 
 from google import genai
 from google.genai import types
 
+from app import practice, providers
 from app.config import Config
 from app.models import Settings, UnitKind
+
+# MediaResult and PaidButNotDelivered live with the providers (so they need not
+# import this file) and stay importable from here, where callers look for them.
+from app.providers import (
+    TIMEOUT_SECONDS,
+    MediaResult,
+    PaidButNotDelivered,
+    openai_compat,
+    openrouter,
+    sunra,
+)
 from app.stitch import run_ffmpeg
 
-# Generation can take minutes; a short HTTP timeout would cut it off.
-TIMEOUT_SECONDS = 600
-
-_COLOURS = ("0x2a9d8f", "0xe9c46a", "0xf4a261", "0xe76f51", "0x6a8eae", "0xbc6c25")
-
-
-@dataclass(frozen=True)
-class MediaResult:
-    data: bytes
-    units: float  # seconds of video, or 1 image — what the cost ledger counts
-    unit_kind: UnitKind
-    input_tokens: int = 0  # the call's real input tokens; 0 in practice
-
-
-class PaidButNotDelivered(RuntimeError):
-    """Google accepted the clip (and charges for it) but its bytes never arrived.
-
-    Raised only after a confirmed provider response, from the
-    wait/download path. The caller records the clip's cost, then
-    lets it propagate — the money was spent even though there is
-    no file to show for it. `input_tokens` carries the accepted
-    call's usage so its reference charges are recorded too.
-    """
-
-    def __init__(self, message: str, *, input_tokens: int = 0) -> None:
-        super().__init__(message)
-        self.input_tokens = input_tokens
+# The media providers other than Google, by their Settings name. OpenAI makes no
+# clips, so the settings API never lets it be the video provider.
+PROVIDERS = {"openrouter": openrouter, "sunra": sunra, "openai": openai_compat}
 
 
 def _client(config: Config) -> genai.Client:
@@ -81,40 +71,6 @@ def check_key(config: Config) -> bool | None:
         return False if getattr(exc, "code", None) in (400, 401, 403) else None
     finally:
         client.close()
-
-
-def _practice_clip(prompt: str, seconds: int) -> bytes:
-    colour = _COLOURS[hash(prompt) % len(_COLOURS)]
-    with tempfile.NamedTemporaryFile(suffix=".mp4", delete=False) as tmp:
-        path = Path(tmp.name)
-    try:
-        run_ffmpeg(
-            [
-                "-f", "lavfi", "-i", f"color=c={colour}:s=360x640:r=24:d={seconds}",
-                "-f", "lavfi", "-i", "anullsrc=cl=stereo:r=48000",
-                "-t", str(seconds),
-                "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p",
-                "-c:a", "aac", "-shortest", str(path),
-            ],
-            "Making the practice clip",
-        )
-        return path.read_bytes()
-    finally:
-        path.unlink(missing_ok=True)
-
-
-def _practice_image(prompt: str) -> bytes:
-    colour = _COLOURS[hash(prompt) % len(_COLOURS)]
-    with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as tmp:
-        path = Path(tmp.name)
-    try:
-        run_ffmpeg(
-            ["-f", "lavfi", "-i", f"color=c={colour}:s=720x1280:d=0.04", "-frames:v", "1", str(path)],
-            "Making the practice picture",
-        )
-        return path.read_bytes()
-    finally:
-        path.unlink(missing_ok=True)
 
 
 def _input_tokens(interaction) -> int:
@@ -201,12 +157,21 @@ async def generate_clip(
     there is one. `references` are (label, PNG bytes) subject
     references. Every picture is sent first and then named in order
     in the text part, as the Omni guide asks (research §1, §8–9):
-    each input's role in plain words.
+    each input's role in plain words. Another video provider gets the
+    same inputs (docs/08-providers.md).
     """
     if not 3 <= seconds <= 15:
         raise RuntimeError("A clip must be between 3 and 15 seconds long.")
+    if settings.video_provider != "google":
+        async with providers.client(
+            settings.video_provider, practice=settings.practice_mode, config=config
+        ) as http:
+            return await PROVIDERS[settings.video_provider].clip(
+                http, prompt, seconds, model=settings.video_model, resolution=resolution,
+                frames=frames, references=references,
+            )
     if settings.practice_mode:
-        data = await asyncio.to_thread(_practice_clip, prompt, seconds)
+        data = await asyncio.to_thread(practice.clip, prompt, seconds)
         return MediaResult(data=data, units=float(seconds), unit_kind=UnitKind.video_seconds)
     if frames:
         if len(frames) > 1:
@@ -281,10 +246,19 @@ async def generate_image(
     """One vertical picture (PNG bytes): a thumbnail, a frame or an asset aspect.
 
     `references` are PNG bytes sent before the prompt so the new
-    picture matches them (research §2).
+    picture matches them (research §2). Every provider's picture is
+    stored as PNG.
     """
+    if settings.image_provider != "google":
+        async with providers.client(
+            settings.image_provider, practice=settings.practice_mode, config=config
+        ) as http:
+            made = await PROVIDERS[settings.image_provider].image(
+                http, prompt, model=settings.image_model, references=references
+            )
+        return dataclasses.replace(made, data=await asyncio.to_thread(_to_png, made.data))
     if settings.practice_mode:
-        data = await asyncio.to_thread(_practice_image, prompt)
+        data = await asyncio.to_thread(practice.image, prompt)
         return MediaResult(data=data, units=1.0, unit_kind=UnitKind.images)
     if not references:
         ask: str | list = prompt

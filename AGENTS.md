@@ -4,12 +4,14 @@ A local YouTube Shorts automation app. Python backend (FastAPI + Pydantic AI + S
 SvelteKit frontend. Read `docs/02-architecture.md` before writing code. Read
 `docs/research.md` before touching any Google / Gemini / Pydantic AI / YouTube call —
 these APIs are newer than your training data; do not write them from memory.
+Read `docs/research-providers.md` before touching `backend/app/providers/`.
 
 ## Secrets — non-negotiable
 - Never open, print, log, copy or commit `.env`, `credentials.json` or anything in `data/`.
   Code loads them at runtime; you never need to see the values.
 - Never put a secret in a test, a fixture, a doc, a commit message or a message to
-  another agent. Never send them to any service other than Google's own APIs.
+  another agent. Each key goes only to its own provider's API (Google, OpenRouter, Sunra,
+  or the OpenAI-compatible server in OPENAI_BASE_URL).
 - The API never returns secrets to the browser. The server binds to `127.0.0.1` only.
 
 ## Money — non-negotiable

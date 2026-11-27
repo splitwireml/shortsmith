@@ -234,3 +234,167 @@ No paid calls, no real provider calls. Finish: 10-line "Done" note here, then re
 "restart the app" (new columns and settings fields).
 
 ## Manager decisions
+
+### P1 — written before the tester starts (tester and coder build against this)
+
+**Entry points do not change.** `media.generate_clip`, `media.generate_image` and `voice.speak`
+keep their signatures and pick by `settings.video_provider` / `image_provider` /
+`voice_provider`. `google` runs today's code byte for byte (practice: the instant ffmpeg file).
+`media.MediaResult` and `media.PaidButNotDelivered` stay importable from `media` (pipeline and
+existing tests use them); no import cycle, however the coder breaks it. The free stand-in makers
+(`_practice_clip`, `_practice_image`, `_practice_tone`) move to a new `app/practice.py`, so the
+dry run can use them without importing `media` or `voice`.
+
+**Settings** (`models.Settings` + `db._NEW_COLUMNS`): `video_provider`, `image_provider`,
+`voice_provider` (str, default `"google"`) and `narrator_voice` (str, default `"Kore"`).
+`PUT /settings` validates with `Literal`s: video `google|openrouter|sunra`, picture and voice
+`google|openrouter|sunra|openai`; anything else is a 422 (FastAPI's validation answer is fine:
+the UI never offers it). `narrator_voice` cannot be emptied (`min_length=1`). The model check
+is unchanged: every saved model id needs a `costs.PRICES` entry.
+
+**Config**: `openrouter_api_key`, `sunra_api_key`, `openai_api_key` (`SecretStr`, default empty;
+env `OPENROUTER_API_KEY` / `SUNRA_API_KEY` / `OPENAI_API_KEY`) and `openai_base_url` (str,
+default `https://api.openai.com/v1`, env `OPENAI_BASE_URL`). Field names work as kwargs, like
+`gemini_api_key`. Tests: `conftest.make_config` sets the three keys to `""` unless a test passes
+one, so a developer's shell variables never reach a test.
+
+**Provider files** (`app/providers/`). Each function takes a ready `httpx.AsyncClient` first:
+base URL and auth header already set (practice: the dry-run transport and the key `dry-run`).
+API paths are relative to the base; URLs the provider hands back (OpenRouter `polling_url`,
+`unsigned_urls[0]`; Sunra `upload_url`, `status_url`, `response_url`, file `url`) are used as
+given through the same client.
+
+```python
+# openrouter.py and sunra.py; openai_compat.py has image() and speech() only
+async def clip(http: httpx.AsyncClient, prompt: str, seconds: int, *, model: str,
+               resolution: str, frames: Sequence[bytes] = (),
+               references: Sequence[tuple[str, bytes]] = ()) -> MediaResult
+async def image(http: httpx.AsyncClient, prompt: str, *, model: str,
+                references: Sequence[bytes] = ()) -> MediaResult
+async def speech(http: httpx.AsyncClient, text: str, *, model: str, voice: str) -> MediaResult
+```
+
+| Provider | Base URL | Auth header |
+|---|---|---|
+| openrouter | `https://openrouter.ai/api/v1` (`/videos`, `/images`, `/audio/speech`) | `Bearer <key>` |
+| sunra | `https://api.sunra.ai` (`/v1/queue/{model}/{endpoint}`, `/v1/queue/requests/{id}/status`, `/v1/queue/requests/{id}`, `/v1/storage/upload/initiate`) | `Key <key>` |
+| openai | `config.openai_base_url` (`/images/generations`, `/images/edits`, `/audio/speech`) | `Bearer <key>` |
+
+- The key goes only to the provider's API: Sunra's upload `PUT` and every Sunra file download
+  carry **no** `Authorization` header (the fake refuses them if they do).
+- Bodies and answers exactly as the "What each provider sends" list above and research §A–C.
+  With frames a clip sends frames only (OpenRouter ignores references when frames are sent;
+  Sunra's `image-to-video` has no reference field). Without frames it sends the references
+  (Sunra at most 6) and the prompt names them like the Google call ("Reference pictures, in
+  order: 1. …"). The prompt sent always contains the clip prompt unchanged.
+- OpenRouter writes our `4k` as `4K` and documents no `360p`: a 360p recipe fails there with a
+  plain sentence (in practice too). Sunra Omni takes `360p|720p|1080p|4k` as they are.
+- `MediaResult` per kind: clip `units=seconds, video_seconds`; picture `1, images`; speech
+  `audio_seconds`. `media.generate_image` runs every provider picture through `_to_png`;
+  `voice.speak` runs every provider WAV through `wav_seconds` (≤ 0 → today's error) and returns
+  those seconds as `units`.
+- Errors are one plain sentence: 401/403 names the `.env` key line, 402/412 says the account
+  is out of credit, 429 says the provider is busy, a failed job includes the provider's own
+  message. A finished job (OpenRouter `completed`, Sunra `COMPLETED` with success) whose file
+  download fails raises `PaidButNotDelivered` (any kind; the pipeline records it for clips, as
+  today — pictures and speech are cents and propagate as a plain failure).
+
+**Real vs dry run** (one small helper, name and home the coder's): practice on → always
+`httpx.AsyncClient(transport=dry_run.transport(provider), …)` with the key `dry-run`, whatever
+`.env` holds. Practice off and no key → `RuntimeError` before any request: "No OpenRouter key
+was found. Add OPENROUTER_API_KEY to the .env file and restart, or turn practice mode on to try
+it for free." (Sunra: `SUNRA_API_KEY`, OpenAI: `OPENAI_API_KEY`.) Practice off with a key →
+a real client. The helper calls `dry_run.transport(...)` **through the module at call time**, so a
+test can wrap it to record requests.
+
+**The fake** (`providers/dry_run.py`): `transport(provider: "openrouter"|"sunra"|"openai") ->
+httpx.MockTransport`, fresh job state per call. It checks the auth header, method and path, and
+the fields we rely on (model, prompt/input/text present; `9:16`; duration a whole number 3–15,
+and ≤ 10 with a Sunra `last_image`; resolution in the provider's documented set; frame and
+reference entry shapes; Sunra file fields are `file_url`s it handed out, so uploads came first;
+Sunra JSON under 100 KiB; OpenAI `size` `1152x2048`; speech `response_format` `wav`, voice
+present). Anything wrong → HTTP 400 in that provider's error shape, with a message naming what
+was wrong. Every Sunra job and every OpenRouter video answers "in progress" once, then done,
+so the poll loop really runs; no real waiting in a dry run (mechanism the coder's). Files:
+the practice clip (the requested duration), picture, and a tone of `words / 2.5` seconds. ffmpeg
+work stays off the event loop (`asyncio.to_thread`, as today).
+
+**Money.** `MediaResult` gains `cost_usd: float | None = None`; `PaidButNotDelivered(message, *,
+input_tokens=0, cost_usd=None)` carries one too. `costs.record(..., cost_usd: float | None =
+None)`: `free` → 0; else a given `cost_usd` is the event's cost as is (the table is not asked);
+else the table. Every `record` of a `MediaResult` (or of a `PaidButNotDelivered`) passes its
+`cost_usd`. Reported cost: OpenRouter `usage.cost`, Sunra `units` (USD for these Gemini models;
+`# ponytail:` other Sunra models out of scope); otherwise `None`. `PRICES` gains
+`google/gemini-omni-1.2-flash`, `google/gemini-nano-banana-2.1`, `google/gemini-3.8-flash-tts`
+(each priced as its Google twin), `gpt-image-2.6-sunburst` (`per_image`) and `gpt-4o-mini-tts`
+(`input_per_1m` + `audio_output_per_1m` at the app's 25 audio tokens/s, rounded so the ledger
+never understates). The coder reads the two OpenAI figures off OpenAI's public pricing page and
+reports them with the date; unreadable → a deliberately high guess marked UNCONFIRMED.
+
+**Characters.** `assets.characters_allowed(settings) -> bool`: true only when all three
+providers are `google`. When false: the planner is offered nothing (its prompt is exactly the
+no-assets prompt); `_scene_assets` returns nothing (thumbnail, frames and clips get no asset
+pictures, no "In this scene" line); a planned `speaker_id` is ignored. `POST
+/assets/{id}/make/{aspect}` → 409 "Characters and settings only work with Google for now. Switch
+clips, pictures and voices back to Google in Advanced settings to make them." — checked after
+the 404s, before `check_makeable`. Create, edit and delete still work. `offered_assets` and
+`_scene_assets` may take `settings` instead of `practice_mode` (their callers adapt).
+
+**Narration** (one helper outside `_generate`, which shrinks: the A3 speaker block moves into
+it unchanged). Narrated scene, `voice_provider != "google"` → `voice.speak(narration,
+settings.narrator_voice, …)`, recorded first (stage `voice`, model `settings.voice_model`,
+reason "Clip {n} of {m} — voice-over by the narrator"), the clip prompt gets "No narration and no
+dialogue: natural sound and music only.", the WAV is mixed with `stitch.mix_voice` exactly as A3.
+`voice_provider == "google"`: today's behaviour (characters blocked → plain `Narration: "…"`).
+Budget: `_generate` adds `costs.SPEECH_RESERVE_USD = 0.02` per missing clip whose line the
+narrator will speak (not in practice); `_plan` and `/costs/estimate` unchanged (K1 precedent).
+
+**Status.** After the `gemini` check, one check per distinct non-Google provider in use, named
+`openrouter` / `sunra` / `openai`: key found → ok, "OpenRouter key found (not checked)"; missing
+→ the no-key sentence above, `ok` = practice mode on. No request is made.
+
+**Also in P1:** `httpx` moves into `[project] dependencies` (already installed with google-genai,
+same version; app code imports it now). `tests/practice_server.py` needs no change (its wrappers
+force practice on, and the dispatch is inside media/voice) — the coder checks it still starts.
+Docs: `02-architecture.md` (Settings fields, SDK rule, Media: providers and dry run), one line
+in `AGENTS.md`. `help_articles.json` is P2's.
+- P1 tester's choices, adopted (the coder builds to them): the real client is a plain
+  `httpx.AsyncClient` on httpx's default transport (real-mode tests patch
+  `httpx.AsyncHTTPTransport.handle_async_request`); the poll loop waits with `asyncio.sleep`
+  called through the module; provider refusals are `RuntimeError` with one line; pictures go out
+  as `data:image/png;base64,…`; picture prompts are sent unchanged (no reference naming, as
+  Google's picture call); OpenRouter's 360p refusal names "360p". Tests:
+  `tests/test_providers.py` (provider files and the fake), `tests/test_providers_app.py`
+  (settings, status, characters, whole practice video, ledger, narrator reserve).
+- Coder swap: the Muse coder (`wonder-full-max`) stopped at once on its weekly usage limit
+  (resets 2026-11-30 04:00), before touching a file. P1's coder is `opus-max` instead (P2 too
+  while Muse is out); the reviewer stays Codex `sol62-xhigh`, so review stays independent of the
+  coder's model.
+
+### P1 — after the code and the review
+- OpenAI prices, read 2026-11-27 from developers.openai.com/api/docs/pricing and the image
+  guide's cost calculator: `gpt-image-2.6-sunburst` $30 / 1M image-output tokens, $8 / 1M
+  input; at 1152x2048 a picture is 1,413 output tokens at `high` ($0.0424) and 5,650 at `max`
+  ($0.1695). `quality: auto` may pick `max`, so OpenAI pictures send `quality: "high"` and the
+  table charges $0.0424 per picture plus the answer's input tokens. `gpt-4o-mini-tts` $0.60 / 1M
+  text in, $12 / 1M audio out; OpenAI counts 20 audio tokens a second, our 25 overstates by a
+  quarter, never under.
+- `MediaResult` and `PaidButNotDelivered` live in `providers/__init__.py` with the client
+  helper; `media` re-exports both, so the pipeline and old tests are unchanged.
+- A finished job is paid from the moment the provider says so: a failed result lookup, decode
+  or download after that is `PaidButNotDelivered`. A job still running at the time limit is too
+  (table price), so a job that finishes after we stop waiting is in the ledger.
+- A URL the provider hands back is fetched with the key only on the API's own origin; anything
+  else is refused before a request. Sunra's upload and file URLs never carry the key.
+- Practice-mode `PaidButNotDelivered` (the fake's ffmpeg failing) is recorded free, like all
+  practice media.
+- Review findings declined: practice mode still runs the Gemini text agents and the free key
+  check, and deleting an asset still deletes its Google voice — by design (architecture,
+  "Media and practice mode"); "no network in practice" in this doc means no provider media
+  request. Frames and thumbnails drawn before a provider switch are this video's own pictures,
+  not asset pictures, so a retry may still send them. Speech fallback pricing ignores the line's
+  text side (about 1/50 of the audio cost); the first real bill per provider checks it. A test's
+  stray request is already refused by conftest's network guard. Test helpers stay where they
+  are (the test_voiceover pattern).
+- `dry_run.py` is about 360 lines, one file as the contract named it. `pipeline.py` is 760
+  lines (731): `_generate` shrank from 228 to 195 lines through `_narration()`.

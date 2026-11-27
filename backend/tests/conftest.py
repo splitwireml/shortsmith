@@ -47,7 +47,16 @@ def make_config(data_dir: Path, gemini_api_key: str = FAKE_GEMINI_KEY, **fields)
     # (start-up recovery still runs). Until Config has the field, extra="ignore" drops it.
     # S5: `frontend_dir` is the built SPA FastAPI serves; by default tests point it at a folder
     # that does not exist, so no test depends on whether frontend/build was built.
-    fields = {"run_worker": False, "frontend_dir": data_dir / "no-frontend-build", **fields}
+    # Provider keys stay empty unless a test passes one, so a developer's shell
+    # variables never reach a test (docs/08-providers.md, Manager decisions P1).
+    fields = {
+        "run_worker": False,
+        "frontend_dir": data_dir / "no-frontend-build",
+        "openrouter_api_key": "",
+        "sunra_api_key": "",
+        "openai_api_key": "",
+        **fields,
+    }
     return Config(_env_file=None, gemini_api_key=gemini_api_key, data_dir=data_dir, **fields)
 
 

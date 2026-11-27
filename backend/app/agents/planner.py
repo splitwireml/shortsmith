@@ -185,7 +185,7 @@ async def plan_video(session: Session, video: Video, config: Config) -> VideoPla
         ).all()
     )
     settings = db.get_settings(session)
-    offered = assets.offered_assets(session, pipeline.id, settings.practice_mode)
+    offered = assets.offered_assets(session, pipeline.id, settings)
     plan = await run_agent(
         agent,
         brief_prompt(pipeline, lessons, titles, offered, practice_mode=settings.practice_mode),

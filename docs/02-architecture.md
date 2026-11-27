@@ -12,15 +12,16 @@ or run. Requirement IDs (P1, V2, C3…) refer to `docs/01-product.md`.
 | API | FastAPI + uvicorn | — |
 | Data | SQLite through SQLModel | Table classes double as API schemas. `create_all` at start-up; `db.init_db` adds the few columns added since v1. |
 | Text agents | **Pydantic AI** | Planner, reviewer, analyst, helper. Typed outputs, built-in usage numbers, offline test models. |
-| Video, image + voice generation | **google-genai**, only inside `media.py` and `voice.py` | Pydantic AI does not generate video. Two files own the SDK. |
+| Video, image + voice generation | **google-genai**, only inside `media.py` and `voice.py`; OpenRouter, Sunra and OpenAI-compatible servers over plain `httpx`, only inside `providers/` | Pydantic AI does not generate video. Two files own the SDK; one folder owns the other providers. |
 | Stitching | `ffmpeg` via `subprocess` | Already on the machine. |
 | YouTube | `google-api-python-client`, `google-auth-oauthlib`, only inside `youtube.py` | — |
 | Background work | One `asyncio` task started in FastAPI's lifespan | No Celery, no APScheduler. State lives in the database, so a laptop that sleeps simply resumes. |
 | Frontend | SvelteKit (Svelte 5 runes, TypeScript), `adapter-static` SPA, plain CSS | No UI kit, no chart library — bars are CSS. |
 
 The rule on SDKs: `agents/` is the only place that imports `pydantic_ai`; `media.py` and
-`voice.py` the only places that import `google.genai`; `youtube.py` the only place that imports
-Google API clients. Everything else is plain Python and is testable without a network.
+`voice.py` the only places that import `google.genai`; `providers/` owns the other media HTTP
+calls (OpenRouter, Sunra, OpenAI-compatible; docs/08-providers.md); `youtube.py` the only place
+that imports Google API clients. Everything else is plain Python and is testable without a network.
 
 ## Layout
 
@@ -35,8 +36,15 @@ backend/
     presets.py         The recipe presets (plain dicts)
     storage.py         Local media store with S3-style keys
     costs.py           Price table, record(), check_budget(), summary()
-    media.py           generate_clip(), generate_image() — real and practice versions
+    media.py           generate_clip(), generate_image() — real and practice versions, any provider
     voice.py           create_voice(), delete_voice(), speak() — designed voices and speech, real and practice
+    practice.py        The free stand-ins: coloured clip and picture, a tone for speech (ffmpeg)
+    providers/         Media from other providers over httpx (docs/08-providers.md)
+      __init__.py      MediaResult, PaidButNotDelivered, client() (real or dry run), plain errors
+      openrouter.py    clip(), image(), speech()
+      sunra.py         clip(), image(), speech() — uploads pictures first
+      openai_compat.py image(), speech() — any OpenAI-compatible server, no video
+      dry_run.py       The fake each practice request is answered by
     assets.py          Making asset aspects; what counts as usable in each mode
     stitch.py          ffmpeg: join clips into one 1080×1920 MP4, mix_voice() a voice-over over one clip
     youtube.py         connect(), status(), upload(), fetch_stats()
@@ -63,7 +71,11 @@ All tables have `id` (int, primary key) and `created_at`.
   `retention_days=14`, `max_storage_gb=5`, `practice_mode=True`, `onboarding_done=False`,
   and per role a model and effort: `planner_model/effort`, `reviewer_model/effort`,
   `analyst_model/effort`, `helper_model/effort`, `video_model`,
-  `image_model`, `voice_model` (defaults below).
+  `image_model`, `voice_model` (defaults below), and who makes the media:
+  `video_provider` (`google|openrouter|sunra`), `image_provider` and `voice_provider`
+  (`google|openrouter|sunra|openai`), all `google` by default; the model fields hold that
+  provider's id. `narrator_voice="Kore"` is the preset voice that speaks narration while
+  voices are not Google's. Characters and settings work only while all three are `google`.
 - **Pipeline**: `name, niche, objective, audience, region_notes, genre, art_style,
   target_seconds, video_resolution="1080p", clip_seconds=15 (3-15), clip_buffer_pct=10 (0-20,
   each clip may be that % shorter or longer), keyframes=True ("Smooth scenes": a start and end
@@ -126,7 +138,9 @@ Terminal or resting: `published`, `rejected`, `failed`, `archived`.
   press Retry." (Y2). `# ponytail:` we do not query YouTube to auto-resolve this.
 - Before `plan`, `generate` and `review`: `costs.check_budget(video, upcoming_usd)` (C3).
   For `generate`, `upcoming_usd` = missing clip seconds × the video price, plus the
-  thumbnail and any missing frame pictures × the image price.
+  thumbnail and any missing frame pictures × the image price, plus a flat
+  `costs.SPEECH_RESERVE_USD` ($0.02) per missing narrated clip when another provider's
+  narrator will speak its line.
 
 ## The worker loop (`scheduler.py`)
 
@@ -191,13 +205,33 @@ always with `delivery: "uri"` for video so there is one download path, and a gen
 timeout — latency is undocumented. Video cost = seconds × tokens-per-second for the
 resolution × the video output rate (≈ $0.07 per second at 720p).
 
-Each starts with `if settings.practice_mode: return _practice_clip(...)`, which makes a
-coloured test clip with ffmpeg's `lavfi` source (free, instant, no network). `youtube.upload`
+Google's versions start with `if settings.practice_mode:` and return `practice.clip(...)`, a
+coloured test clip from ffmpeg's `lavfi` source (free, instant, no network). `youtube.upload`
 does the same and returns a fake id starting with `practice-`. Practice results are recorded
 as cost events of $0 so the UI still has something to show. Text agents are not faked in
 practice mode — they cost cents and make the practice run meaningful. Generating in
 practice mode also sets `Video.practice`; publish treats such a video as practice
 whatever the switch says now, so its coloured clips never reach YouTube.
+
+**Other providers.** `generate_clip`, `generate_image` and `voice.speak` keep their signatures
+and pick by `settings.video_provider` / `image_provider` / `voice_provider`: `google` is the
+code above; anything else goes to `providers/<name>.py` with the same inputs (prompt, seconds,
+resolution, frames, labelled references) on a client from `providers.client()`. Pictures are
+stored as PNG and speech is measured with `wav_seconds`, whoever made them. Designed voices
+(`create_voice` / `delete_voice`) stay Google's; another voice provider speaks every narrated
+line with `narrator_voice`, mixed over a silent clip like a character's voice-over. Practice
+off without the provider's key fails before any request, naming the `.env` line to add.
+A link a provider hands back is followed with the key only on its own API (same scheme, host
+and port); uploads and files are fetched without it. From a confirmed finished job on, or
+a job still running when the 10-minute wait ends, any failure is `PaidButNotDelivered`.
+
+**Dry run.** In practice mode a non-Google provider always gets `dry_run.transport(...)` and
+the key `dry-run`, whatever `.env` holds: the real provider code builds, sends, polls and
+downloads, but the fake in `providers/dry_run.py` answers instead of the network. It answers
+each documented path in the provider's own shapes, checks every field the app relies on (a
+mistake comes back as that provider's error, so a practice video fails instead of passing
+silently), answers each job "in progress" once so poll loops run, and hands back the
+`practice.py` files. Its reported costs are ignored: practice is recorded free.
 
 ## Storage (`storage.py`)
 
@@ -216,7 +250,9 @@ No interface class — there is one implementation.
   the only place prices live. We do not use Pydantic AI's built-in cost figure: it does not
   know the video model. Use Argon's post-2026-12-01 rate ($4 / $20) from day one.
 - `record(session, *, stage, model, reason, input_tokens=0, output_tokens=0, units=0,
-  unit_kind="tokens", video=None, pipeline=None) -> CostEvent`.
+  unit_kind="tokens", video=None, pipeline=None, cost_usd=None) -> CostEvent`. A given
+  `cost_usd` is the provider's own figure for the call (OpenRouter's `usage.cost`, Sunra's
+  `units`) and is recorded as it is; otherwise the price table prices it.
 - `check_budget(session, video, upcoming_usd=0)` raises `BudgetExceeded` (C3).
 - `summary(session, start, end)` → totals by stage, by pipeline, by day, per video, cost per
   view (spend on published videos ÷ their latest views), month to date vs budget, projection.

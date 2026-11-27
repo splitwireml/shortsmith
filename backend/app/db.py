@@ -14,6 +14,10 @@ from app.models import Settings
 _NEW_COLUMNS = {
     "settings": {
         "voice_model": "VARCHAR NOT NULL DEFAULT 'gemini-3.8-flash-tts'",
+        "video_provider": "VARCHAR NOT NULL DEFAULT 'google'",
+        "image_provider": "VARCHAR NOT NULL DEFAULT 'google'",
+        "voice_provider": "VARCHAR NOT NULL DEFAULT 'google'",
+        "narrator_voice": "VARCHAR NOT NULL DEFAULT 'Kore'",
     },
     "pipeline": {
         "video_resolution": "VARCHAR NOT NULL DEFAULT '1080p'",

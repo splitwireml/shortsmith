@@ -1,9 +1,9 @@
 """Paths and secrets, read from the repo-root `.env` at runtime.
 
 Nothing here runs at import time beyond defining the class, so importing
-this module never opens `.env`. The Gemini key is a SecretStr so it cannot
-leak through a repr or a log line; code that needs it (S2) calls
-`config.gemini_api_key.get_secret_value()`.
+this module never opens `.env`. Every key is a SecretStr so it cannot
+leak through a repr or a log line; code that needs one (S2) calls
+`get_secret_value()` on it.
 """
 
 from pathlib import Path
@@ -27,6 +27,12 @@ class Config(BaseSettings):
         default=SecretStr(""),
         validation_alias=AliasChoices("GEMINI_API_KEY", "GOOGLE_API_KEY"),
     )
+    # Media from other providers (docs/08-providers.md): env OPENROUTER_API_KEY,
+    # SUNRA_API_KEY, OPENAI_API_KEY; OPENAI_BASE_URL points at any OpenAI-compatible server.
+    openrouter_api_key: SecretStr = SecretStr("")
+    sunra_api_key: SecretStr = SecretStr("")
+    openai_api_key: SecretStr = SecretStr("")
+    openai_base_url: str = "https://api.openai.com/v1"
     data_dir: Path = REPO_ROOT / "data"
     # Tests turn the background worker loop off and drive every step
     # themselves; start-up recovery still runs either way.

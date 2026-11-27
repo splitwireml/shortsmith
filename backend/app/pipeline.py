@@ -90,18 +90,21 @@ def clip_frame_keys(
     )
 
 
-def _scene_assets(session: Session, scene: dict, practice: bool) -> list[Asset]:
+def _scene_assets(session: Session, scene: dict, settings: Settings) -> list[Asset]:
     """The assets a planned scene names that are still usable, in plan order.
 
     Deleted and no-longer-ready assets are skipped silently (the plan
-    may predate a remake or the practice switch). `active` is not
-    checked here: that toggle gates new planning, not rendering a
+    may predate a remake or the practice switch), and all of them while
+    another provider makes the media (Google only, for now). `active` is
+    not checked here: that toggle gates new planning, not rendering a
     video that was already planned with the asset.
     """
+    if not assets.characters_allowed(settings):
+        return []
     found = []
     for asset_id in scene.get("asset_ids") or []:
         asset = session.get(Asset, asset_id)
-        if asset is not None and assets.is_ready(asset, practice):
+        if asset is not None and assets.is_ready(asset, settings.practice_mode):
             found.append(asset)
     return found
 
@@ -115,17 +118,17 @@ def _picture_bytes(storage: Storage, key: str | None, practice: bool) -> bytes |
 
 
 def _thumbnail_references(
-    session: Session, storage: Storage, scenes: list, practice: bool
+    session: Session, storage: Storage, scenes: list, settings: Settings
 ) -> list[bytes]:
     """Looks the plan uses, first scene first, each asset once, at most 6."""
     refs: list[bytes] = []
     seen: set[int] = set()
     for scene in scenes:
-        for asset in _scene_assets(session, scene or {}, practice):
+        for asset in _scene_assets(session, scene or {}, settings):
             if asset.id in seen:
                 continue
             seen.add(asset.id)
-            data = _picture_bytes(storage, asset.appearance_key, practice)
+            data = _picture_bytes(storage, asset.appearance_key, settings.practice_mode)
             if data is not None:
                 refs.append(data)
             if len(refs) >= 6:
@@ -200,7 +203,7 @@ async def _draw_frames(
     """Draw each missing frame and record it, in the order given."""
     for index, which, key, description in todo:
         scene = _scene(scenes, index)
-        scene_assets = _scene_assets(session, scene, settings.practice_mode)
+        scene_assets = _scene_assets(session, scene, settings)
         # The same picker the clips use; the picture call takes bytes only.
         refs = [
             data
@@ -229,6 +232,7 @@ async def _draw_frames(
             input_tokens=made.input_tokens,
             units=made.units,
             unit_kind=made.unit_kind,
+            cost_usd=made.cost_usd,
             free=settings.practice_mode,
             video=video,
         )
@@ -264,6 +268,64 @@ def _character_faces(
         if len(refs) >= 2:
             break
     return refs
+
+
+async def _narration(
+    session: Session,
+    video: Video,
+    config: Config,
+    settings: Settings,
+    *,
+    scene: dict,
+    label: str,
+) -> tuple[media.MediaResult | None, str]:
+    """Who says a scene's line: (speech to mix over the clip, words for its prompt).
+
+    A voice-over (A3: a ready character with a usable voice; or, when
+    voices come from another provider, the narrator) is spoken — and its
+    cost recorded — before the clip is made, so a speech or clip failure
+    never hides money already spent, and the clip is told to stay silent.
+    A ready character without a usable voice keeps the A1 line, the
+    clip's own audio steered by their voice description; anyone else
+    gets plain narration. A planned speaker is ignored while characters
+    are switched off.
+    """
+    narration = scene.get("narration") or ""
+    if not narration:
+        return None, ""
+    if settings.voice_provider != "google":
+        name, voice_id = "the narrator", settings.narrator_voice
+    else:
+        speaker_id = scene.get("speaker_id") if assets.characters_allowed(settings) else None
+        candidate = session.get(Asset, speaker_id) if speaker_id is not None else None
+        speaker = (
+            candidate
+            if candidate is not None
+            and candidate.kind == "character"
+            and assets.is_ready(candidate, settings.practice_mode)
+            else None
+        )
+        if speaker is None:
+            return None, f'\n\nNarration: "{narration}"'
+        voice_id = assets.usable_voice_id(speaker.voice_id, settings.practice_mode)
+        if voice_id is None:
+            described = f" ({speaker.voice_prompt})" if speaker.voice_prompt else ""
+            return None, f'\n\nNarration, spoken by {speaker.name}{described}: "{narration}"'
+        name = speaker.name
+    spoken = await voice.speak(narration, voice_id, settings=settings, config=config)
+    costs.record(
+        session,
+        stage=Stage.voice,
+        model=settings.voice_model,
+        reason=f"{label} — voice-over by {name}",
+        input_tokens=spoken.input_tokens,
+        units=spoken.units,
+        unit_kind=spoken.unit_kind,
+        cost_usd=spoken.cost_usd,
+        free=settings.practice_mode,
+        video=video,
+    )
+    return spoken, "\n\nNo narration and no dialogue: natural sound and music only."
 
 
 def _clips(session: Session, video: Video) -> list[Clip]:
@@ -347,6 +409,9 @@ async def _generate(session: Session, video: Video, config: Config) -> VideoStat
         pictures = (1 if thumb_missing else 0) + len(frames_todo)
         if pictures:
             upcoming += pictures * costs.estimate_image_usd(settings)
+        if settings.voice_provider != "google":  # the narrator speaks each line first
+            lines = [c for c in missing if _scene(scenes, c.index).get("narration")]
+            upcoming += len(lines) * costs.SPEECH_RESERVE_USD
     costs.check_budget(session, video, upcoming_usd=upcoming)
     if settings.practice_mode and (missing or thumb_missing) and not video.practice:
         # This video's media is practice media from here on, whatever the
@@ -359,7 +424,7 @@ async def _generate(session: Session, video: Video, config: Config) -> VideoStat
     # a subject reference, so the clips look like one video. It is drawn
     # from the looks the plan uses, so its cast and setting match the clips.
     if thumb_missing:
-        thumb_refs = _thumbnail_references(session, storage, scenes, settings.practice_mode)
+        thumb_refs = _thumbnail_references(session, storage, scenes, settings)
         thumb = await media.generate_image(
             thumb_prompt, references=thumb_refs, settings=settings, config=config
         )
@@ -372,6 +437,7 @@ async def _generate(session: Session, video: Video, config: Config) -> VideoStat
             input_tokens=thumb.input_tokens,
             units=thumb.units,
             unit_kind=thumb.unit_kind,
+            cost_usd=thumb.cost_usd,
             free=settings.practice_mode,
             video=video,
         )
@@ -396,58 +462,18 @@ async def _generate(session: Session, video: Video, config: Config) -> VideoStat
         # though the reviewer replaced its visual prompt. Assets deleted
         # or no longer usable since planning are skipped silently.
         scene = _scene(scenes, clip.index)
-        narration = scene.get("narration") or ""
-        scene_assets = _scene_assets(session, scene, settings.practice_mode)
+        scene_assets = _scene_assets(session, scene, settings)
         cast = [asset for asset in scene_assets if asset.kind == "character"]
         if cast:
             names = ", ".join(
                 f"{asset.name} ({asset.role})" if asset.role else asset.name for asset in cast
             )
             prompt += f"\n\nIn this scene: {names}."
-        spoken = None
-        if narration:
-            # A ready character with a usable voice narrates as a
-            # voice-over (A3): the line is spoken — and its cost
-            # recorded — before the clip is made, so a speech or clip
-            # failure never hides money already spent, and Omni is
-            # told to stay silent. A ready character without a usable
-            # voice keeps the A1 line, Omni's own audio steered by
-            # their voice description; anyone else gets plain narration.
-            speaker_id = scene.get("speaker_id")
-            candidate = session.get(Asset, speaker_id) if speaker_id is not None else None
-            speaker = (
-                candidate
-                if candidate is not None
-                and candidate.kind == "character"
-                and assets.is_ready(candidate, settings.practice_mode)
-                else None
-            )
-            voice_id = (
-                assets.usable_voice_id(speaker.voice_id, settings.practice_mode)
-                if speaker is not None
-                else None
-            )
-            if speaker is not None and voice_id is not None:
-                spoken = await voice.speak(
-                    narration, voice_id, settings=settings, config=config
-                )
-                costs.record(
-                    session,
-                    stage=Stage.voice,
-                    model=settings.voice_model,
-                    reason=f"Clip {clip.index + 1} of {len(clips)} — voice-over by {speaker.name}",
-                    input_tokens=spoken.input_tokens,
-                    units=spoken.units,
-                    unit_kind=spoken.unit_kind,
-                    free=settings.practice_mode,
-                    video=video,
-                )
-                prompt += "\n\nNo narration and no dialogue: natural sound and music only."
-            elif speaker is not None:
-                described = f" ({speaker.voice_prompt})" if speaker.voice_prompt else ""
-                prompt += f'\n\nNarration, spoken by {speaker.name}{described}: "{narration}"'
-            else:
-                prompt += f'\n\nNarration: "{narration}"'
+        spoken, said = await _narration(
+            session, video, config, settings,
+            scene=scene, label=f"Clip {clip.index + 1} of {len(clips)}",
+        )
+        prompt += said
         # With a start frame on disk the clip animates between its
         # frames, and only the characters' faces ride along; without
         # one it is exactly the reference call it was before frames.
@@ -483,6 +509,8 @@ async def _generate(session: Session, video: Video, config: Config) -> VideoStat
                 input_tokens=exc.input_tokens,
                 units=float(clip.seconds),
                 unit_kind=UnitKind.video_seconds,
+                cost_usd=exc.cost_usd,
+                free=settings.practice_mode,
                 video=video,
                 resolution=resolution,
             )
@@ -512,6 +540,7 @@ async def _generate(session: Session, video: Video, config: Config) -> VideoStat
                     input_tokens=made.input_tokens,
                     units=made.units,
                     unit_kind=made.unit_kind,
+                    cost_usd=made.cost_usd,
                     free=settings.practice_mode,
                     resolution=resolution,
                     video=video,
@@ -529,6 +558,7 @@ async def _generate(session: Session, video: Video, config: Config) -> VideoStat
             input_tokens=made.input_tokens,
             units=made.units,
             unit_kind=made.unit_kind,
+            cost_usd=made.cost_usd,
             free=settings.practice_mode,
             resolution=resolution,
             video=video,

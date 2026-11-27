@@ -4,8 +4,10 @@ Secrets live in Config, never in Settings, so this route can return the
 row as it is.
 """
 
+from typing import Literal
+
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from sqlmodel import Session
 
 from app import costs
@@ -47,6 +49,11 @@ class SettingsUpdate(BaseModel):
     video_model: str | None = None
     image_model: str | None = None
     voice_model: str | None = None
+    # OpenAI makes no video (Sora shut down), so it is no video provider.
+    video_provider: Literal["google", "openrouter", "sunra"] | None = None
+    image_provider: Literal["google", "openrouter", "sunra", "openai"] | None = None
+    voice_provider: Literal["google", "openrouter", "sunra", "openai"] | None = None
+    narrator_voice: str | None = Field(default=None, min_length=1)
 
 
 @router.get("/settings")
@@ -61,6 +68,8 @@ def update_settings(body: SettingsUpdate, session: Session = Depends(get_session
     # Never save a model the ledger cannot price: an unpriced call
     # would otherwise fail after the money was spent. One check for
     # every role; which model suits a role is the caller's choice.
+    # ponytail: no check that an id belongs to its provider; a wrong
+    # one fails at the provider with its own message.
     for field in _MODEL_FIELDS:
         if field in data and data[field] not in costs.PRICES:
             raise HTTPException(

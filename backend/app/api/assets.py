@@ -12,7 +12,14 @@ from sqlmodel import Session
 
 from app import costs, db
 from app.api.pipelines import _get_or_404
-from app.assets import check_makeable, delete_asset, make_picture, make_voice
+from app.assets import (
+    GOOGLE_ONLY,
+    characters_allowed,
+    check_makeable,
+    delete_asset,
+    make_picture,
+    make_voice,
+)
 from app.db import get_session
 from app.models import Asset
 from app.pipeline import _plain_message
@@ -96,10 +103,12 @@ async def make_aspect(
 ) -> Asset:
     asset = _asset_or_404(session, asset_id)
     recipe = _get_or_404(session, asset.pipeline_id)  # a deleted recipe makes nothing
+    settings = db.get_settings(session).model_copy()
+    if not characters_allowed(settings):
+        raise HTTPException(409, GOOGLE_ONLY)
     problem = check_makeable(asset, aspect)
     if problem is not None:
         raise HTTPException(409, problem)
-    settings = db.get_settings(session).model_copy()
     config = request.app.state.config
     try:
         if aspect == "voice":

@@ -1,9 +1,10 @@
 """System check for the home page (H2): four checks, plain-language fixes.
 
 The Gemini check proves the key works with one free lookup (no
-generation, no charge). The YouTube check asks `youtube.status()`,
-so an expired sign-in shows the plain reconnect message (Y3) —
-the token itself is never returned.
+generation, no charge). Each other media provider in use adds a check
+that its key is in .env; it is never tried, so it costs nothing. The
+YouTube check asks `youtube.status()`, so an expired sign-in shows the
+plain reconnect message (Y3) — no key or token is ever returned.
 """
 
 import shutil
@@ -11,13 +12,29 @@ import shutil
 from fastapi import APIRouter, Depends, Request
 from sqlmodel import Session
 
-from app import media, youtube
+from app import media, providers, youtube
+from app.config import Config
 from app.db import get_session, get_settings
+from app.models import Settings
 
 router = APIRouter()
 
 # Below this there is no room to keep making videos comfortably.
 MIN_FREE_BYTES = 1_000_000_000
+
+
+def _provider_checks(settings: Settings, config: Config) -> list[dict]:
+    """One check per provider other than Google in use. A missing key only
+    matters with practice mode off: practice never uses one."""
+    in_use = (settings.video_provider, settings.image_provider, settings.voice_provider)
+    checks = []
+    for provider in dict.fromkeys(name for name in in_use if name != "google"):
+        if providers.api_key(provider, config):
+            ok, message = True, f"{providers.NAMES[provider]} key found (not checked)"
+        else:
+            ok, message = settings.practice_mode, providers.no_key_message(provider)
+        checks.append({"name": provider, "ok": ok, "message": message})
+    return checks
 
 
 @router.get("/status")
@@ -69,6 +86,7 @@ def status(request: Request, session: Session = Depends(get_session)) -> dict:
 
     checks = [
         {"name": "gemini", "ok": gemini_ok, "message": gemini_message},
+        *_provider_checks(settings, config),
         {"name": "youtube", "ok": youtube_ok, "message": youtube_message},
         {
             "name": "ffmpeg",

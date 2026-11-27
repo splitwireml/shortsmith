@@ -86,6 +86,12 @@ class Settings(SQLModel, table=True):
     video_model: str = "gemini-omni-1.2-flash"
     image_model: str = "gemini-nano-banana-2.1"
     voice_model: str = "gemini-3.8-flash-tts"
+    # Who makes clips, pictures and speech (docs/08-providers.md); the model
+    # fields above hold that provider's model id. The API checks the names.
+    video_provider: str = "google"  # google | openrouter | sunra
+    image_provider: str = "google"  # google | openrouter | sunra | openai
+    voice_provider: str = "google"  # google | openrouter | sunra | openai
+    narrator_voice: str = "Kore"  # the preset voice that speaks when voices are not Google's
 
 
 class PipelineBase(SQLModel):

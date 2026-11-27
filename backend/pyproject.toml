@@ -12,10 +12,11 @@ dependencies = [
     "google-genai>=2.30.0,<3",
     "google-api-python-client",
     "google-auth-oauthlib",
+    "httpx",
 ]
 
 [dependency-groups]
-dev = ["pytest", "anyio", "httpx"]
+dev = ["pytest", "anyio"]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]

@@ -1,7 +1,7 @@
 """Money: the price table, recording a paid call, budget checks, summaries.
 
-Prices are copied from docs/research.md (verified 2026-11-22) and live
-nowhere else. Days and months are UTC, matching how CostEvent.created_at
+Prices are copied from docs/research.md (verified 2026-11-22) and OpenAI's
+pricing pages (read 2026-11-27), and live nowhere else. Days and months are UTC, matching how CostEvent.created_at
 is stored.
 """
 
@@ -42,7 +42,26 @@ PRICES: dict[str, dict[str, float]] = {
     # Speech (research section 8): the 2027-01-01 rates from day one,
     # like Argon, so the ledger never understates.
     "gemini-3.8-flash-tts": {"input_per_1m": 1.00, "audio_output_per_1m": 18.00},
+    # OpenAI, read 2026-11-27 off developers.openai.com/api/docs/pricing ($30/1M image
+    # output tokens) and the cost calculator in developers.openai.com/api/docs/guides/
+    # image-generation: one 1152x2048 picture at quality high, as we ask, is 1,413 output
+    # tokens = $0.0424. Input is $8/1M for pictures and $5/1M for text; all of it is
+    # charged at $8, from the answer's usage, so the ledger never understates.
+    "gpt-image-2.6-sunburst": {"per_image": 0.0424, "input_per_1m": 8.00},
+    # $0.60/1M text in, $12/1M audio out. OpenAI counts 20 audio tokens a second
+    # (1 per 50 ms, its realtime cost guide); our 25 a second overstates that by a
+    # quarter, which covers the text input no answer reports.
+    "gpt-4o-mini-tts": {"input_per_1m": 0.60, "audio_output_per_1m": 12.00},
 }
+# The same Gemini models through OpenRouter or Sunra, priced as their Google twins: for
+# the up-front budget check, and for answers that carry no cost of their own (OpenRouter
+# speech, Sunra pictures). Every other answer's own cost is what the ledger records.
+PRICES.update(
+    {
+        f"google/{twin}": PRICES[twin]
+        for twin in ("gemini-omni-1.2-flash", "gemini-nano-banana-2.1", "gemini-3.8-flash-tts")
+    }
+)
 
 # Video output tokens for one second, by resolution (research section 1).
 VIDEO_TOKENS_PER_SECOND = {"360p": 1931, "720p": 5792, "1080p": 8688, "4k": 17376}
@@ -54,6 +73,10 @@ AUDIO_TOKENS_PER_SECOND = 25
 # and unknowable before the call (planning, review, designing a
 # voice), so reserve a dime instead of estimating.
 TEXT_RESERVE_USD = 0.10
+
+# ponytail: flat reserve for one line the narrator speaks on another provider's
+# voice (a few seconds of speech is about a cent), instead of estimating it.
+SPEECH_RESERVE_USD = 0.02
 
 
 class BudgetExceeded(Exception):
@@ -114,6 +137,7 @@ def record(
     pipeline: Pipeline | None = None,
     free: bool = False,
     resolution: str | None = None,
+    cost_usd: float | None = None,
 ) -> CostEvent:
     """Write one cost event and commit at once (C1).
 
@@ -127,11 +151,27 @@ def record(
 
     `resolution` is required for video seconds: the size the clip was
     requested at, so editing the recipe mid-call cannot reprice it.
+
+    `cost_usd` is the provider's own figure for the call, when its answer
+    gave one; it is recorded as it is, and the price table is not asked.
     """
     # Convert once, up front: a mistyped stage or unit kind fails here
     # instead of skipping a charge or writing a row nothing can read.
     stage = stage if isinstance(stage, Stage) else Stage(stage)
     kind = unit_kind if isinstance(unit_kind, UnitKind) else UnitKind(unit_kind)
+    if free:
+        cost = 0.0
+    elif cost_usd is not None:
+        cost = cost_usd
+    else:
+        cost = _price(
+            model,
+            resolution=resolution,
+            input_tokens=input_tokens,
+            output_tokens=output_tokens,
+            units=units,
+            unit_kind=kind,
+        )
     event = CostEvent(
         stage=stage,
         model=model,
@@ -140,18 +180,7 @@ def record(
         output_tokens=output_tokens,
         units=units,
         unit_kind=kind,
-        cost_usd=(
-            0.0
-            if free
-            else _price(
-                model,
-                resolution=resolution,
-                input_tokens=input_tokens,
-                output_tokens=output_tokens,
-                units=units,
-                unit_kind=kind,
-            )
-        ),
+        cost_usd=cost,
         video_id=video.id if video is not None else None,
         pipeline_id=(
             pipeline.id if pipeline is not None else video.pipeline_id if video is not None else None
