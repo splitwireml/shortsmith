@@ -3,7 +3,8 @@
 Date: 2026-11-26. Sources: official docs and the providers' own public machine-readable
 endpoints, read on this date. No paid or authenticated calls were made. Anything not
 confirmed is marked **UNCONFIRMED**. Model catalogs change weekly; ids below are examples
-seen today, not guarantees.
+seen on that date, not guarantees. Targeted updates below were researched 2026-11-28;
+the only additional API requests were public catalogs and one unauthenticated Sunra status GET.
 
 ## Headline facts
 
@@ -45,9 +46,11 @@ Request fields: `model`, `prompt`, `duration` (int s; `-1` = provider decides on
 `frame_images[]` = `{"type":"image_url","image_url":{"url":...},"frame_type":"first_frame"|"last_frame"}`,
 `input_references[]` (same entry shape; style/content refs), `provider{only,order,ignore,options}`,
 `callback_url`, `previous_job_id`. If both `frame_images` and `input_references` are sent, `frame_images` wins.
-Image URL value: HTTP(S) URL or `data:` URL is documented for images generally
-(https://openrouter.ai/docs/features/multimodal/image-generation); for `frame_images` specifically a data-URL
-example was **not** shown in the video doc (UNCONFIRMED, likely accepted).
+**Frame image URL (2026-11-28):** OpenRouter's official video skill explicitly permits a public HTTPS
+URL or an inline data URL such as `data:image/png;base64,...` for `frame_images[].image_url.url`
+(https://github.com/OpenRouterTeam/skills/blob/83827c3f3b1200bc3b609f4ab4ec3241c0cfb7ad/skills/openrouter-video/SKILL.md#parameters).
+This is documented support, not an observed generation: successful data-URL processing through each routed
+provider remains **UNCONFIRMED** without a live job.
 
 Minimal body (doc's own example, adapted to vertical):
 ```json
@@ -68,12 +71,32 @@ Per-model capabilities (from `GET /videos/models`, 2026-11-26; per-model, check 
 | `bytedance/seedance-2.0` / `-fast` | 4..15 | yes | yes / yes | per video token (`video_tokens`) |
 | `bytedance/seedance-2.5` | -1, 4..30 | yes | yes / yes | per video token |
 | `alibaba/wan-3.0` | 2..30 | yes | yes / yes | $0.05-0.20/s by resolution |
-| `x-ai/grok-imagine-video-1.5` | 1..15 | yes | first / last | n/a here |
+| `x-ai/grok-imagine-video-1.5` | 1..15 | yes | yes / yes | n/a here |
+
+**All catalog frame positions, 2026-11-28:** the public
+https://openrouter.ai/api/v1/videos/models returned 30 models. Its `supported_frame_images` advertises:
+
+- Both positions (16): `alibaba/wan-3.0`, `alibaba/wan-3.0-prime`, `black-forest-labs/flux-3-video`,
+  `bytedance/seedance-2.0`, `bytedance/seedance-2.0-fast`, `bytedance/seedance-2.0-mini`,
+  `bytedance/seedance-2.5`, `bytedance/seedance-2.5-flash`, `google/gemini-omni-1.1-flash`,
+  `google/gemini-omni-1.2-flash`, `google/veo-3.1`, `google/veo-3.1-fast`, `google/veo-3.1-lite`,
+  `minimax/hailuo-3`, `minimax/hailuo-3-max`, `x-ai/grok-imagine-video-1.5`.
+- First only (8): `alibaba/happyhorse-1.0`, `alibaba/happyhorse-1.1`, `heygen/heygen-video-1`,
+  `minimax/hailuo-2.3`, `runway/gen-4.5`, `tbc/mischief-1`, `x-ai/grok-imagine-video`,
+  `x-ai/grok-imagine-video-1.5-lite`.
+- No frame positions advertised (`null`, 6): `black-forest-labs/flux-video-edit`,
+  `black-forest-labs/flux-video-upscale`, `heygen/avatar-iv`, `heygen/heygen-avatar-6`,
+  `heygen/heygen-avatar-6-turbo`, `runway/aleph-2`. None advertised last-frame-only.
+
+These are advertised positions, not a live test of each combination; `null` is not proof of rejection.
+The catalog describes one selected serving endpoint per model; explicit routing can change its constraints
+(https://openrouter.ai/docs/guides/overview/multimodal/video-generation#model-discovery).
 
 Multi-reference images for video: `input_references` exists in the API, but `GET /videos/models` has
 **no per-model field** saying which models accept it or how many (UNCONFIRMED per model; docs say
-"reference-to-video"). Frame images are the confirmed path. Durations 3-15 s cover our range only on
-gemini-omni, seedance, wan-3.0, grok; Veo is 4/6/8 only.
+"reference-to-video"). Frame images are the documented path. In the 2026-11-28 catalog, Omni, Wan 3.0 and
+Grok 1.5 advertise every duration from 3 to 15 seconds; both Seedance 2.0 variants and 2.5 start at 4 seconds,
+while Veo is 4/6/8 only (https://openrouter.ai/api/v1/videos/models).
 Video is not Zero-Data-Retention eligible; failed submissions are not retried on another provider.
 
 ### A2. Image
@@ -131,14 +154,14 @@ https://docs.sunra.ai/platform/file-upload.md , https://docs.sunra.ai/platform/p
 | Item | Value |
 |---|---|
 | Base URL | `https://api.sunra.ai/v1/queue` (multimodal). LLM host differs (`api-llm.sunra.ai`, Bearer) |
-| Auth | docs: `Authorization: Key $SUNRA_KEY`. The official Python client actually sends `Authorization: Bearer <key>` (https://github.com/sunra-ai/sunra-clients/blob/main/clients/python/src/sunra_client/client.py). Both accepted? **UNCONFIRMED**; docs' `Key` is the documented form |
+| Auth | 2026-11-28: [docs](https://docs.sunra.ai/platform/authentication.md) and the [JS client](https://github.com/sunra-ai/sunra-clients/blob/729c5bcd0d16ed34ad97e308d088d43f916026e9/clients/javascript/src/request.ts#L41) use `Authorization: Key <key>`; the [Python client](https://github.com/sunra-ai/sunra-clients/blob/729c5bcd0d16ed34ad97e308d088d43f916026e9/clients/python/src/sunra_client/client.py#L629-L643) sends `Bearer <key>`. One no-key GET of `/v1/queue/requests/00000000-0000-0000-0000-000000000000/status` returned 401 `authorization_header_missing`, directing callers to `Key`. Whether either or both schemes authenticate a valid key is **UNCONFIRMED**; no key was sent. |
 | Submit | `POST /v1/queue/{owner}/{model}/{endpoint}` JSON body = model inputs (optional `?webhook=<urlencoded>`; client adds `?logs=1`) -> `{request_id, response_url, status_url, cancel_url}` |
-| Status | `GET /v1/queue/requests/{id}/status` -> `status`: `IN_QUEUE` (`queue_position`), `IN_PROGRESS`, `COMPLETED` (with `success: bool`, `error: obj|null`). Cancelled shows as `CANCELED` on the SSE stream (`/status/stream`) |
-| Result | `GET /v1/queue/requests/{id}` -> the model output JSON itself (the Python client returns `response.json()` as the result). Failed -> HTTP 400 `error.code:"PREDICTION_FAILED"`, `error.details` = prediction error |
+| Status | `GET /v1/queue/requests/{id}/status` -> `status`: `IN_QUEUE` (`queue_position`), `IN_PROGRESS`, `COMPLETED` (with `success: bool`, `error: obj|null`). Cancelled shows as `CANCELED` on the SSE stream (`/status/stream`). The [queue docs](https://docs.sunra.ai/multimodal/queue.md) and [Python parser](https://github.com/sunra-ai/sunra-clients/blob/729c5bcd0d16ed34ad97e308d088d43f916026e9/clients/python/src/sunra_client/client.py#L335-L346) agree on the three polling states (2026-11-28); actual response bodies remain unobserved. |
+| Result | `GET /v1/queue/requests/{id}` -> the model output JSON itself (the [Python client](https://github.com/sunra-ai/sunra-clients/blob/729c5bcd0d16ed34ad97e308d088d43f916026e9/clients/python/src/sunra_client/client.py#L494-L498) returns `response.json()`; 2026-11-28). Failed -> HTTP 400 `error.code:"PREDICTION_FAILED"`, `error.details` = prediction error |
 | Cancel | `PUT /v1/queue/requests/{id}/cancel` (only while queued) |
 | Failure object | `{code, reason?, retryable, message, timestamp?}`; codes `invalid_input`,`unsafe_content`,`service_provider_error`,`internal_server_error`,`task_timeout`. Failed jobs are not charged |
 | Other errors | `{"error":{"type","code","message"}}`; 401 auth, 412 `INSUFFICIENT_CREDIT`, 413 `payload_too_large` (JSON body limit 100 KiB), 429 (`x-ratelimit-*`; submit 10 req/s), 524 edge timeout |
-| Output files | URL object `{url, content_type, file_name, file_size}` (`SunraFile`); download by plain GET of `url` (hosted on `assets.sunra.ai`, uploads are public-by-URL). URL lifetime: UNCONFIRMED |
+| Output files | 2026-11-28: the [Seedance 2.5 output schema](https://platform.sunra.ai/models/bytedance/seedance-2.5/image-to-video/llms.txt) requires `video:{url,content_type,file_name,file_size}` (`SunraFile`); a [Seedance 2.0 example](https://platform.sunra.ai/models/bytedance/seedance-2.0/text-to-video/api) uses `assets-cdn2.sunra.ai`. These are documented/example shapes, not observed live. Output URL lifetime and whether all output URLs need no auth are **UNCONFIRMED**. The one-hour `upload_url` expiry in the [upload docs](https://docs.sunra.ai/platform/file-upload.md) is for the presigned PUT, not an output-file TTL. |
 | Input files | pass public URLs. Upload: `POST /v1/storage/upload/initiate {file_name, content_type}` -> `{upload_url (presigned PUT, 1 h), file_url}`; then `PUT` bytes to `upload_url` with matching `Content-Type` (no key). Inline base64 data URIs only where the schema allows, total < ~75 KiB. The Python client auto-uploads `data:` URIs; raw HTTP must do it itself |
 | Cost | model output often includes `units` (see below); webhook success payload has `billing:{status,usage,unit_amount,amount,currency}`; `GET /v1/pricing` and `/v1/pricing/model/{id}/endpoint/{endpoint}` (auth required) give price rules; billing dashboard. Failed = free |
 | Python client | `pip install sunra-client` (`import sunra_client`; `subscribe`, `submit`, `status`, `result`, `upload`). Uses httpx internally. Raw HTTP is simple (3 calls + upload) |
@@ -187,6 +210,34 @@ Output `{audio:{url,content_type,file_name,file_size}, usage (Google token usage
 **24 kHz WAV**. Same family: `google/gemini-3.8-flash-lite-tts`, also `elevenlabs/eleven-v4`,
 `bytedance/seed-tts-3.0`, `microsoft/mai-voice-2`. ElevenLabs older: `text`, `custom_voice_id`
 (https://docs.sunra.ai/multimodal/elevenlabs-voices.md).
+
+### Native spoken dialogue in video (2026-11-28)
+
+- **OpenRouter:** All models in A1's table have `generate_audio:true` as the current selected endpoint's
+  **default** in https://openrouter.ai/api/v1/videos/models. The [video API](https://openrouter.ai/docs/guides/overview/multimodal/video-generation#request-parameters)
+  accepts optional `generate_audio:true`; omission uses that endpoint's default. This field is a default,
+  not proof of dialogue quality or of every alternate route's capabilities. Model documentation supports native
+  speech for Omni (§1 of `research.md`), [Veo 3.1 / Fast / Lite](https://cloud.google.com/gemini-enterprise-agent-platform/generative-ai/pricing),
+  [Seedance 2.0 / Fast / 2.5](https://docs.byteplus.com/en/docs/ModelArk/create-video-generation-task-api),
+  [Wan 3.0](https://docs.modelstudio.console.alibabacloud.com/en/model-studio/wan3-video-generation-prompt-guide), and
+  [Grok Imagine Video 1.5](https://docs.x.ai/developers/model-capabilities/video/generation).
+- **Sunra:** [Seedance 2.5 image-to-video](https://platform.sunra.ai/models/bytedance/seedance-2.5/image-to-video/llms.txt)
+  has optional `generate_audio` with default `true`; explicitly setting it avoids relying on the default. The
+  model's dialogue support is in the [BytePlus guide](https://docs.byteplus.com/en/docs/modelark/seedance-2-5-prompt-guide).
+  Omni supports speech at the Google model level, but its [current Sunra schema](https://platform.sunra.ai/models/google/gemini-omni-1.2-flash/image-to-video/llms.txt)
+  could not be fetched (HTTP 403): whether Sunra exposes an audio flag and passes speech through is **UNCONFIRMED**.
+  Sunra's Veo endpoint schema/flag is also **UNCONFIRMED**.
+- **Prompting:** Google's [Omni/Veo guide](https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/video/video-gen-prompt-guide)
+  names each speaker and line and describes voice, tone and sounds in separate sentences. The
+  [Seedance 2.0 guide](https://docs.byteplus.com/en/docs/modelark/seedance-2-0-prompt-guide) uses `{spoken words}`,
+  identifies speakers and says to keep dialogue in one language; the
+  [2.5 guide](https://docs.byteplus.com/en/docs/modelark/seedance-2-5-prompt-guide) supports shot time ranges,
+  spoken lines and voice descriptions. The [Wan guide](https://docs.modelstudio.console.alibabacloud.com/en/model-studio/wan3-video-generation-prompt-guide)
+  uses `character says: "line"`, one line per speaker, and suggests `Lip sync`.
+  [xAI's guide](https://docs.x.ai/developers/model-capabilities/video/reference-to-video) shows speaker-labelled
+  dialogue; its preset `reference_audios` is a direct xAI feature, **UNCONFIRMED** through OpenRouter.
+  Request short lines and timings within the selected clip; exact words, timing, lip sync and voice consistency
+  across clips are **UNCONFIRMED** until observed, and prompt instructions are not guarantees.
 
 ---------------------------------------------------------------------------------------------
 
@@ -249,11 +300,11 @@ Other OpenAI-compatible hosts (OpenRouter, etc.) are not "OpenAI-compatible" for
 | TTS WAV | `response_format:"wav"` (Gemini only) | Gemini 3.8 -> WAV file URL | `response_format:"wav"` (deprecating) |
 | Cost in response | `usage.cost` (images, video, chat) | `units` in output (model-specific scale) | tokens only |
 | Async | video only | all | none |
-| Image transport | JSON, URL or data URL | JSON, URL only (upload first) | JSON data URL or multipart |
+| Image transport | JSON, URL or data URL | JSON URL; small data URIs where allowed, or upload first | JSON data URL or multipart |
 
 ## Open gaps (UNCONFIRMED)
-- OpenRouter: `frame_images` with data URLs; which video models accept `input_references`; exact `image_config`
-  chat placement; speech cost/usage after the fact; `pcm`/`wav` sample rate.
-- Sunra: `Key` vs `Bearer`; output-URL expiry; exact status/result JSON of every model (only schema, `Example output`
-  blocks in the pages are empty); Veo 3.1 schema; `GET /v1/prediction/{id}`.
+- OpenRouter: live `frame_images` data-URL generation; which video models accept `input_references`; exact
+  `image_config` chat placement; speech cost/usage after the fact; `pcm`/`wav` sample rate.
+- Sunra: valid-key acceptance of `Key` vs `Bearer`; output-URL lifetime/access; live status/result JSON for each
+  model; current Omni and Veo schemas/audio flags; Nano Banana 2.1 text-to-image fields; `GET /v1/prediction/{id}`.
 - OpenAI: authoritative multipart vs JSON for edits; WAV sample rate; per-token prices; whether a successor video API exists.

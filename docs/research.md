@@ -26,6 +26,17 @@ From [omni](https://aistudio.google.com/docs/omni.md) unless noted.
 - Interactions API is GA (June 2026) and "the recommended interface for all new projects"; `generateContent` is "legacy" but supported for text/image models. Needs `google-genai>=2.3.0`. [interactions](https://aistudio.google.com/docs/interactions-overview.md)
 - Not `generate_videos`: Veo 3.1 preview was shut down in the Gemini API on 2026-10-22. [video](https://aistudio.google.com/docs/video.md)
 - Output: MP4, 24 FPS, synchronized **native audio** (speech, SFX, music), SynthID watermark. No audio on/off parameter — steer in the prompt ("No dialogue", "Include calm background music"). English fully supported; other languages "not evaluated".
+- **Character dialogue (official guidance checked 2026-11-28):** Google says Omni generates an audio track from
+  the prompt and its [Omni/Veo prompt guide](https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/video/video-gen-prompt-guide)
+  gives each speaker a speaking verb and line, and describes accent, delivery and ambient sound in separate
+  sentences. Its [Omni guide](https://aistudio.google.com/docs/omni.md#prompt-guide) supports natural-language
+  timings or `[0-5s]` timecodes and single-shot instructions. For example, prompt `[0-2s] Mira says warmly:
+  We found it. [2-4s] Arun whispers: Let's go.` Set the API's clip duration separately; timecodes are requests,
+  not a guarantee that all words finish. The earlier clip cut off an overlong narration; about two words per
+  second is a rough app heuristic, not a measured threshold. Exact dialogue, lip sync and matching voices across
+  independent clips remain **UNCONFIRMED**. Omni cannot accept an audio reference or edit a voice (§8). Multi-turn extension of
+  generated video supports new speech, but adding dialogue while extending an uploaded video with speech does not
+  ([limitations](https://aistudio.google.com/docs/omni.md#limitations)).
 
 ```python
 import base64
@@ -264,7 +275,7 @@ video_id = resp["id"]
 Sources: [omni](https://aistudio.google.com/docs/omni.md) (Subject reference, Limitations), [voice-design](https://aistudio.google.com/docs/voice-design.md), [voices create](https://aistudio.google.com/api-reference/voices/create-voice.md), [speech-generation](https://aistudio.google.com/docs/speech-generation.md), [pricing](https://aistudio.google.com/docs/pricing.md#gemini-3.8-flash-tts).
 
 - **Omni references:** ≤6 images per request across all durations, ≤3 per character, ≤2 characters; works for generate, edit and prompt-based extend. Inline `{"type": "image", "data": b64, "mime_type": "image/png"}` parts before the text part (§1). Describe each input's role in plain words.
-- **Omni has no audio input:** "Uploading audio inputs or audio references is unsupported in the current version of the API." "Voice editing is not supported." A designed voice cannot be passed to Omni; voices reach a video only as separately generated speech mixed in with ffmpeg.
+- **Omni has no audio input:** "Uploading audio inputs or audio references is unsupported in the current version of the API." "Voice editing is not supported." A designed voice cannot be passed to Omni; using that saved voice requires separately generated speech mixed in with ffmpeg. Omni can instead generate prompt-directed dialogue in its own video audio (§1), without that saved voice.
 - **Pictures have no lasting Google id:** Files API uploads live 48 h (§3). Keep pictures in our storage and send inline.
 - **Designed voice** (Voices API, Beta, `/v1beta/voices`; installed `google-genai` 2.34.0 has `client.voices` and `client.aio.voices` with `create/get/list/delete`; docs need ≥2.25.0). Docs build the client with `http_options={"api_version": "v1beta"}`.
   ```python
