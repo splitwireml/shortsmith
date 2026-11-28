@@ -45,7 +45,16 @@
 	{/if}
 	<p class="muted small">
 		A voice of their own for speaking the narration over the pictures, like a storyteller.
+		In a recipe where the characters speak, the clip makes their voice on screen from these
+		words, and this made voice is used only for narration.
 	</p>
+	{#if onSkip}
+		<p class="muted small">
+			These words are saved only when you make the voice. If you skip, they are not saved, and
+			in a recipe where the characters speak, a character with no saved voice words gets a
+			voice that each video's plan makes up.
+		</p>
+	{/if}
 
 	<Field
 		label="Language"
@@ -100,8 +109,9 @@
 			{#if practiceVoice}
 				<p><span class="badge badge-needs">Practice sample · plays a test tone</span></p>
 				<p class="muted small">
-					This sample is only a test tone, not the voice. Make the voice again with practice
-					mode off to hear the real voice and use it in real videos.
+					This sample is only a test tone, not the voice. To hear the real voice and have it
+					narrate real videos, make it again with practice mode off. When the characters speak
+					on screen, only the saved words are used, so that needs no remake.
 				</p>
 			{:else if changed}
 				<p>Press play to hear the current voice:</p>

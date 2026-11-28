@@ -34,7 +34,13 @@ export interface PipelineInput {
 	clip_seconds: number;
 	clip_buffer_pct: number;
 	keyframes: boolean;
+	voice_style: VoiceStyle;
+	narrator_name: string;
+	narrator_voice_prompt: string;
 }
+
+// Who speaks in a recipe's videos; "legacy" is how videos spoke before.
+export type VoiceStyle = 'legacy' | 'narrator' | 'characters';
 
 export type VideoResolution = '360p' | '720p' | '1080p' | '4k';
 
@@ -136,7 +142,25 @@ export interface VideoPlan {
 		narration?: string;
 		asset_ids?: number[];
 		speaker_id?: number | null;
+		lines?: SpokenLine[];
 	}[];
+	cast?: CastMember[];
+	// Copied from the recipe when the video was planned; missing = legacy.
+	voice_style?: VoiceStyle;
+	narrator?: { name?: string; voice?: string };
+}
+
+export interface CastMember {
+	name?: string;
+	voice?: string;
+	look?: string;
+	asset_id?: number | null;
+}
+
+export interface SpokenLine {
+	speaker?: string;
+	how?: string;
+	text?: string;
 }
 
 export interface VideoReview {

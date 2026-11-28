@@ -11,7 +11,7 @@
 	import { plainDate, timeAgo } from '$lib/format';
 	import { practiceState, refreshPractice } from '$lib/practice.svelte';
 	import { statusExplanation } from '$lib/status';
-	import type { Asset, Pipeline, Video, VideoDetail } from '$lib/types';
+	import type { Asset, Pipeline, Settings, Video, VideoDetail } from '$lib/types';
 	import { onMount } from 'svelte';
 
 	const videoId = $derived(page.params.id ?? '');
@@ -19,6 +19,8 @@
 	let video = $state<VideoDetail | null>(null);
 	let recipeName = $state('');
 	let recipeAssets = $state<Asset[]>([]);
+	// False until Settings says otherwise: no "Narrated by" label beats a wrong one.
+	let voicesFromGoogle = $state(false);
 	let loading = $state(true);
 	let loadError = $state('');
 	let notice = $state('');
@@ -205,6 +207,10 @@
 	onMount(() => {
 		void refreshPractice();
 		void load();
+		void api
+			.get<Settings>('/settings')
+			.then((settings) => (voicesFromGoogle = (settings.voice_provider ?? 'google') === 'google'))
+			.catch(() => {});
 		const timer = setInterval(() => void load(true), 5000);
 		return () => clearInterval(timer);
 	});
@@ -387,7 +393,7 @@
 			</section>
 		{/if}
 
-		<VideoPlan {video} assets={recipeAssets} />
+		<VideoPlan {video} assets={recipeAssets} {voicesFromGoogle} />
 
 		<VideoReview {video} />
 

@@ -373,3 +373,99 @@ four call sites; the saved plan keeps the names it was planned with) and adding 
 scene's speakers to the shared end picture (#4: that picture names scene i's people, the same rule
 K1 uses for assets). The coder of V1 was ended by mistake after its report and resumed from its
 own session (`claude --resume`) for the fix round, so the fix round kept its context.
+
+**V2 — the web app** (contract checked against `frontend/` on 2026-11-28, after V1 was committed as `a381922`; V1 added `agents/brief.py` and `clip_audio.py` to the module list in `02-architecture.md`).
+
+Scope: the doc's list plus three files the code needs. `frontend/src/lib/voiceStyle.ts` (new:
+defaults and pure helpers), `frontend/src/lib/voiceStyle.test.ts` (tester),
+`src/lib/components/VoiceStyle.svelte` (new), `PipelineForm.svelte`, `VideoPlan.svelte`,
+`VoicePart.svelte`, `src/lib/types.ts`, `src/routes/pipelines/new/+page.svelte` (the blank form,
+presets and suggestions), `src/routes/pipelines/[id]/+page.svelte` (`inputOf` builds the form field
+by field: without the three new fields every save would turn a recipe back to legacy),
+`src/routes/videos/[id]/+page.svelte` (loads `/api/settings` for the "Narrated by" rule), and
+`backend/app/help_articles.json`.
+
+**V2-1 — `types.ts`.**
+```ts
+export type VoiceStyle = 'legacy' | 'narrator' | 'characters';
+// PipelineInput gains:
+voice_style: VoiceStyle;
+narrator_name: string;
+narrator_voice_prompt: string;
+export interface CastMember { name?: string; voice?: string; look?: string; asset_id?: number | null }
+export interface SpokenLine { speaker?: string; how?: string; text?: string }
+// VideoPlan gains: cast?: CastMember[]; voice_style?: VoiceStyle; narrator?: { name?: string; voice?: string };
+// each VideoPlan scene gains: lines?: SpokenLine[];
+```
+
+**V2-2 — `src/lib/voiceStyle.ts`** (pure; the vitest file tests these):
+- `VOICE_DEFAULTS = { voice_style: 'legacy', narrator_name: 'Nova', narrator_voice_prompt: 'a warm, clear female voice, friendly and calm, at a steady pace' }`
+  — the server's defaults (M1), in one place for the browser.
+- `withVoiceStyle<T extends object>(input: T)` → `input` with each of the three fields that is
+  missing (`undefined` or `null`) filled from `VOICE_DEFAULTS`; given values are kept, blank
+  strings included. Used for the blank form, presets, suggestions and `inputOf` (an app not
+  restarted since V1 answers without the fields).
+- `saidLine(line: SpokenLine): string` → `Mira says warmly: “We found it.”`; blank `how` →
+  `Mira says: “We found it.”` (curly quotes, like today's `Says: “…”`).
+- `castList(plan: VideoPlan, assets: Asset[]): { name: string; voice: string; look: string; yours: boolean }[]`
+  — one entry per cast member, in plan order. `yours` when `asset_id` names a character in
+  `assets` (the recipe's). `voice` = that character's `voice_prompt` when not blank, else the cast
+  `voice` (what M5 tells the clip). `look` = the cast `look`, or `''` when `yours`.
+- `narratedBy(scene, plan: VideoPlan, assets: Asset[], voicesFromGoogle: boolean): string` — the
+  asset's name when `scene.speaker_id` names one in `assets` (today's rule, unchanged); else, when
+  the scene has narration, `plan.narrator?.name` is set and `voicesFromGoogle`, that name; else `''`.
+
+**V2-3 — `VoiceStyle.svelte`** (prop: `bind:value`, the form's `PipelineInput`), placed in
+`PipelineForm` right after "How should it look?" (the brief's order):
+- A `Field` labelled "Choose who speaks" (`id="field-voice-style"`, the help article's "Show me" target) with checkbox `id="input-voice-style"`, checked when
+  `voice_style !== 'legacy'`; on → `'narrator'`, off → `'legacy'`. Off note: "Videos speak as before."
+- On: "Who speaks?" with two radio buttons, "A narrator" (`narrator`) and "The characters, like a
+  scene from a show" (`characters`).
+  - "A narrator": `Field` "Narrator's name" (`id="input-narrator-name"`, `required`) and `Field`
+    "How they sound" (`id="input-narrator-voice"`, textarea). Help says the same words go with
+    every clip so the voice stays the same, though nothing can promise it.
+  - "The characters": a short note — several people talk on screen, each in their own voice; with
+    this recipe's characters their looks and voice words are used, otherwise each video makes up
+    its own cast; characters work with Google only, as today.
+- Hidden narrator fields keep their values, so switching back and forth never loses a name.
+
+**V2-4 — `VideoPlan.svelte`** (new prop `voicesFromGoogle = false`): when `castList` is not empty,
+an `h3` "Who speaks" before "Scenes", one item per member: the name in bold, ` — <voice>` when
+set, ` (<look>)` when set, and ` · your character` when `yours`. In each scene, after the existing
+lines, one muted line per spoken line: `saidLine(line)`. "Narrated by" comes from `narratedBy`.
+
+**V2-5 — video page:** loads `/api/settings` once beside the recipe; `voicesFromGoogle =
+(settings.voice_provider ?? 'google') === 'google'`; a failed load leaves it false (no label
+rather than a wrong one).
+
+**V2-6 — `VoicePart.svelte`:** copy only, no new prop: after "A voice of their own for speaking the
+narration over the pictures, like a storyteller." add one sentence saying that in a recipe where
+the characters speak, the clip makes the voice on screen from these words, and this made voice is
+used only for narration.
+
+**V2-7 — help:** new article `narrator-or-characters`, "Narrator or characters", pages
+`/pipelines/new`, `/pipelines/[id]`, `/videos/[id]`, the existing shape (`id`, `title`, `body`,
+`pages`, `keywords`, `show_me` = `{"href": "/pipelines/new", "highlight": "field-voice-style"}`) and any rule in `backend/tests/test_help.py`: the switch (off =
+as before), a narrator's name and how they sound, the characters mode, the invented cast, Google
+only for characters, a steady voice is likely but not promised, free in practice mode. Update
+`character-voices` (in a characters recipe the voice words make the on-screen voice; the made
+voice is for narration) and `video-plan` (the cast and the lines).
+
+**V2-8 — tests and gates:** `voiceStyle.test.ts` (vitest, pure logic): `withVoiceStyle`, `saidLine`,
+`castList`, `narratedBy`. Gates: `cd frontend && pnpm check && pnpm build && pnpm test`;
+`cd backend && uv run pytest -q` (help articles).
+
+**V2-9 — walk** (reviewer, Chrome, on the practice server the manager runs at 8486; coders
+self-check on 8487): the paths listed in "Execution — for the manager".
+
+**V2 review (sol62-xhigh, Chrome walk on 8486), 5 findings, all taken.** All five walk paths
+passed (old recipe stays legacy through an edit; characters video lists Mira and Professor Paws
+with their lines; renamed narrator "Sage" names every narrated scene; a first made character
+replaces Mira as "your character" with its own voice words; Comedy and Educational presets; the
+help "Show me" pulses the switch). Taken, copy and types only: the voice step says its words are
+kept only when the voice is made, and that a practice remake matters for narration only (#1); the
+narrator help says the named narrator is the default but a character with a made voice may narrate
+a scene (#2); the video-plan article separates the cast list from "Narrated by" (#3); the preset
+quick-save summary names who speaks (#4); `withVoiceStyle` is typed without casts (#5). Also the
+coder's own find: the missing space in "Scene 1(9 seconds)". Coder for V2 ran on `opus-max`.
+

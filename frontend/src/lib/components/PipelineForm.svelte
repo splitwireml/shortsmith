@@ -5,6 +5,7 @@
 	import { onMount } from 'svelte';
 	import Field from './Field.svelte';
 	import Money from './Money.svelte';
+	import VoiceStyle from './VoiceStyle.svelte';
 
 	type Props = {
 		value: PipelineInput;
@@ -150,6 +151,8 @@
 	>
 		<textarea id="input-art-style" bind:value={value.art_style} required></textarea>
 	</Field>
+
+	<VoiceStyle bind:value />
 
 	<Field
 		label="How long should each video be? (seconds, 15–60)"

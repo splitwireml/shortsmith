@@ -2,20 +2,24 @@
 	// Read-only: the plan a video was made from, with each scene's
 	// start and end pictures and clip shown beside the scene itself.
 	import type { Asset, Clip, VideoDetail } from '$lib/types';
+	import { castList, narratedBy, saidLine } from '$lib/voiceStyle';
 
-	let { video, assets = [] }: { video: VideoDetail; assets?: Asset[] } = $props();
+	type Props = {
+		video: VideoDetail;
+		assets?: Asset[];
+		// Whether voices come from Google, so "Narrated by" names who really speaks.
+		voicesFromGoogle?: boolean;
+	};
+
+	let { video, assets = [], voicesFromGoogle = false }: Props = $props();
 
 	const namesById = $derived(new Map(assets.map((entry) => [entry.id, entry.name])));
+	const cast = $derived(video.plan ? castList(video.plan, assets) : []);
 
 	function namesFor(ids: number[] | undefined): string[] {
 		return (ids ?? [])
 			.map((id) => namesById.get(id))
 			.filter((name): name is string => name !== undefined && name !== '');
-	}
-
-	function speakerName(id: number | null | undefined): string {
-		if (id === null || id === undefined) return '';
-		return namesById.get(id) ?? '';
 	}
 
 	function clipFor(index: number): Clip | undefined {
@@ -87,23 +91,40 @@
 		{#if video.plan.thumbnail_prompt}
 			<p><strong>Thumbnail idea:</strong> {video.plan.thumbnail_prompt}</p>
 		{/if}
+		{#if cast.length > 0}
+			<h3>Who speaks</h3>
+			<ul class="cast-list">
+				{#each cast as member, index (index)}
+					<!-- Strings, not plain text: Svelte drops a leading space in a block or tag. -->
+					{@const voice = member.voice ? ` — ${member.voice}` : ''}
+					{@const look = member.look ? ` (${member.look})` : ''}
+					<li>
+						<strong>{member.name}</strong>{voice}{look}{#if member.yours}<span class="muted"
+								>{' · your character'}</span
+							>{/if}
+					</li>
+				{/each}
+			</ul>
+		{/if}
 		{#if video.plan.scenes && video.plan.scenes.length > 0}
 			<h3>Scenes</h3>
 			<ol class="scene-list">
 				{#each video.plan.scenes as scene, index (index)}
 					{@const clip = clipFor(index)}
 					{@const withNames = namesFor(scene.asset_ids)}
-					{@const narrator = speakerName(scene.speaker_id)}
+					{@const narrator = narratedBy(scene, video.plan, assets, voicesFromGoogle)}
 					<li>
-						<strong>Scene {index + 1}</strong>{#if scene.seconds}
-							({scene.seconds} seconds){/if}: {scene.prompt ?? ''}<span class="muted"
-							>{clipState(clip)}</span
-						>
+						<strong>Scene {index + 1}</strong>{scene.seconds
+							? ` (${scene.seconds} seconds)`
+							: ''}: {scene.prompt ?? ''}<span class="muted">{clipState(clip)}</span>
 						{#if scene.narration}<br /><span class="muted">Says: “{scene.narration}”</span>{/if}
 						{#if withNames.length > 0}<br /><span class="muted"
 								>With: {withNames.join(', ')}</span
 							>{/if}
 						{#if narrator}<br /><span class="muted">Narrated by {narrator}</span>{/if}
+						{#each scene.lines ?? [] as line, lineIndex (lineIndex)}<br /><span class="muted"
+								>{saidLine(line)}</span
+							>{/each}
 						{@render sceneMedia(clip, `scene ${index + 1}`)}
 					</li>
 				{/each}
@@ -125,7 +146,8 @@
 </section>
 
 <style>
-	.scene-list {
+	.scene-list,
+	.cast-list {
 		margin: 0;
 		padding-left: 1.4rem;
 	}

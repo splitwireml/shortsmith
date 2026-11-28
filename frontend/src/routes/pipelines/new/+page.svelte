@@ -5,6 +5,7 @@
 	import Field from '$lib/components/Field.svelte';
 	import PipelineForm from '$lib/components/PipelineForm.svelte';
 	import type { Pipeline, PipelineInput } from '$lib/types';
+	import { VOICE_DEFAULTS, withVoiceStyle } from '$lib/voiceStyle';
 	import { onMount } from 'svelte';
 
 	function blankForm(): PipelineInput {
@@ -26,7 +27,8 @@
 			video_resolution: '1080p',
 			clip_seconds: 10,
 			clip_buffer_pct: 10,
-			keyframes: true
+			keyframes: true,
+			...VOICE_DEFAULTS
 		};
 	}
 
@@ -49,9 +51,16 @@
 	let saveError = $state('');
 
 	const fromSetup = $derived(page.url.searchParams.get('from') === 'setup');
+	const whoSpeaks = $derived(
+		formData.voice_style === 'characters'
+			? 'The characters speak, like a scene from a show.'
+			: formData.voice_style === 'narrator'
+				? `Narrator: ${formData.narrator_name}.`
+				: 'Videos speak as before.'
+	);
 
 	function pickPreset(preset: PipelineInput) {
-		formData = withSmoothScenes({ ...preset });
+		formData = withVoiceStyle(withSmoothScenes(preset));
 		chosenPreset = preset.name;
 	}
 
@@ -79,7 +88,7 @@
 			const filled = await api.post<PipelineInput>('/pipelines/suggest', {
 				description: sentence
 			});
-			formData = withSmoothScenes({ ...filled });
+			formData = withVoiceStyle(withSmoothScenes(filled));
 			chosenPreset = '';
 			suggestNotice =
 				'The form below has been filled in. Read through it and change anything that is not quite right, then save.';
@@ -147,6 +156,7 @@
 					each. Saved paused: nothing is scheduled until you start the schedule from the recipe
 					page.
 				</p>
+				<p>{whoSpeaks}</p>
 				<p class="row">
 					<button class="btn btn-primary" type="submit" form="recipe-form" disabled={saving}>
 						{saving ? 'Saving…' : 'Save recipe'}

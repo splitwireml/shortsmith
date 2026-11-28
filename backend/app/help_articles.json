@@ -112,6 +112,14 @@
 		"show_me": { "href": "/pipelines/new", "highlight": "field-art-style" }
 	},
 	{
+		"id": "narrator-or-characters",
+		"title": "Narrator or characters",
+		"body": "“Choose who speaks” on the recipe form decides who talks in this recipe's videos. Left off, videos speak just as they always have. Turn it on and pick one of two. With “A narrator”, the narration plays over the pictures. Your named narrator speaks it by default: give them a name, such as Nova, and describe how they sound, such as “a warm, clear female voice, friendly and calm, at a steady pace”. One of the recipe's characters whose voice has been made may still narrate a scene. The same name and words go with every clip the narrator speaks, so the voice is likely to stay the same from clip to clip, though nothing can promise it. While voices come from OpenRouter, Sunra or OpenAI, the narrator voice in Settings speaks instead. “The characters, like a scene from a show” means several people talk on screen, each in their own voice, with no narrator. If the recipe has characters of its own, their looks and voice words are used; anyone else is made up by each video, with a name, a look and a voice. A recipe's own characters only work while clips, pictures and voices all come from Google, as before; otherwise each video makes up its whole cast. Choosing who speaks adds nothing to the cost. In practice mode the clips are free test clips with no voices, but the video's page still lists who speaks and what each person says, so you can see the plan before paying for real clips. A change applies from the next video planned; for a recipe you have already saved, the same switch is under “Change this recipe”.",
+		"pages": ["/pipelines/new", "/pipelines/[id]", "/videos/[id]"],
+		"keywords": ["narrator", "narration", "characters", "dialogue", "who speaks", "speak", "talk", "voice", "cast", "lines"],
+		"show_me": { "href": "/pipelines/new", "highlight": "field-voice-style" }
+	},
+	{
 		"id": "recipe-length",
 		"title": "How long should each video be?",
 		"body": "Between 15 and 60 seconds. Shorter videos are cheaper and quicker to make; longer ones can fit a fuller story. The cost grows with every second, and the estimate on the form updates as you change this number.",
@@ -225,9 +233,9 @@
 	{
 		"id": "video-plan",
 		"title": "The plan on a video's page",
-		"body": "Each video's page shows the plan it was made from: the opening hook, the words for YouTube, and the scene-by-scene list. This is the easiest place to see why a video turned out the way it did, and to spot what to ask for differently next time.",
+		"body": "Each video's page shows the plan it was made from: the opening hook, the words for YouTube, and the scene-by-scene list. This is the easiest place to see why a video turned out the way it did, and to spot what to ask for differently next time. When the characters speak, “Who speaks” lists the cast (each person's voice words, their look when the video made them up, and “your character” for one of the recipe's own characters), and each scene shows its spoken lines in order. In a narrated video, “Narrated by” under a scene names who speaks its narration: one of your characters, or the recipe's named narrator while voices come from Google.",
 		"pages": ["/videos/[id]"],
-		"keywords": ["plan", "hook", "scenes", "title", "description"],
+		"keywords": ["plan", "hook", "scenes", "title", "description", "cast", "lines", "who speaks", "narrated by"],
 		"show_me": { "href": "/videos", "highlight": "videos-list" }
 	},
 	{
@@ -396,7 +404,7 @@
 	{
 		"id": "character-voices",
 		"title": "Character voices",
-		"body": "A character can have their own voice for speaking the narration, heard over the pictures like a storyteller rather than speaking on screen. The voice step is the last part of making a character — and opening a finished character and pressing Change beside Voice walks through it again on its own. Four quick questions ask whether it is a female or male voice, how old they sound, how they sound and how fast they speak. A single choice moves on by itself; for how they sound you may pick up to two and then press Next (picking the second moves on too). On the other voice questions, “Something else…” lets you type your own words, then press Enter or Next — the female-or-male question is just those choices. Then choose the language on the make-the-voice screen, press “Make the voice”, and press play on the short sample to hear it. “Looks good” keeps it; “Make again” replaces it with a new voice from the same words. “Fine-tune the words” underneath shows the exact sentence that will be sent to make the voice, which you can change before making it again. Each Make costs a few cents with practice mode off, and a practice voice must be made again with practice mode off before real videos can use it. When a new video is planned, a character whose voice is ready may be chosen to narrate a scene, and the plan on the video's page then says “Narrated by” and their name. While voices come from OpenRouter, Sunra or OpenAI, characters are switched off and the narrator voice chosen in Settings speaks every narrated line instead.",
+		"body": "A character can have their own voice for speaking the narration, heard over the pictures like a storyteller rather than speaking on screen. The voice step is the last part of making a character — and opening a finished character and pressing Change beside Voice walks through it again on its own. Four quick questions ask whether it is a female or male voice, how old they sound, how they sound and how fast they speak. A single choice moves on by itself; for how they sound you may pick up to two and then press Next (picking the second moves on too). On the other voice questions, “Something else…” lets you type your own words, then press Enter or Next — the female-or-male question is just those choices. Then choose the language on the make-the-voice screen, press “Make the voice”, and press play on the short sample to hear it. “Looks good” keeps it; “Make again” replaces it with a new voice from the same words. “Fine-tune the words” underneath shows the exact sentence that will be sent to make the voice, which you can change before making it again. Each Make costs a few cents with practice mode off, and a practice voice must be made again with practice mode off before real videos can use it. When a new video is planned, a character whose voice is ready may be chosen to narrate a scene, and the plan on the video's page then says “Narrated by” and their name. While voices come from OpenRouter, Sunra or OpenAI, characters are switched off and the narrator voice chosen in Settings speaks every narrated line instead. In a recipe where the characters speak (see “Narrator or characters”), the clip makes a character's voice on screen from their voice words, the ones under “Fine-tune the words”, and the made voice is used only for narration.",
 		"pages": [
 			"/pipelines/[id]",
 			"/pipelines/[id]/assets/[assetId]",

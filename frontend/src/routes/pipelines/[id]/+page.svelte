@@ -10,6 +10,7 @@
 	import { fetchEstimate, type CostEstimate } from '$lib/estimate';
 	import { charactersAllowed } from '$lib/providers';
 	import type { Pipeline, PipelineInput, Settings, Video } from '$lib/types';
+	import { withVoiceStyle } from '$lib/voiceStyle';
 	import { onMount } from 'svelte';
 
 	const pipelineId = $derived(page.params.id ?? '');
@@ -28,8 +29,10 @@
 	let testCount = $state('1');
 	let charactersBlocked = $state(false);
 
+	// Every field the form edits: one left out here would be reset by
+	// each save. withVoiceStyle fills in an answer from an older app.
 	function inputOf(source: Pipeline): PipelineInput {
-		return {
+		return withVoiceStyle({
 			name: source.name,
 			niche: source.niche,
 			objective: source.objective,
@@ -49,8 +52,11 @@
 			clip_buffer_pct: source.clip_buffer_pct,
 			// Older answers may not mention Smooth scenes yet; it is on
 			// by default. The form then caps the clip length it shows.
-			keyframes: source.keyframes ?? true
-		};
+			keyframes: source.keyframes ?? true,
+			voice_style: source.voice_style,
+			narrator_name: source.narrator_name,
+			narrator_voice_prompt: source.narrator_voice_prompt
+		});
 	}
 
 	async function load(silent = false) {
