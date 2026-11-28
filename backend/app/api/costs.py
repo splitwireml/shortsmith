@@ -12,7 +12,7 @@ from fastapi import APIRouter, Depends, Query
 from sqlmodel import Session, col, select
 
 from app import costs
-from app.agents import planner
+from app.agents import brief
 from app.db import get_session, get_settings
 from app.models import ApprovalMode, CostEvent, Pipeline, Visibility
 
@@ -44,7 +44,7 @@ def cost_estimate(
             approval_mode=ApprovalMode.manual, visibility=Visibility.private,
             clip_seconds=clip_seconds, clip_buffer_pct=clip_buffer_pct, keyframes=True,
         )
-        per_video += 2 * planner.clip_count_for(recipe) * costs.estimate_image_usd(settings)
+        per_video += 2 * brief.clip_count_for(recipe) * costs.estimate_image_usd(settings)
     # ponytail: a 30-day month — this is a planning estimate, not a bill.
     per_month = per_video * videos_per_run * (30 / every_days)
     return {"per_video_usd": per_video, "per_month_usd": per_month}

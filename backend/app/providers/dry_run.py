@@ -113,6 +113,16 @@ async def _speech(body: dict) -> httpx.Response:
 
 # OpenRouter (research §A1–A3).
 
+# A few entries of the public `GET /videos/models` (research §A1, 2026-11-28).
+_OPENROUTER_MODELS = [
+    {"id": "google/gemini-omni-1.2-flash", "supported_frame_images": ["first_frame", "last_frame"],
+     "generate_audio": True},
+    {"id": "google/veo-3.1-fast", "supported_frame_images": ["first_frame", "last_frame"],
+     "generate_audio": True},
+    {"id": "runway/gen-4.5", "supported_frame_images": ["first_frame"], "generate_audio": False},
+]
+_START_ONLY = {m["id"] for m in _OPENROUTER_MODELS if m["supported_frame_images"] == ["first_frame"]}
+
 
 def _openrouter_picture(entry: object, field: str) -> None:
     if not (isinstance(entry, dict) and entry.get("type") == "image_url"
@@ -135,6 +145,8 @@ def _openrouter_submit(body: dict, state: dict) -> httpx.Response:
     kinds = [frame.get("frame_type") for frame in frames if isinstance(frame, dict)]
     if frames and kinds not in (["first_frame"], ["first_frame", "last_frame"]):
         raise Refused("`frame_images` must be a first_frame, then at most a last_frame.")
+    if "last_frame" in kinds and body["model"] in _START_ONLY:
+        raise Refused(f"`{body['model']}` takes a first_frame only, not a last_frame.")
     for field in ("frame_images", "input_references"):
         for i, entry in enumerate(body.get(field) or []):
             _openrouter_picture(entry, f"{field}[{i}]")
@@ -177,6 +189,8 @@ async def _openrouter(request: httpx.Request, state: dict) -> httpx.Response:
         return await _openrouter_image(_json(request))
     if (method, url) == ("POST", f"{_OPENROUTER}/audio/speech"):
         return await _speech(_json(request))
+    if (method, url) == ("GET", f"{_OPENROUTER}/videos/models"):
+        return httpx.Response(200, json={"data": _OPENROUTER_MODELS})
     if method == "GET" and url.startswith(f"{_OPENROUTER}/videos/"):
         job_id, _, rest = request.url.path.removeprefix("/api/v1/videos/").partition("/")
         job = state["jobs"].get(job_id)

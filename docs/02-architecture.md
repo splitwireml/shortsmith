@@ -49,12 +49,14 @@ backend/
     stitch.py          ffmpeg: join clips into one 1080×1920 MP4, mix_voice() a voice-over over one clip
     youtube.py         connect(), status(), upload(), fetch_stats()
     pipeline.py        One function per stage + advance(video)
+    clip_audio.py      What each clip is told about speech: dialogue, named narrator, voice-over
     scheduler.py       The worker loop: what is due, do it
     retention.py       Clean-up by age and by size
     help_articles.json Help content (served to the UI, and the grounding for "ask")
     agents/
       base.py          build_model(role), run_agent() — the one path that records cost
       planner.py  reviewer.py  analyst.py  helper.py
+      brief.py         What the planner is shown: the recipe brief, clip lengths and count
     api/
       pipelines.py assets.py videos.py media.py costs.py insights.py settings.py status.py youtube.py help.py
   tests/

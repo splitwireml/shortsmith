@@ -219,3 +219,157 @@ Exact wording of defaults, preset narrators and help text; where the catalog cac
 how the video page lays out the cast.
 
 ## Manager decisions
+
+Contract checked against the code on 2026-11-28 (manager t8g). Tester and coder build to this;
+where it differs from the sections above, this wins.
+
+**Process.** Baseline before V1: 131 backend tests pass. The Muse coder (`wonder-full-max`) stopped at once on "Usage limit reached" (resets 2026-11-30 04:00), so V1's coder runs on `opus-max`, and so will V2's; the reviewer stays Codex `sol62-xhigh`, independent of the coder's model (P1 precedent). The V1 tester's open point: a blank line before the characters closing paragraph is the coder's choice (the tests accept either).
+
+**M1 — Recipe fields** (`models.PipelineBase`, after `keyframes`; `db._NEW_COLUMNS["pipeline"]`):
+```python
+voice_style: Literal["legacy", "narrator", "characters"] = Field(default="legacy", sa_type=String)
+narrator_name: str = "Nova"
+narrator_voice_prompt: str = "a warm, clear female voice, friendly and calm, at a steady pace"
+```
+```
+"voice_style": "VARCHAR NOT NULL DEFAULT 'legacy'",
+"narrator_name": "VARCHAR NOT NULL DEFAULT 'Nova'",
+"narrator_voice_prompt": "VARCHAR NOT NULL DEFAULT 'a warm, clear female voice, friendly and calm, at a steady pace'",
+```
+No apostrophe in the default ("female", not "woman's"), so the SQL default needs no escaping.
+Edits are `PUT /api/pipelines/{id}` (a full edit; the doc's "PATCH" means this route); an unknown
+`voice_style` is a 422. Presets: Educational, Animals, Motivation and Facts get `"narrator"` with
+their own non-empty `narrator_name` and `narrator_voice_prompt` (builder's words, all different);
+Comedy gets `"characters"` and keeps the default narrator fields. `helper.suggest` returns
+`PipelineBase`, so a suggested recipe may fill the new fields too; its instructions stay as they are.
+
+**M2 — Planner shapes** (`agents/planner.py`):
+```python
+class CastMember(BaseModel):
+    name: str
+    voice: str = ""
+    look: str = ""
+    asset_id: int | None = None
+
+class Line(BaseModel):
+    speaker: str
+    how: str = ""   # how it is said: "warmly", "in a whisper"
+    text: str
+
+Scene.lines: list[Line] = Field(default_factory=list)       # last field of Scene
+VideoPlan.cast: list[CastMember] = Field(default_factory=list)  # last field of VideoPlan
+```
+`plan_video(session, video, config) -> tuple[VideoPlan, dict]`. The dict is "who speaks" for the
+saved plan, from the planner's own recipe snapshot: `{"voice_style": <mode>}` plus, in "narrator"
+mode only, `"narrator": {"name": <narrator_name stripped, or "Nova" when blank>, "voice":
+<narrator_voice_prompt stripped>}`. `pipeline._plan` (its only caller) saves
+`video.plan = {**plan.model_dump(), **voice}` — a third, two-line touch in pipeline.py. Saved shape
+the web app reads: every scene has `lines: [{speaker, how, text}]`, the plan has
+`cast: [{name, voice, look, asset_id}]`, `voice_style`, and `narrator: {name, voice}` in narrator
+mode only. A plan without `voice_style` is "legacy".
+
+**M3 — Brief** (`brief_prompt`, same signature; the mode is `pipeline.voice_style`):
+- "legacy": byte for byte today's, with or without assets (existing pins keep passing).
+- "narrator": one line right after `Art style: …`:
+  `Who speaks: a narrator, Nova (a warm, clear female voice, friendly and calm, at a steady pace)`
+  (the saved narrator's name and voice; blank voice → `Who speaks: a narrator, Nova`). Nothing
+  else changes: the asset list keeps "Voice: yes" and the speaker_id rule (A1/A3 still apply).
+- "characters": right after `Art style: …`:
+  `Who speaks: the characters, like a scene from a show; no narrator`. Asset lines drop
+  ` Voice: yes`; the asset rule line becomes exactly
+  `Per scene, list in asset_ids the numbers shown in it (at most 2 characters and 1 setting); leave it empty when no asset fits. Assets are optional — never force them in.`
+  The brief ends (after the scene-count and frames paragraphs) with exactly:
+  ```
+  The characters speak on screen, each in their own voice, like a scene from a show. List the cast once: a character from the list above by its name and asset_id; anyone you invent with a name, a look and a voice, each a short phrase. Give each scene its lines in order: the speaker (a cast name, exactly as in the cast), how it is said (a word or two, such as "warmly" or "in a whisper") and the words. At most 3 speakers per scene, and at most 2 of the recipe's characters speak or appear in one scene. All of a scene's lines together keep to about two words per second of the scene, or they will be cut off. A scene may have no lines. Leave narration and speaker_id empty. In the thumbnail prompt, describe invented people with their cast look words.
+  ```
+  The agent's `instructions` do not change in any mode.
+
+**M4 — Clamps** (in `plan_video`, by the snapshot's mode):
+- "legacy" and "narrator": `cast = []` and every `lines = []`; today's clamps unchanged.
+- "characters": every `narration = ""` and `speaker_id = None`. A cast `asset_id` that is not an
+  offered character becomes `None`. A cast member who is an offered character takes that asset's
+  exact name, and every line whose `speaker` was the old name names the asset instead (exact
+  string match), so cast, lines and the clip's "In this scene" agree. Per scene, the offered
+  characters who speak in it (in order of their first line) go first in `asset_ids`, then the
+  scene's other ids; then today's cap applies (unknown ids out, no duplicates, first 2 characters,
+  first 1 setting). A speaker who still does not fit keeps their lines. Lines are never dropped.
+
+**M5 — `app/clip_audio.py`** (new; `pipeline._narration` moves here):
+- `async def scene_audio(session, video, config, settings, *, plan: dict, scene: dict, label: str)
+  -> tuple[MediaResult | None, str]`, one-line call in `_generate` where `_narration` was.
+- `def invented_people(plan: dict, scene: dict) -> list[str]`: each cast member with
+  `asset_id` None who has a line in this scene, in order of first line: `Mira (a girl of about
+  ten in a red raincoat)`, or `Mira` when `look` is blank.
+- `def said_line(line: dict) -> str`: `Mira says warmly: "We found it."`; blank `how` →
+  `Mira says: "We found it."`. One rendering, used by clips and the reviewer (`how` is a manner
+  phrase, so "says <how>" always reads; the doc's `Arun whispers` becomes `Arun says in a whisper`).
+
+`scene_audio` branches, first match wins:
+1. Scene has lines → `(None, "\n\n" + block)`, no `voice.speak`, no mix:
+   ```
+   Dialogue, spoken on screen, in this order:
+   Mira says warmly: "We found it."
+   Arun says: "Let's go."
+   Voices: Mira — a bright, quick voice. Arun — a slow, deep voice.
+   No narrator and no voice-over.
+   ```
+   Voices: each distinct speaker once, in order of first line, `{name} — {voice}.` joined by a
+   space. The voice is the asset's current `voice_prompt` when the speaker's cast member has an
+   `asset_id` naming an existing character asset while `assets.characters_allowed(settings)` and
+   that prompt is not blank; else the cast `voice`. Voice words are stripped of spaces and one
+   trailing "."; blank → that speaker is left out; nobody left → no Voices line. A speaker missing
+   from the cast is still spoken, with no voice words.
+2. No lines and `plan.get("voice_style") == "characters"` →
+   `(None, "\n\nNo dialogue in this scene: natural sound and music only.")`. (The mode, not "plan
+   has a cast": a characters video whose planner invented nobody must not get a narrator either.)
+3. Otherwise today's `_narration`, unchanged, except its plain no-speaker line when the plan has
+   `narrator`: `\n\nNarration, spoken by Nova (a warm, …): "…"` (blank voice →
+   `Narration, spoken by Nova: "…"`). No `narrator` → `\n\nNarration: "…"` as today.
+
+"In this scene:" in `_generate` = today's character assets (`Name (role)`) + `invented_people`,
+shown when non-empty. `_draw_frames`' "In this picture:" = today's asset names +
+`invented_people` for that scene, shown when non-empty. A legacy plan has no cast and no lines, so
+its clip and frame prompts stay byte for byte today's.
+
+**M6 — Reviewer** (`review_prompt`), only when `plan.get("voice_style")` is "narrator" or
+"characters": under each clip's line, one line per thing said, indented two spaces —
+`  Says: "<narration>"` for narration, `  ` + `said_line(line)` for each line — and after the last
+line (`Use the clip index above when naming a bad clip.`) one more line, exactly:
+`A better prompt describes only what is seen: the spoken lines are added to it separately, so leave them out.`
+"legacy": unchanged.
+
+**M7 — OpenRouter frames.** Only for a clip with two frames: `GET /videos/models` on the client
+(the public catalog, shape above). The model's `supported_frame_images` is a list without
+`"last_frame"` → `frame_images` carries the first frame only. Unknown model, `null`, or any failure
+(transport error, non-2xx, unexpected JSON) → both frames, as today. A real catalog is kept for the
+process in a module-level `openrouter._catalog` (None = not fetched; tests reset it) after the
+first successful answer; a failure is not kept (the next clip asks again); a dry-run answer is
+never kept, so practice can never poison a real run (detect the dry client as `providers.pause`
+does; a shared `providers.is_dry_run(http)` used by both is fine — `providers/__init__.py` is in
+scope for that). The dry-run fake answers `GET https://openrouter.ai/api/v1/videos/models` with
+`{"data": [...]}` holding at least `google/gemini-omni-1.2-flash` and `google/veo-3.1-fast`
+(`["first_frame", "last_frame"]`, `generate_audio: true`) and `runway/gen-4.5` (`["first_frame"]`,
+`generate_audio: false`), and its submit refuses a `last_frame` for a model it lists as start-only.
+
+**M8 — Practice server.** `tests/practice_server.py`'s scripted plan gains
+`cast: [{"name": "Mira", "voice": "a bright, quick girl's voice", "look": "a girl of about ten in a red raincoat", "asset_id": 1}, {"name": "Professor Paws", "voice": "a slow, deep, kindly voice", "look": "a grey cat in round glasses and a bow tie", "asset_id": None}]`
+(builder may reword) and lines in scenes 0 and 1, none in scene 2, keeping its narration and
+speaker_id, so each mode's clamp shows its own result: a characters recipe whose first made
+character is asset 1 lists that character (renamed by M4) in the cast.
+
+**M9 — Tests (V1).** New `backend/tests/test_who_speaks.py` (OpenRouter cases may go in
+`tests/test_providers.py`), behavioural, through `pipeline.advance`, the HTTP routes and the
+public functions named above; reuse `tests/fakes.py` and the helpers in `test_engine.py`,
+`test_assets.py`, `test_keyframes.py`, `test_voiceover.py`, `test_providers.py`.
+
+**V1 review (sol62-xhigh), 6 findings.** Taken: practice always asks the dry-run catalog, so a
+warm real catalog cannot change a practice run (#1); an empty or non-list `data` counts as a
+failed lookup and is not kept (#2, minimal: no per-row checks); the brief moves to
+`agents/brief.py` (`clip_range`, `clip_count_for`, the narrator helper, the brief strings and
+`brief_prompt`) so `planner.py` is back near 250 lines, importers updated, no re-export shims
+(#5); the old-database check lives once, in `test_api.py` (#6). Declined: re-aligning names when
+a character is renamed between planning and a Retry (#3: rare, and the fix spreads a name map over
+four call sites; the saved plan keeps the names it was planned with) and adding a continuing
+scene's speakers to the shared end picture (#4: that picture names scene i's people, the same rule
+K1 uses for assets). The coder of V1 was ended by mistake after its report and resumed from its
+own session (`claude --resume`) for the fix round, so the fix round kept its context.

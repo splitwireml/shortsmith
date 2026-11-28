@@ -117,11 +117,15 @@ async def follow(http: httpx.AsyncClient, provider: str, url: str) -> httpx.Resp
     return await http.send(request)
 
 
+def is_dry_run(http: httpx.AsyncClient) -> bool:
+    """A practice client: it carries the dry-run key, never a real one."""
+    return http.headers.get("Authorization", "").endswith(f" {dry_run.KEY}")
+
+
 async def pause(http: httpx.AsyncClient) -> None:
     """Wait before asking about a job again. The dry-run fake never needs the
     wait, so a practice video is no slower than before."""
-    dry = http.headers.get("Authorization", "").endswith(f" {dry_run.KEY}")
-    await asyncio.sleep(0 if dry else POLL_SECONDS)
+    await asyncio.sleep(0 if is_dry_run(http) else POLL_SECONDS)
 
 
 def gave_up(provider: str) -> PaidButNotDelivered:

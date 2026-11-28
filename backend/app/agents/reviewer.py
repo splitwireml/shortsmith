@@ -11,7 +11,7 @@ from pydantic_ai import Agent, BinaryContent, UploadedFile
 from pydantic_ai.providers.google import GoogleProvider
 from sqlmodel import Session, col, select
 
-from app import media
+from app import clip_audio, media
 from app.agents.base import run_agent
 from app.config import Config
 from app.models import Clip, Stage, Video
@@ -48,9 +48,17 @@ def _mmss(seconds: int) -> str:
     return f"{seconds // 60:02}:{seconds % 60:02}"
 
 
+def _what_is_said(scene: dict) -> list[str]:
+    said = [f'Says: "{scene["narration"]}"'] if scene.get("narration") else []
+    return said + [clip_audio.said_line(line) for line in scene.get("lines") or []]
+
+
 def review_prompt(video: Video, clips: list[Clip]) -> str:
     plan = video.plan or {}
     scenes = plan.get("scenes") or []
+    # Legacy plans (and those saved before who-speaks existed) keep the review
+    # prompt as it was; the others list the words so cut-off lines can be judged.
+    spoken = plan.get("voice_style") in ("narrator", "characters")
     lines = [
         f"Planned title: {plan.get('title') or video.title}",
         f"Planned hook: {plan.get('hook') or '—'}",
@@ -61,8 +69,17 @@ def review_prompt(video: Video, clips: list[Clip]) -> str:
         scene = scenes[clip.index] if clip.index < len(scenes) else {}
         text = scene.get("prompt") or clip.prompt
         lines.append(f"- Clip {clip.index}, {_mmss(at)}–{_mmss(at + clip.seconds)}: {text}")
+        if spoken:
+            lines += [f"  {said}" for said in _what_is_said(scene)]
         at += clip.seconds
     lines.append("Use the clip index above when naming a bad clip.")
+    if spoken:
+        # The spoken lines are added to every clip prompt by code, so a better
+        # prompt that repeats them would have a remade clip say them twice.
+        lines.append(
+            "A better prompt describes only what is seen: the spoken lines are added to it "
+            "separately, so leave them out."
+        )
     return "\n".join(lines)
 
 

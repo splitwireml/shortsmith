@@ -24,6 +24,12 @@ _NEW_COLUMNS = {
         "clip_seconds": "INTEGER NOT NULL DEFAULT 15",
         "clip_buffer_pct": "INTEGER NOT NULL DEFAULT 10",
         "keyframes": "BOOLEAN NOT NULL DEFAULT 1",
+        "voice_style": "VARCHAR NOT NULL DEFAULT 'legacy'",
+        "narrator_name": "VARCHAR NOT NULL DEFAULT 'Nova'",
+        "narrator_voice_prompt": (
+            "VARCHAR NOT NULL DEFAULT "
+            "'a warm, clear female voice, friendly and calm, at a steady pace'"
+        ),
     },
     "video": {
         "practice": "BOOLEAN NOT NULL DEFAULT 0",

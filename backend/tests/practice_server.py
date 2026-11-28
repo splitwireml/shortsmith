@@ -162,17 +162,28 @@ def main() -> None:
     # Fresh temp DB: first two made are 1 and 2; the clamp drops ids not offered, so safe with none.
     # Start and end frames throughout, the last scene continuing the second,
     # so a walkthrough shows the smooth-scenes pictures on the video page.
+    # A cast and lines in scenes 0 and 1 too: each recipe's "who speaks" clamp
+    # keeps or drops them (a characters recipe renames Mira to made character 1).
     practice_plan = {
         **PLAN,
+        "cast": [
+            {"name": "Mira", "voice": "a bright, quick girl's voice",
+             "look": "a girl of about ten in a red raincoat", "asset_id": 1},
+            {"name": "Professor Paws", "voice": "a slow, deep, kindly voice",
+             "look": "a grey cat in round glasses and a bow tie", "asset_id": None},
+        ],
         "scenes": [
             {**PLAN["scenes"][0], "asset_ids": [1, 2], "speaker_id": 1,
              "start_frame": "An orange cartoon cat upside down above a sofa, wide shot, bright light.",
              "end_frame": "The cat mid-air, beginning to twist its front half, teal background.",
-             "continues": False},
+             "continues": False,
+             "lines": [{"speaker": "Mira", "how": "with a gasp", "text": "It's falling!"},
+                       {"speaker": "Professor Paws", "how": "calmly", "text": "Watch closely."}]},
             {**PLAN["scenes"][1], "asset_ids": [1],
              "start_frame": "The cat mid-air with its front half twisted, medium shot.",
              "end_frame": "The cat twisted upright, all four paws reaching down to land.",
-             "continues": False},
+             "continues": False,
+             "lines": [{"speaker": "Professor Paws", "how": "", "text": "Front half first, then the back."}]},
             {**PLAN["scenes"][2],
              "start_frame": "",
              "end_frame": "The cat landed softly on all four paws, looking pleased, close shot.",

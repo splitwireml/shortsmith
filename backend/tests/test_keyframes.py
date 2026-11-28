@@ -18,7 +18,7 @@ from types import SimpleNamespace
 from pytest import approx
 
 from app import media, pipeline, stitch
-from app.agents import planner
+from app.agents import brief
 from app.db import get_settings
 from app.models import Clip, Lesson, Pipeline, Settings, UnitKind, Video
 from app.storage import Storage
@@ -112,14 +112,14 @@ def test_smooth_scenes_cap_clips_at_ten_seconds():
         return Pipeline.model_validate({**PIPELINE, "keyframes": on, **fields})
 
     long = {"clip_seconds": 15, "clip_buffer_pct": 10, "target_seconds": 60}
-    assert (planner.clip_range(recipe(True, **long)), planner.clip_count_for(recipe(True, **long))) \
+    assert (brief.clip_range(recipe(True, **long)), brief.clip_count_for(recipe(True, **long))) \
         == ((10, 10), 6)
-    assert (planner.clip_range(recipe(False, **long)), planner.clip_count_for(recipe(False, **long))) \
+    assert (brief.clip_range(recipe(False, **long)), brief.clip_count_for(recipe(False, **long))) \
         == ((14, 15), 4)  # off: exactly today
-    assert planner.clip_range(recipe(True, clip_seconds=8, clip_buffer_pct=20)) == (7, 9)  # fits already
+    assert brief.clip_range(recipe(True, clip_seconds=8, clip_buffer_pct=20)) == (7, 9)  # fits already
     for seconds in range(3, 16):
         for pct in (0, 10, 20):
-            shortest, longest = planner.clip_range(recipe(True, clip_seconds=seconds, clip_buffer_pct=pct))
+            shortest, longest = brief.clip_range(recipe(True, clip_seconds=seconds, clip_buffer_pct=pct))
             assert 3 <= shortest <= longest <= 10, (seconds, pct)
 
 

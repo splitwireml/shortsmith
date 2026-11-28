@@ -23,7 +23,7 @@ from pathlib import Path
 
 from sqlmodel import Session, col, select
 
-from app import assets, costs, db, media, stitch, voice, youtube
+from app import assets, clip_audio, costs, db, media, stitch, youtube
 from app.agents import planner, reviewer
 from app.config import Config
 from app.models import (
@@ -195,14 +195,14 @@ async def _draw_frames(
     storage: Storage,
     *,
     clip_count: int,
-    scenes: list,
+    plan: dict,
     style: str,
     thumb_bytes: bytes,
     todo: list[tuple[int, str, str, str]],
 ) -> None:
     """Draw each missing frame and record it, in the order given."""
     for index, which, key, description in todo:
-        scene = _scene(scenes, index)
+        scene = _scene(plan.get("scenes") or [], index)
         scene_assets = _scene_assets(session, scene, settings)
         # The same picker the clips use; the picture call takes bytes only.
         refs = [
@@ -212,14 +212,16 @@ async def _draw_frames(
             )
         ]
         prompt = f"{style}\n\n{description}" if style else description
-        if scene_assets:
-            names = ", ".join(
-                f"{asset.name} ({asset.role})"
-                if asset.kind == "character" and asset.role
-                else asset.name
-                for asset in scene_assets
-            )
-            prompt += f"\n\nIn this picture: {names}."
+        # With smooth scenes the clip starts from these pictures, so the
+        # people who speak without a picture of their own are drawn here too.
+        names = [
+            f"{asset.name} ({asset.role})"
+            if asset.kind == "character" and asset.role
+            else asset.name
+            for asset in scene_assets
+        ] + clip_audio.invented_people(plan, scene)
+        if names:
+            prompt += f"\n\nIn this picture: {', '.join(names)}."
         made = await media.generate_image(
             prompt, references=refs, settings=settings, config=config
         )
@@ -270,64 +272,6 @@ def _character_faces(
     return refs
 
 
-async def _narration(
-    session: Session,
-    video: Video,
-    config: Config,
-    settings: Settings,
-    *,
-    scene: dict,
-    label: str,
-) -> tuple[media.MediaResult | None, str]:
-    """Who says a scene's line: (speech to mix over the clip, words for its prompt).
-
-    A voice-over (A3: a ready character with a usable voice; or, when
-    voices come from another provider, the narrator) is spoken — and its
-    cost recorded — before the clip is made, so a speech or clip failure
-    never hides money already spent, and the clip is told to stay silent.
-    A ready character without a usable voice keeps the A1 line, the
-    clip's own audio steered by their voice description; anyone else
-    gets plain narration. A planned speaker is ignored while characters
-    are switched off.
-    """
-    narration = scene.get("narration") or ""
-    if not narration:
-        return None, ""
-    if settings.voice_provider != "google":
-        name, voice_id = "the narrator", settings.narrator_voice
-    else:
-        speaker_id = scene.get("speaker_id") if assets.characters_allowed(settings) else None
-        candidate = session.get(Asset, speaker_id) if speaker_id is not None else None
-        speaker = (
-            candidate
-            if candidate is not None
-            and candidate.kind == "character"
-            and assets.is_ready(candidate, settings.practice_mode)
-            else None
-        )
-        if speaker is None:
-            return None, f'\n\nNarration: "{narration}"'
-        voice_id = assets.usable_voice_id(speaker.voice_id, settings.practice_mode)
-        if voice_id is None:
-            described = f" ({speaker.voice_prompt})" if speaker.voice_prompt else ""
-            return None, f'\n\nNarration, spoken by {speaker.name}{described}: "{narration}"'
-        name = speaker.name
-    spoken = await voice.speak(narration, voice_id, settings=settings, config=config)
-    costs.record(
-        session,
-        stage=Stage.voice,
-        model=settings.voice_model,
-        reason=f"{label} — voice-over by {name}",
-        input_tokens=spoken.input_tokens,
-        units=spoken.units,
-        unit_kind=spoken.unit_kind,
-        cost_usd=spoken.cost_usd,
-        free=settings.practice_mode,
-        video=video,
-    )
-    return spoken, "\n\nNo narration and no dialogue: natural sound and music only."
-
-
 def _clips(session: Session, video: Video) -> list[Clip]:
     return list(
         session.exec(
@@ -352,7 +296,7 @@ async def _plan(session: Session, video: Video, config: Config) -> VideoStatus:
     else:
         upcoming = 0.0
     costs.check_budget(session, video, upcoming_usd=upcoming)
-    plan = await planner.plan_video(session, video, config)
+    plan, who_speaks = await planner.plan_video(session, video, config)
     for old in _clips(session, video):
         session.delete(old)
     # The new plan must never animate the old plan's frame pictures;
@@ -362,7 +306,7 @@ async def _plan(session: Session, video: Video, config: Config) -> VideoStatus:
         if key.rsplit("/", 1)[-1].startswith("frame_"):
             storage.delete(key)
     video.title = plan.title
-    video.plan = plan.model_dump()
+    video.plan = {**plan.model_dump(), **who_speaks}
     session.add(video)
     session.add_all(
         [
@@ -448,7 +392,7 @@ async def _generate(session: Session, video: Video, config: Config) -> VideoStat
     if frames_todo:
         await _draw_frames(
             session, video, config, settings, storage,
-            clip_count=len(clips), scenes=scenes, style=style,
+            clip_count=len(clips), plan=plan, style=style,
             thumb_bytes=thumb_bytes, todo=frames_todo,
         )
 
@@ -457,21 +401,22 @@ async def _generate(session: Session, video: Video, config: Config) -> VideoStat
         # the stored prompt stays the scene prompt alone, so a remade clip
         # can simply replace it.
         prompt = f"{style}\n\n{clip.prompt}" if style else clip.prompt
-        # The planned scene (narration, cast, speaker) is looked up by
-        # index, not stored on the clip, so a remade clip keeps them even
+        # The planned scene (narration or lines, cast, speaker) is looked up
+        # by index, not stored on the clip, so a remade clip keeps them even
         # though the reviewer replaced its visual prompt. Assets deleted
         # or no longer usable since planning are skipped silently.
         scene = _scene(scenes, clip.index)
         scene_assets = _scene_assets(session, scene, settings)
-        cast = [asset for asset in scene_assets if asset.kind == "character"]
-        if cast:
-            names = ", ".join(
-                f"{asset.name} ({asset.role})" if asset.role else asset.name for asset in cast
-            )
-            prompt += f"\n\nIn this scene: {names}."
-        spoken, said = await _narration(
+        names = [
+            f"{asset.name} ({asset.role})" if asset.role else asset.name
+            for asset in scene_assets
+            if asset.kind == "character"
+        ] + clip_audio.invented_people(plan, scene)
+        if names:
+            prompt += f"\n\nIn this scene: {', '.join(names)}."
+        spoken, said = await clip_audio.scene_audio(
             session, video, config, settings,
-            scene=scene, label=f"Clip {clip.index + 1} of {len(clips)}",
+            plan=plan, scene=scene, label=f"Clip {clip.index + 1} of {len(clips)}",
         )
         prompt += said
         # With a start frame on disk the clip animates between its

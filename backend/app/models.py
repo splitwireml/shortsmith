@@ -116,6 +116,11 @@ class PipelineBase(SQLModel):
     clip_seconds: int = Field(default=15, ge=3, le=15)  # the video model makes 3-15 s per clip
     clip_buffer_pct: int = Field(default=10, ge=0, le=20)  # each clip may be this % shorter or longer
     keyframes: bool = True  # "Smooth scenes": draw a start and end picture for every clip
+    # Who speaks (docs/09-who-speaks.md). "legacy" is the behaviour from before this
+    # choice existed, kept as it was; the narrator fields are used only in "narrator".
+    voice_style: Literal["legacy", "narrator", "characters"] = Field(default="legacy", sa_type=String)
+    narrator_name: str = "Nova"
+    narrator_voice_prompt: str = "a warm, clear female voice, friendly and calm, at a steady pace"
 
 
 class Pipeline(PipelineBase, table=True):

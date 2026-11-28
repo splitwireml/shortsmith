@@ -20,6 +20,9 @@ PRESETS: list[dict] = [
         "auto_approve_score": 8,
         "visibility": "private",
         "extra_notes": "Open with the surprising claim, then explain it simply. Never state a fact you are unsure of.",
+        "voice_style": "narrator",
+        "narrator_name": "Theo",
+        "narrator_voice_prompt": "a clear, friendly male voice, curious and upbeat, at an easy teaching pace",
     },
     {
         "name": "Animals",
@@ -36,6 +39,9 @@ PRESETS: list[dict] = [
         "auto_approve_score": 8,
         "visibility": "private",
         "extra_notes": "One animal hero per video, a tiny problem, and a happy ending. No scary or sad endings.",
+        "voice_style": "narrator",
+        "narrator_name": "Poppy",
+        "narrator_voice_prompt": "a bright, gentle female voice, playful and warm, like reading a bedtime story",
     },
     {
         "name": "Comedy",
@@ -52,6 +58,7 @@ PRESETS: list[dict] = [
         "auto_approve_score": 8,
         "visibility": "private",
         "extra_notes": "Set the joke up in the first two seconds and land one clear punchline. Keep it kind, never mean.",
+        "voice_style": "characters",
     },
     {
         "name": "Motivation",
@@ -68,6 +75,9 @@ PRESETS: list[dict] = [
         "auto_approve_score": 8,
         "visibility": "private",
         "extra_notes": "One small action per video that takes under five minutes. End with a calm, encouraging line.",
+        "voice_style": "narrator",
+        "narrator_name": "Sage",
+        "narrator_voice_prompt": "a calm, low male voice, warm and steady, never rushed",
     },
     {
         "name": "Facts",
@@ -84,5 +94,8 @@ PRESETS: list[dict] = [
         "auto_approve_score": 8,
         "visibility": "private",
         "extra_notes": "Lead with the strangest part of the fact. Only use facts that are well established.",
+        "voice_style": "narrator",
+        "narrator_name": "Juno",
+        "narrator_voice_prompt": "a crisp, lively female voice, confident and quick, with a hint of wonder",
     },
 ]

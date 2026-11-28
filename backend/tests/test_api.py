@@ -169,14 +169,15 @@ def test_old_database_gains_recipe_video_columns_and_planner_counts_clips(tmp_pa
     from sqlalchemy import text
     from sqlmodel import Session, SQLModel, create_engine
 
-    from app.agents.planner import brief_prompt, clip_range
+    from app.agents.brief import brief_prompt, clip_range
     from app.db import init_db
     from app.models import Pipeline
 
     engine = create_engine(f"sqlite:///{tmp_path / 'old.db'}")
     SQLModel.metadata.create_all(engine)
     with engine.begin() as conn:  # the recipe table as it was before these columns
-        for column in ("video_resolution", "clip_seconds", "clip_buffer_pct", "keyframes"):
+        for column in ("video_resolution", "clip_seconds", "clip_buffer_pct", "keyframes",
+                       "voice_style", "narrator_name", "narrator_voice_prompt"):
             conn.execute(text(f"ALTER TABLE pipeline DROP COLUMN {column}"))
         conn.execute(text(
             "INSERT INTO pipeline (name, niche, objective, audience, region_notes, genre, art_style,"
@@ -185,11 +186,18 @@ def test_old_database_gains_recipe_video_columns_and_planner_counts_clips(tmp_pa
             " 's', 30, 1, 1, 'manual', 8, 'private', '', '2026-01-01', 1)"
         ))
     init_db(engine)
+    with engine.connect() as conn:  # who speaks: an old recipe reads as legacy
+        row = conn.execute(text(
+            "SELECT voice_style, narrator_name, narrator_voice_prompt FROM pipeline")).one()
+    legacy = ("legacy", "Nova", "a warm, clear female voice, friendly and calm, at a steady pace")
+    assert tuple(row) == legacy
     with Session(engine) as session:
         old = session.get(Pipeline, 1)
         assert (old.video_resolution, old.clip_seconds, old.clip_buffer_pct) == ("1080p", 15, 10)
         assert old.keyframes is True  # smooth scenes arrive switched on
+        assert (old.voice_style, old.narrator_name, old.narrator_voice_prompt) == legacy
         assert clip_range(old) == (10, 10)  # so the migrated recipe's clips stop at 10 s
+    assert "Who speaks" not in brief_prompt(old, [], [])
 
     old.keyframes = False  # the counts below describe the old, uncapped ranges
     old.target_seconds = 30

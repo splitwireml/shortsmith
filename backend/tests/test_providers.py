@@ -586,3 +586,136 @@ def test_a_provider_refusal_becomes_one_plain_sentence(config, monkeypatch, prov
     assert words.lower() in message.lower(), message
     assert "\n" not in message.strip() and len(message) < 300, message
     assert not isinstance(refused.value, media.PaidButNotDelivered)
+
+
+# Who speaks, M7: OpenRouter models that take only a start frame (docs/09-who-speaks.md).
+CATALOG = {"data": [
+    {"id": "runway/gen-4.5", "supported_frame_images": ["first_frame"], "generate_audio": False},
+    {"id": "google/veo-3.1-fast", "supported_frame_images": ["first_frame", "last_frame"],
+     "generate_audio": True},
+    {"id": "acme/frames-unknown", "supported_frame_images": None, "generate_audio": True},
+]}
+
+
+def openrouter_clips(catalog):
+    """Practice off: OpenRouter's public catalog answers `catalog(request)`; each clip job is done at once."""
+    job = f"{OPENROUTER}/videos/job-1"
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        url = str(request.url)
+        if (request.method, url) == ("GET", f"{OPENROUTER}/videos/models"):
+            return catalog(request)
+        if (request.method, url) == ("POST", f"{OPENROUTER}/videos"):
+            return httpx.Response(202, json={
+                "id": "job-1", "polling_url": job, "status": "completed",
+                "unsigned_urls": [f"{job}/content?index=0"], "usage": {"cost": 0.28}})
+        if url == f"{job}/content?index=0":
+            return httpx.Response(200, content=b"REAL-MP4", headers={"content-type": "video/mp4"})
+        return httpx.Response(404, json={"error": {"message": f"Nothing here: {url}"}})
+
+    return answer
+
+
+def frames_sent(config, sent: list[httpx.Request], model: str, frames) -> list[tuple[str, str]]:
+    """Makes one real-mode OpenRouter clip; (frame_type, url) of each frame its submit carried."""
+    settings = Settings(practice_mode=False, video_provider="openrouter", video_model=model)
+    made = run(media.generate_clip("CLIP", 4, resolution="720p", settings=settings, config=config,
+                                   frames=frames))
+    assert made.data == b"REAL-MP4"
+    submit = [r for r in sent if r.method == "POST"][-1]
+    return [(f["frame_type"], f["image_url"]["url"])
+            for f in json.loads(submit.content).get("frame_images") or []]
+
+
+def catalog_asks(sent: list[httpx.Request]) -> int:
+    return sum(1 for r in sent if str(r.url) == f"{OPENROUTER}/videos/models")
+
+
+def test_a_start_only_openrouter_model_gets_the_first_frame_only(config, monkeypatch):
+    from app.providers import openrouter
+
+    monkeypatch.setattr(openrouter, "_catalog", None)  # not fetched yet in this process
+    sent = fake_network(monkeypatch, openrouter_clips(lambda request: httpx.Response(200, json=CATALOG)))
+    start, end = png(10), png(20)
+    first, last = ("first_frame", data_url(start)), ("last_frame", data_url(end))
+
+    assert frames_sent(config, sent, "runway/gen-4.5", (start,)) == [first]
+    assert catalog_asks(sent) == 0  # only a clip with two frames needs to know
+    assert frames_sent(config, sent, "runway/gen-4.5", (start, end)) == [first]
+    assert frames_sent(config, sent, "google/veo-3.1-fast", (start, end)) == [first, last]
+    assert frames_sent(config, sent, "acme/frames-unknown", (start, end)) == [first, last]  # null
+    assert frames_sent(config, sent, "acme/not-listed", (start, end)) == [first, last]  # unknown
+    assert catalog_asks(sent) == 1  # asked once, then kept for the process
+
+
+@pytest.mark.parametrize(
+    "failure", ["error status", "not json", "unexpected json", "empty data", "no connection"])
+def test_a_failed_openrouter_catalog_lookup_sends_both_frames_and_asks_again(
+    config, monkeypatch, failure
+):
+    from app.providers import openrouter
+
+    monkeypatch.setattr(openrouter, "_catalog", None)
+
+    def catalog(request: httpx.Request) -> httpx.Response:
+        if failure == "no connection":
+            raise httpx.ConnectError("Connection refused", request=request)
+        return {
+            "error status": httpx.Response(503, json={"error": {"message": "Busy."}}),
+            "not json": httpx.Response(200, text="<html>Down for maintenance</html>"),
+            "unexpected json": httpx.Response(200, json={"data": "soon"}),
+            "empty data": httpx.Response(200, json={"data": {}}),  # kept, it would skip every lookup
+        }[failure]
+
+    sent = fake_network(monkeypatch, openrouter_clips(catalog))
+    start, end = png(10), png(20)
+    both = [("first_frame", data_url(start)), ("last_frame", data_url(end))]
+
+    assert frames_sent(config, sent, "runway/gen-4.5", (start, end)) == both  # as today
+    assert frames_sent(config, sent, "runway/gen-4.5", (start, end)) == both
+    assert catalog_asks(sent) == 2  # a failure is not kept: the next clip asks again
+
+
+def test_practice_openrouter_knows_start_only_models_and_never_keeps_its_catalog(
+    config, monkeypatch
+):
+    from app.providers import dry_run, openrouter
+
+    monkeypatch.setattr(openrouter, "_catalog", None)
+    sent = record_dry_runs(monkeypatch)
+    start, end = png(10), png(20)
+    settings = Settings(practice_mode=True, video_provider="openrouter", video_model="runway/gen-4.5")
+
+    clip = run(media.generate_clip("CLIP-S", 4, resolution="720p", settings=settings,
+                                   config=config, frames=(start, end)))
+
+    assert is_mp4(clip.data)
+    [lookup] = [s for s in sent if (s.method, s.url) == ("GET", f"{OPENROUTER}/videos/models")]
+    listed = {m["id"]: (m["supported_frame_images"], m["generate_audio"])
+              for m in lookup.answer_json["data"]}
+    assert listed["runway/gen-4.5"] == (["first_frame"], False)
+    both = (["first_frame", "last_frame"], True)
+    assert listed["google/gemini-omni-1.2-flash"] == listed["google/veo-3.1-fast"] == both
+    [submit] = posts(sent, f"{OPENROUTER}/videos")
+    assert submit.json["frame_images"] == [{**ref(start), "frame_type": "first_frame"}]
+    assert openrouter._catalog is None  # practice can never poison a real run
+
+    # A warm real catalog that disagrees is neither used nor changed: practice asks the fake.
+    warm = {"runway/gen-4.5": ["first_frame", "last_frame"]}
+    monkeypatch.setattr(openrouter, "_catalog", warm)
+    run(media.generate_clip("CLIP-T", 4, resolution="720p", settings=settings, config=config,
+                            frames=(start, end)))
+    assert sum(1 for s in sent if (s.method, s.url) == ("GET", f"{OPENROUTER}/videos/models")) == 2
+    assert posts(sent, f"{OPENROUTER}/videos")[-1].json["frame_images"] == [
+        {**ref(start), "frame_type": "first_frame"}]
+    assert openrouter._catalog is warm and warm == {"runway/gen-4.5": ["first_frame", "last_frame"]}
+    assert_only_the_fake(sent, "openrouter", "Bearer dry-run")
+
+    async def with_an_end_frame() -> httpx.Response:
+        async with httpx.AsyncClient(transport=dry_run.transport("openrouter"),
+                                     headers={"Authorization": f"Bearer {dry_run.KEY}"}) as http:
+            return await http.post(f"{OPENROUTER}/videos", json={**submit.json, "frame_images": [
+                {**ref(start), "frame_type": "first_frame"}, {**ref(end), "frame_type": "last_frame"}]})
+
+    refused = run(with_an_end_frame())  # the fake refuses what OpenRouter would
+    assert 400 <= refused.status_code < 500, refused.text

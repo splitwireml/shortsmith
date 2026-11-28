@@ -2,6 +2,7 @@
 
 Clips are an async job: submit, poll its `polling_url` until it ends, then download
 `unsigned_urls[0]` with the key — both only on OpenRouter's own API (`providers.follow`).
+A clip with an end frame first asks the public model catalog whether the model takes one.
 From `completed` on, or once the wait ends, the clip counts as paid even if no file
 arrives (`PaidButNotDelivered`). Pictures and speech answer at once. Pictures go out
 as PNG data URLs. OpenRouter reports what each clip and picture cost (`usage.cost`);
@@ -20,6 +21,9 @@ from app.providers import MediaResult, PaidButNotDelivered
 _ENDED = {"completed", "failed", "cancelled", "expired"}
 # Our sizes as OpenRouter writes them; it documents no 360p.
 _RESOLUTIONS = {"720p": "720p", "1080p": "1080p", "4k": "4K"}
+# Model id -> its `supported_frame_images` from the public catalog, kept for the
+# process after the first real answer. None = not asked yet (tests reset it).
+_catalog: dict | None = None
 
 
 def _ok(response: httpx.Response) -> httpx.Response:
@@ -34,6 +38,40 @@ def _cost(answer: dict) -> float | None:
     usage = answer.get("usage")
     cost = usage.get("cost") if isinstance(usage, dict) else None
     return float(cost) if isinstance(cost, int | float) else None
+
+
+async def _fetch_catalog(http: httpx.AsyncClient) -> dict | None:
+    """The catalog's frame positions per model, or None when the lookup failed."""
+    try:
+        # A small public list: a slow answer must not hold the clip up for minutes.
+        response = await http.get("/videos/models", timeout=30)
+        response.raise_for_status()
+        models = response.json()["data"]
+        if not isinstance(models, list) or not models:
+            return None  # a failure: kept, an empty catalog would skip every later lookup
+        return {m["id"]: m.get("supported_frame_images") for m in models}
+    except (httpx.HTTPError, ValueError, LookupError, TypeError):
+        return None
+
+
+async def _start_only(http: httpx.AsyncClient, model: str) -> bool:
+    """True when the catalog lists this model's frame positions without a last frame.
+
+    An unknown model, no list, or a failed lookup sends both frames, as before. A
+    failure is not kept, so the next clip asks again. Practice always asks the
+    fake and never keeps its answer, so the real and practice catalogs never mix.
+    """
+    global _catalog
+    dry = providers.is_dry_run(http)
+    catalog = None if dry else _catalog
+    if catalog is None:
+        catalog = await _fetch_catalog(http)
+        if catalog is None:
+            return False
+        if not dry:
+            _catalog = catalog
+    positions = catalog.get(model)
+    return isinstance(positions, list) and "last_frame" not in positions
 
 
 async def clip(
@@ -63,6 +101,8 @@ async def clip(
         "generate_audio": True,
     }
     if frames:
+        if len(frames) > 1 and await _start_only(http, model):
+            frames = frames[:1]
         kinds = ("first_frame", "last_frame")
         body["frame_images"] = [
             {**_picture(data), "frame_type": kind} for data, kind in zip(frames, kinds)

@@ -1,8 +1,8 @@
 """Planner: recipe brief in, a full video plan out (V2).
 
-Sees only the brief, up to 10 active lessons (the user's own first), the
-last 15 titles of the same recipe, and — when the recipe has usable
-characters or settings — their list. Nothing else.
+Sees only the brief (brief.py), up to 10 active lessons (the user's own
+first), the last 15 titles of the same recipe, and — when the recipe has
+usable characters or settings — their list. Nothing else.
 """
 
 from pydantic import BaseModel, Field
@@ -12,8 +12,22 @@ from sqlmodel import Session, col, select
 
 from app import assets, db
 from app.agents.base import run_agent
+from app.agents.brief import brief_prompt, clip_range, narrator
 from app.config import Config
 from app.models import Asset, Lesson, LessonSource, Pipeline, Stage, Video
+
+
+class CastMember(BaseModel):
+    name: str
+    voice: str = ""  # how they sound, repeated word for word in every clip
+    look: str = ""  # invented people only; offered characters have pictures
+    asset_id: int | None = None  # an offered character, when this is one of them
+
+
+class Line(BaseModel):
+    speaker: str  # a cast name
+    how: str = ""  # how it is said: "warmly", "in a whisper"
+    text: str
 
 
 class Scene(BaseModel):
@@ -25,6 +39,7 @@ class Scene(BaseModel):
     start_frame: str = ""  # the scene's first moment as one still picture
     end_frame: str = ""  # the scene's last moment as one still picture
     continues: bool = False  # starts exactly where the previous scene ended
+    lines: list[Line] = Field(default_factory=list)  # dialogue, "characters" recipes only
 
 
 class VideoPlan(BaseModel):
@@ -35,6 +50,7 @@ class VideoPlan(BaseModel):
     style_bible: str
     thumbnail_prompt: str
     scenes: list[Scene] = Field(min_length=1)
+    cast: list[CastMember] = Field(default_factory=list)  # "characters" recipes only
 
 
 agent: Agent[None, VideoPlan] = Agent(
@@ -53,112 +69,10 @@ agent: Agent[None, VideoPlan] = Agent(
 )
 
 
-def clip_range(pipeline: Pipeline) -> tuple[int, int]:
-    """Shortest and longest clip allowed: the recipe's clip length ± its buffer.
-
-    Whole seconds inside the buffer, and never outside the 3-15 s the
-    video model can make. With start and end frames a clip is at most
-    10 s (research §9), so the whole range stops there.
-    """
-    base, pct = pipeline.clip_seconds, pipeline.clip_buffer_pct
-    shortest = -(-base * (100 - pct) // 100)  # ceiling, in whole numbers
-    longest = base * (100 + pct) // 100
-    longest = min(15, longest)
-    if pipeline.keyframes:
-        longest = min(10, longest)
-    return min(max(3, shortest), longest), longest
-
-
-def clip_count_for(pipeline: Pipeline) -> int:
-    """How many clips: the count whose possible total comes closest to the target.
-
-    Ties go to the count nearest target ÷ clip length.
-    """
-    shortest, longest = clip_range(pipeline)
-    target = pipeline.target_seconds
-
-    def miss(n: int) -> tuple[float, float]:
-        return (max(0, n * shortest - target, target - n * longest),
-                abs(n - target / pipeline.clip_seconds))
-
-    return min(range(1, target // 3 + 2), key=miss)
-
-
-def _asset_line(asset: Asset, practice_mode: bool) -> str:
-    if asset.kind == "environment":
-        line = f"- [{asset.id}] {asset.name} — setting."
-        if asset.description:
-            line += f" {asset.description}"
-        return line
-    line = f"- [{asset.id}] {asset.name} — character."
-    if asset.role:
-        line += f" Role: {asset.role}."
-    if asset.description:
-        line += f" {asset.description}"
-    if assets.has_usable_voice(asset, practice_mode):
-        line += " Voice: yes"
-    return line
-
-
-def brief_prompt(
-    pipeline: Pipeline,
-    lessons: list[Lesson],
-    titles: list[str],
-    offered: list[Asset] | None = None,
-    *,
-    practice_mode: bool = True,
-) -> str:
-    """Everything the planner is shown, and nothing more (V2).
-
-    With no usable assets this is byte-for-byte the brief as it was
-    before characters and settings existed.
-    """
-    shortest, longest = clip_range(pipeline)
-    clip_count = clip_count_for(pipeline)
-    lines = [
-        f"Recipe: {pipeline.name}",
-        f"Topic: {pipeline.niche}",
-        f"Goal: {pipeline.objective}",
-        f"Audience: {pipeline.audience}",
-        f"Region and language notes: {pipeline.region_notes or '—'}",
-        f"Genre and tone: {pipeline.genre}",
-        f"Art style: {pipeline.art_style}",
-        f"Target length: about {pipeline.target_seconds} seconds in total",
-        f"Extra notes: {pipeline.extra_notes or '—'}",
-    ]
-    if offered:
-        lines += ["", "Characters and settings you can use (refer to them by number):"]
-        lines += [_asset_line(asset, practice_mode) for asset in offered]
-        lines += [
-            "Per scene, list in asset_ids the numbers shown in it (at most 2 characters "
-            "and 1 setting); set speaker_id to the character who speaks that scene's "
-            "narration, only one marked \"Voice: yes\"; leave both empty when no asset "
-            "fits. Assets are optional — never force them in."
-        ]
-    lines += ["", "Lessons (follow these):"]
-    lines += [f"- {lesson.text}" for lesson in lessons] or ["- (none yet)"]
-    lines += ["", "Recent titles for this recipe (do not repeat these):"]
-    lines += [f"- {title}" for title in titles] or ["- (none yet)"]
-    lines += [
-        "",
-        f"Use {clip_count} scenes. Each scene is one clip of about "
-        f"{min(pipeline.clip_seconds, longest)} seconds: any whole number from {shortest} to "
-        f"{longest}, chosen to suit the scene. Together they should come close "
-        "to the target length.",
-    ]
-    if pipeline.keyframes:
-        lines += [
-            "For each scene, also describe its start frame and its end frame: the "
-            "scene's first and last moment, each as one still picture (who is where, "
-            "pose, framing and light — the same characters and setting as the scene). "
-            "Set continues when a scene picks up exactly where the previous scene "
-            "ended, with no cut; then its start_frame may be empty, because that "
-            "start is the previous scene's end frame.",
-        ]
-    return "\n".join(lines)
-
-
-async def plan_video(session: Session, video: Video, config: Config) -> VideoPlan:
+async def plan_video(session: Session, video: Video, config: Config) -> tuple[VideoPlan, dict]:
+    """The plan, and who speaks in it for the saved plan: `voice_style`, plus
+    `narrator` in "narrator" mode. Both come from this plan's recipe snapshot,
+    so a later recipe edit or a flipped switch waits for the next video."""
     pipeline = session.get(Pipeline, video.pipeline_id)
     if pipeline is None:
         raise RuntimeError("This video's recipe could not be found, so it cannot be planned.")
@@ -201,8 +115,17 @@ async def plan_video(session: Session, video: Video, config: Config) -> VideoPla
     for scene in plan.scenes:
         scene.seconds = min(max(scene.seconds, shortest), longest)
     _clamp_scene_frames(plan, pipeline)
+    if pipeline.voice_style == "characters":
+        _clamp_dialogue(plan, offered)
+    else:  # a narrator or legacy: no cast and no lines, as before
+        plan.cast = []
+        for scene in plan.scenes:
+            scene.lines = []
     _clamp_scene_assets(plan, offered, settings.practice_mode)
-    return plan
+    voice: dict = {"voice_style": pipeline.voice_style}
+    if pipeline.voice_style == "narrator":
+        voice["narrator"] = narrator(pipeline)
+    return plan, voice
 
 
 def _clamp_scene_frames(plan: VideoPlan, pipeline: Pipeline) -> None:
@@ -217,6 +140,34 @@ def _clamp_scene_frames(plan: VideoPlan, pipeline: Pipeline) -> None:
     for index, scene in enumerate(plan.scenes):
         if index == 0 or (scene.continues and not plan.scenes[index - 1].end_frame):
             scene.continues = False
+
+
+def _clamp_dialogue(plan: VideoPlan, offered: list[Asset]) -> None:
+    """A "characters" plan: the clip model voices every line, so nothing is narrated.
+
+    A cast member is an offered character only by a real id, and then by that
+    character's exact name, so cast, lines and the clip's "In this scene" agree.
+    Offered characters who speak in a scene go first in its asset_ids, so their
+    face rides along inside the cap applied next; one who still does not fit
+    keeps their lines. Lines are never dropped.
+    """
+    characters = {asset.id: asset for asset in offered if asset.kind == "character"}
+    renamed: dict[str, str] = {}
+    for member in plan.cast:
+        asset = characters.get(member.asset_id)
+        if asset is None:
+            member.asset_id = None
+        else:
+            renamed[member.name] = asset.name
+            member.name = asset.name
+    ids = {member.name: member.asset_id for member in plan.cast if member.asset_id is not None}
+    for scene in plan.scenes:
+        scene.narration = ""
+        scene.speaker_id = None
+        for line in scene.lines:
+            line.speaker = renamed.get(line.speaker, line.speaker)
+        speaking = [ids[line.speaker] for line in scene.lines if line.speaker in ids]
+        scene.asset_ids = speaking + scene.asset_ids  # duplicates go in the cap below
 
 
 def _clamp_scene_assets(plan: VideoPlan, offered: list[Asset], practice_mode: bool) -> None:
