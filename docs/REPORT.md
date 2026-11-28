@@ -93,7 +93,7 @@ The failed 400 attempt was rejected before any work started and was not billed.
    offers Reconnect (Y3). Publishing the OAuth app removes that limit.
 4. The app has no database migrations (v1). A later change to a table needs a fresh `data/app.db`.
 
-## Open items (updated 2026-11-27)
+## Open items (updated 2026-11-29)
 Everything from the characters, start/end frames and step-by-step maker work (A1–A3, K1–K2,
 W1) is tested only with mocks and practice mode. Details stay in each plan doc's Done notes.
 
@@ -109,14 +109,20 @@ covers every item below.
   the frames count toward its limit of 6 pictures. See `06-keyframes.md` and `research.md` §9.
 - How closely a clip ends on its end frame, and the real input cost of frame pictures.
   See `06-keyframes.md` Done.
+- Who speaks (`09-who-speaks.md`): whether the clip model speaks every planned line, keeps a
+  narrator's or a character's voice the same across clips, and lip-syncs dialogue. Making the
+  video above in a "characters" recipe covers it too.
 
 **Other media providers: dry runs only, no keys yet** (`08-providers.md`). Every request is
 built from `research-providers.md` and checked only against the built-in fake. Before real use,
 one small real call per provider and kind, with its key in `.env` and practice mode off:
-- OpenRouter: a 3 s clip with first and last frames as data URLs (UNCONFIRMED there), one
-  picture, one speech line (WAV header and sample rate); that `usage.cost` reaches the ledger.
-- Sunra: `Authorization: Key` (documented) or `Bearer` (its own client); the status, result and
-  file shapes (the docs' example outputs are empty); the Nano Banana `text-to-image` fields
+- OpenRouter: a 3 s clip with first and last frames as data URLs, one picture, one speech line
+  (WAV header and sample rate); that `usage.cost` reaches the ledger. Researched 2026-11-28
+  (`research-providers.md` A1): data URLs are documented, and models whose catalog entry lacks
+  `last_frame` now get the first frame only (`09-who-speaks.md`); live check still open.
+- Sunra: `Authorization: Key` (documented and used by its JS client) or `Bearer` (its Python
+  client) — researched 2026-11-28 (`research-providers.md` B), live check still open; the
+  status, result and file shapes (the docs' example outputs are empty); the Nano Banana `text-to-image` fields
   (UNCONFIRMED); `units` in dollars for each model; how long file links last.
 - OpenAI or compatible: `/images/edits` as JSON (sent) or multipart (the docs' example); that a
   `quality: high` 1152x2048 picture bills about $0.0424; the `/audio/speech` WAV header (a
@@ -127,9 +133,9 @@ one small real call per provider and kind, with its key in `.env` and practice m
   whether 10 minutes is enough.
 
 **Clean-ups, to do if these files grow.**
-- `backend/app/pipeline.py` is 761 lines. Move the scene assets, references and frame helpers
-  into their own file. See `06-keyframes.md` K1 decisions.
-- `backend/app/providers/dry_run.py` is 357 lines, one fake for three providers. Split it per
+- `backend/app/pipeline.py` is 706 lines (speech moved to `clip_audio.py`). Move the scene
+  assets, references and frame helpers into their own file. See `06-keyframes.md` K1 decisions.
+- `backend/app/providers/dry_run.py` is 371 lines, one fake for three providers. Split it per
   provider if it grows. The recipe page is 349 lines.
 - `frontend/.../AssetWizard.svelte` is about 390 lines. Move the Make calls into the make
   screens. See `07-asset-wizard.md` W1 close.

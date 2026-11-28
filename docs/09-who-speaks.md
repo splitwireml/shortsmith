@@ -469,3 +469,16 @@ a scene (#2); the video-plan article separates the cast list from "Narrated by" 
 quick-save summary names who speaks (#4); `withVoiceStyle` is typed without casts (#5). Also the
 coder's own find: the missing space in "Scene 1(9 seconds)". Coder for V2 ran on `opus-max`.
 
+## Done (2026-11-29, manager t8g)
+
+1. Shipped: V1 backend `a381922`, V2 web app `3a9a60d`, local commits only. Tests: backend 131 → 149, frontend 65 → 74; all gates green.
+2. Every existing recipe, and a new blank one, is "legacy": brief, clip, frame and review prompts byte for byte as before (pinned by tests).
+3. Presets switch it on: Educational Theo, Animals Poppy, Motivation Sage, Facts Juno (narrators with their own voice words); Comedy uses the characters.
+4. Characters mode: the plan carries a cast and per-scene lines; code writes the dialogue block and the same voice words into every clip; no speech call, no mix. A made character's current voice words win.
+5. Owner may not expect: the planner's name for one of your characters is replaced by the character's own name; lines read "Mira says warmly: …" (manner phrase, not a verb); a narrator recipe still lets a character with a made voice narrate a scene (A3).
+6. "Narrated by <narrator>" shows only while voices come from Google; otherwise the Settings voice speaks.
+7. OpenRouter start-frame-only models now get the first frame only (public catalog, real answer kept per process; practice uses the fake's list).
+8. Walk on the practice server passed all five paths (legacy, characters, renamed narrator, first made character, presets and help).
+9. Not live-checked: whether Omni (or any provider) keeps a voice across clips, speaks every line, or lip-syncs; the real catalog lookup. Declined: names re-aligned after a rename before Retry; a continuing scene's speakers on the shared frame.
+10. Coders ran on `opus-max` (Muse weekly limit until 2026-11-30); reviewers on `sol62-xhigh`. Restart the app: the recipe table has three new columns.
+
