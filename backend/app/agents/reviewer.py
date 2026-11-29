@@ -1,7 +1,8 @@
 """Reviewer: watches the stitched video once, scores it, names bad clips (V3).
 
-Small videos travel inline; larger ones go through the Files API. Clip
-indexes in the answer are 0-based, matching `Clip.index` and `clip_0.mp4`.
+Small videos travel inline; larger ones go through Google's Files API, and
+on OpenRouter every video goes inline. Clip indexes in the answer are
+0-based, matching `Clip.index` and `clip_0.mp4`.
 """
 
 from pathlib import Path
@@ -11,7 +12,7 @@ from pydantic_ai import Agent, BinaryContent, UploadedFile
 from pydantic_ai.providers.google import GoogleProvider
 from sqlmodel import Session, col, select
 
-from app import clip_audio, media
+from app import clip_audio, db, media
 from app.agents.base import run_agent
 from app.config import Config
 from app.models import Clip, Stage, Video
@@ -104,7 +105,10 @@ async def review_video(session: Session, video: Video, config: Config, final_pat
         ).all()
     )
     text = review_prompt(video, clips)
-    if final_path.stat().st_size < INLINE_LIMIT_BYTES:
+    # ponytail: OpenRouter has no file store, so there a big final video goes as
+    # base64 in one request. If a model refuses it, review a smaller ffmpeg copy.
+    on_openrouter = db.get_settings(session).reviewer_provider == "openrouter"
+    if on_openrouter or final_path.stat().st_size < INLINE_LIMIT_BYTES:
         content: list = [
             BinaryContent(data=final_path.read_bytes(), media_type="video/mp4"),
             text,

@@ -50,6 +50,31 @@ export function switchProvider(kind: MediaKind, provider: Provider): Partial<Set
 	return { voice_provider: provider, voice_model: model, narrator_voice };
 }
 
+// The four wording steps run on Google or OpenRouter (docs/14-agents-on-openrouter.md).
+export type AgentRole = 'planner' | 'reviewer' | 'analyst' | 'helper';
+export type AgentProvider = 'google' | 'openrouter';
+
+// Each step's starting model on Google; OpenRouter names it with the maker in front.
+const AGENT_MODELS: Record<AgentRole, string> = {
+	planner: 'gemini-4-hydrogen',
+	reviewer: 'gemini-4-argon',
+	analyst: 'gemini-4-hydrogen',
+	helper: 'gemini-4-hydrogen'
+};
+
+export function agentProviderChoices(): AgentProvider[] {
+	return ['google', 'openrouter'];
+}
+
+// Only this step's two fields, so a switch never touches another step or a media kind.
+export function switchAgentProvider(role: AgentRole, provider: AgentProvider): Partial<Settings> {
+	const model = AGENT_MODELS[role];
+	const fields: Partial<Settings> = {};
+	fields[`${role}_provider`] = provider;
+	fields[`${role}_model`] = provider === 'openrouter' ? `google/${model}` : model;
+	return fields;
+}
+
 // Mirrors the server's assets.characters_allowed. An app not restarted
 // since the update answers without these fields; Google is their default.
 export function charactersAllowed(

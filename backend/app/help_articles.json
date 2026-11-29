@@ -18,7 +18,7 @@
 	{
 		"id": "system-check",
 		"title": "The checks on the home page",
-		"body": "The home page checks that your Gemini key works, whether YouTube is connected, whether the clip-joining tool is installed, and how much free space is left. A green tick means all is well. While clips, pictures or voices come from OpenRouter, Sunra or OpenAI, it also checks whether that company's key is set, without trying it. If a key is missing or rejected, go to Settings and open API keys.",
+		"body": "The home page checks that your Gemini key works, whether YouTube is connected, whether the clip-joining tool is installed, and how much free space is left. A green tick means all is well. The Gemini check shows only while something runs on Google, as everything does at first. While clips, pictures or voices come from OpenRouter, Sunra or OpenAI, or a wording step runs on OpenRouter, it also checks whether that company's key is set, without trying it. A wording step on OpenRouter needs that key even in practice mode. If a key is missing or rejected, go to Settings and open API keys.",
 		"pages": ["/", "/setup"],
 		"keywords": ["tick", "green", "works", "ffmpeg", "disk", "key", "space"],
 		"show_me": { "href": "/", "highlight": "system-check" }
@@ -26,7 +26,7 @@
 	{
 		"id": "api-keys",
 		"title": "Adding API keys",
-		"body": "In Settings, under API keys, paste the keys for the services you use and press Save API keys. Shortsmith saves them in the .env file on this computer, uses them right away and never shows them again. Gemini is needed to make videos, including writing the plan for a practice video. You only need an OpenRouter, Sunra or OpenAI key if you pick that company in Advanced settings and turn practice mode off. Practice clips, pictures and voices need no key. If you use a server that works like OpenAI, enter its address there too.",
+		"body": "In Settings, under API keys, paste the keys for the services you use and press Save API keys. Shortsmith saves them in the .env file on this computer, uses them right away and never shows them again. Gemini is needed for everything that runs on Google, which is everything at first, including writing the plan for a practice video. A wording step set to OpenRouter in Advanced settings needs the OpenRouter key, even in practice mode. For clips, pictures and voices, you only need an OpenRouter, Sunra or OpenAI key if you pick that company in Advanced settings and turn practice mode off. Practice clips, pictures and voices need no key. If you use a server that works like OpenAI, enter its address there too.",
 		"pages": ["/settings", "/", "/setup"],
 		"keywords": ["api", "key", "keys", "gemini", "openrouter", "sunra", "openai", "server", "paste"],
 		"show_me": { "href": "/settings", "highlight": "api-keys" }
@@ -369,7 +369,7 @@
 	{
 		"id": "advanced-settings",
 		"title": "Advanced settings: the names under the hood",
-		"body": "The Advanced tab in Settings holds the exact names of the outside services used for wording, clips and thumbnail pictures, plus how hard each wording step thinks. The starting choices work well; change them only if you know the name you want. A name Shortsmith cannot price is refused, so nothing is ever spent at an unknown price. It also says who makes the clips, pictures and voices: Google, OpenRouter, Sunra or OpenAI (see “Using OpenRouter, Sunra or OpenAI”).",
+		"body": "The Advanced tab in Settings holds the exact names of the outside services used for wording, clips and thumbnail pictures, plus how hard each wording step thinks. The starting choices work well; change them only if you know the name you want. Each wording step runs on Google or on OpenRouter, chosen beside its name. On OpenRouter any model name works, with its maker in front, such as “anthropic/…” or “openai/…”, and the step is billed what OpenRouter reports for it. The step that checks the finished video needs a model that can watch video. Any other name Shortsmith cannot price is refused, so nothing is ever spent at an unknown price. It also says who makes the clips, pictures and voices: Google, OpenRouter, Sunra or OpenAI (see “Using OpenRouter, Sunra or OpenAI”).",
 		"pages": ["/settings"],
 		"keywords": ["advanced", "model", "names", "effort", "think", "size"],
 		"show_me": { "href": "/settings", "highlight": "advanced-settings" }
@@ -377,7 +377,7 @@
 	{
 		"id": "other-providers",
 		"title": "Using OpenRouter, Sunra or OpenAI",
-		"body": "OpenRouter and Sunra can make clips, pictures and voices. OpenAI can make pictures and voices only, and so can another server that works like OpenAI. To use one instead of Google, open the Advanced tab in Settings and choose who makes the clips, pictures or voices. Shortsmith fills in that company's model name. Keep that model name unless whoever looks after Shortsmith has added the price for a different model: a model name Shortsmith has no price for is refused, so nothing is spent at an unknown price. Paste the company's key under API keys in Settings. If you use another server that works like OpenAI, enter its address there too. In practice mode their clips, pictures and voices are free test ones, and nothing is sent to them. Characters and settings only work while all three come from Google. While voices come from another company, the narrator voice in Advanced settings speaks every narrated line over the clip. OpenAI's voices stop working on 6 January 2027.",
+		"body": "OpenRouter and Sunra can make clips, pictures and voices. OpenAI can make pictures and voices only, and so can another server that works like OpenAI. To use one instead of Google, open the Advanced tab in Settings and choose who makes the clips, pictures or voices. Shortsmith fills in that company's model name. Keep that model name unless whoever looks after Shortsmith has added the price for a different model: a model name Shortsmith has no price for is refused, so nothing is spent at an unknown price. Paste the company's key under API keys in Settings. If you use another server that works like OpenAI, enter its address there too. In practice mode their clips, pictures and voices are free test ones, and nothing is sent to them. Characters and settings only work while all three come from Google. While voices come from another company, the narrator voice in Advanced settings speaks every narrated line over the clip. OpenAI's voices stop working on 6 January 2027. The wording steps (planning, checking the finished video, learning from results and help answers) can run on OpenRouter too, chosen in the same tab. There any OpenRouter model name works, such as “anthropic/…”, and each step is billed what OpenRouter reports for it. Checking the video sends the whole video to OpenRouter, so pick a model that can watch video. Wording steps are real calls even in practice mode, so they need the OpenRouter key then too.",
 		"pages": ["/settings", "/pipelines/[id]", "/"],
 		"keywords": ["openrouter", "sunra", "openai", "provider", "company", "made by", "key", "narrator", "compatible"],
 		"show_me": { "href": "/settings", "highlight": "media-choices" }

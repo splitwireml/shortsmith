@@ -191,9 +191,10 @@ above differ, this list wins.
    `httpx2` is the client the new `openai` package uses; a plain `httpx` client works but warns. A
    canned answer needs `id`, `object: "chat.completion"`, `created`, `model`, `provider`,
    `choices[0]` (`index`, `finish_reason`, `native_finish_reason`, `message`) and `usage`
-   (`prompt_tokens`, `completion_tokens`, `total_tokens`, `cost`). Structured output is a tool call
-   to `body["tools"][0]["function"]["name"]`. Two answers where the first fails validation give an
-   output retry. In the check, each response's `provider_details["cost"]` held its own
+   (`prompt_tokens`, `completion_tokens`, `total_tokens`, `cost`). For `google/…` ids structured
+   output is a tool call to `body["tools"][0]["function"]["name"]`; for `anthropic/…` ids, which
+   always think, Pydantic AI asks for JSON text through `response_format` instead (the tester's
+   note). Two answers where the first fails validation give an output retry. In the check, each response's `provider_details["cost"]` held its own
    `usage.cost`; `thinking="xhigh"` went out as `reasoning: {"effort": "high", "enabled": true}`; a
    video `BinaryContent` went out as a `video_url` part; no `X-Title` or `HTTP-Referer` header.
 7. **Free models:** Pydantic AI drops a `usage.cost` of 0 (`if cost := usage.cost`), so a free
@@ -216,3 +217,27 @@ above differ, this list wins.
 12. **Skipped:** plain wording for OpenRouter HTTP errors on a wording step (rejected key, no credit,
     busy). The video page shows the first line of Pydantic AI's error, as it does for Google's agent
     errors today. Add it if the owner's first real run shows a confusing one.
+13. **Workers:** tester `opus-xhigh`. The Muse coder (`wonder-full-max`) stopped at once on "Usage
+    limit reached … reset at 4:00 AM", so the coder is `opus-max`, as planned for that case.
+    Reviewer: a fresh `sol62-xhigh`; its footer read "GPT-6.2-Sol xhigh", with no limit notice.
+14. **Review, one round.** Accepted: the missing-key sentence now reaches Help answers and "Describe
+    it in a sentence" (a `NoOpenRouterKey` error, a 409 from both routes, shown by both screens); a
+    Google wording row refuses an id with `/`, because the `google/…` twins are in the price table;
+    setup step 1 no longer says "These three"; the no-cost test names its expected branch; the old-DB
+    check joined the existing one in `test_providers_app.py`. Declined: switching the reviewer's
+    provider while a big Google review runs (rare; that review fails and Retry works), and model names
+    in the video's Cost tab (never shown there; the ledger rows carry them; outside this minimal UI).
+
+## Done (2026-11-30, O1, manager t114)
+
+- Each wording step (planner, reviewer, analyst, helper) runs on Google or OpenRouter, chosen in
+  Advanced settings beside its model and effort; on OpenRouter any id with its maker in front works.
+- An OpenRouter run is recorded at OpenRouter's own cost, summed over every answer (retries too);
+  with none, from the price table or a $0.05 estimate marked as such in the reason.
+- The reviewer sends the whole video inline on OpenRouter and never uses Google's file store.
+- Home and setup ask for the OpenRouter key even in practice mode while a step uses it, and drop the
+  Gemini check when nothing runs on Google. Help answers and recipe filling show the same sentence.
+- Gates: backend 244 passed (8 new, all offline), vitest 189, svelte-check clean, build done. Walk on
+  8486: all six steps passed; a practice video with every step on OpenRouter reached approval.
+- No real OpenRouter call was made; the owner makes the first. Open: how big an inline video Gemini
+  through OpenRouter takes (research §A4). Restart the app: new `openai` package, four new columns.

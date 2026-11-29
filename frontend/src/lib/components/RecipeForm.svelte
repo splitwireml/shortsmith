@@ -2,7 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { onMount, tick } from 'svelte';
-	import { api } from '$lib/api';
+	import { api, ApiError } from '$lib/api';
 	import { blankRecipe, firstInvalidStep, recipeForSave, recipeSteps, stepForField, stepSummaries,
 		withSmoothScenes, type RecipeMode, type RecipeStep } from '$lib/recipeSteps';
 	import type { PipelineInput, Settings } from '$lib/types';
@@ -85,8 +85,11 @@
 			chosen = '';
 			invalid = null;
 			suggestNotice = 'The steps have been filled in. Read through them and change anything that is not quite right before saving.';
-		} catch {
-			suggestError = 'That shortcut is not available just now. You can still fill in the steps by hand.';
+		} catch (caught) {
+			// 409: the server says what to fix (a missing OpenRouter key).
+			suggestError = caught instanceof ApiError && caught.status === 409
+				? caught.message
+				: 'That shortcut is not available just now. You can still fill in the steps by hand.';
 		} finally {
 			suggesting = false;
 		}

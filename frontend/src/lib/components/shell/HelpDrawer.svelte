@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { api } from '$lib/api';
+	import { api, ApiError } from '$lib/api';
 	import { searchArticles, type Article } from '$lib/help/search';
 	import { highlightElement } from '$lib/highlight';
 	import { tick } from 'svelte';
@@ -101,8 +101,11 @@
 			if (!answer) {
 				askError = 'The assistant could not answer just now. Try searching the help pages above.';
 			}
-		} catch {
-			askError = 'The assistant could not answer just now. Try searching the help pages above.';
+		} catch (caught) {
+			// 409: the server says what to fix (a missing OpenRouter key).
+			askError = caught instanceof ApiError && caught.status === 409
+				? caught.message
+				: 'The assistant could not answer just now. Try searching the help pages above.';
 		} finally {
 			asking = false;
 		}

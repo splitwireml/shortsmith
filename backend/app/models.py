@@ -93,6 +93,12 @@ class Settings(SQLModel, table=True):
     image_provider: str = "google"  # google | openrouter | sunra | openai
     voice_provider: str = "google"  # google | openrouter | sunra | openai
     narrator_voice: str = "Kore"  # the preset voice that speaks when voices are not Google's
+    # Where each wording step runs (docs/14-agents-on-openrouter.md); its model
+    # field above holds that provider's id. The API checks the names.
+    planner_provider: str = "google"  # google | openrouter
+    reviewer_provider: str = "google"
+    analyst_provider: str = "google"
+    helper_provider: str = "google"
 
 
 class PipelineBase(SQLModel):

@@ -19,6 +19,10 @@ _NEW_COLUMNS = {
         "image_provider": "VARCHAR NOT NULL DEFAULT 'google'",
         "voice_provider": "VARCHAR NOT NULL DEFAULT 'google'",
         "narrator_voice": "VARCHAR NOT NULL DEFAULT 'Kore'",
+        "planner_provider": "VARCHAR NOT NULL DEFAULT 'google'",
+        "reviewer_provider": "VARCHAR NOT NULL DEFAULT 'google'",
+        "analyst_provider": "VARCHAR NOT NULL DEFAULT 'google'",
+        "helper_provider": "VARCHAR NOT NULL DEFAULT 'google'",
     },
     "pipeline": {
         "video_resolution": "VARCHAR NOT NULL DEFAULT '1080p'",

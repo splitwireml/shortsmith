@@ -170,7 +170,7 @@
 			<h2 bind:this={heading} tabindex="-1">{setupSteps[step]} {#if step === 1}<Badge tone="needs">Optional for practice</Badge>{/if}</h2>
 			<div class="content">
 				{#if step === 0}
-					<p>These three are what practice needs. YouTube is the next step and is optional for practice.</p>
+					<p>These are the checks for practice. YouTube is optional and comes next.</p>
 					{#if status}<SystemChecks checks={coreChecks} />
 					{:else if loading}<p class="muted">Loading…</p>
 					{:else}<Notice tone="error">The checks could not be loaded. Make sure the app is still running, then try again.</Notice>{/if}

@@ -13,6 +13,7 @@
 	import Tabs from '$lib/components/ui/Tabs.svelte';
 	import Switch from '$lib/components/ui/Switch.svelte';
 	import MediaChoices from '$lib/components/MediaChoices.svelte';
+	import { PROVIDER_LABELS, agentProviderChoices, switchAgentProvider, type AgentProvider, type AgentRole } from '$lib/providers';
 	import YoutubeConnect from '$lib/components/YoutubeConnect.svelte';
 	import { practiceState, readPracticeSettings, setPractice } from '$lib/practice.svelte';
 	import { invalidSetting, numberSettings, settingsTabs, tabForHighlight, wordingRows } from '$lib/settingsTabs';
@@ -41,6 +42,12 @@
 	let saving = $state(false);
 	let saveError = $state('');
 	let notice = $state('');
+	// A server not restarted since the update answers without the provider fields: Google.
+	const onOpenRouter = $derived(wordingRows.some(({ role }) => form?.[`${role}_provider`] === 'openrouter'));
+
+	function chooseAgentProvider(role: AgentRole, provider: string) {
+		if (form) Object.assign(form, switchAgentProvider(role, provider as AgentProvider));
+	}
 
 	async function load() {
 		loading = true;
@@ -75,6 +82,10 @@
 				retention_days: form.retention_days,
 				max_storage_gb: form.max_storage_gb,
 				...(practiceDraft !== null ? { practice_mode: practiceDraft } : {}),
+				planner_provider: form.planner_provider,
+				reviewer_provider: form.reviewer_provider,
+				analyst_provider: form.analyst_provider,
+				helper_provider: form.helper_provider,
 				planner_model: form.planner_model,
 				planner_effort: form.planner_effort,
 				reviewer_model: form.reviewer_model,
@@ -129,13 +140,21 @@
 							<section id="advanced-settings">
 								<h2>Advanced: the names under the hood</h2>
 								<p class="muted small">The starting choices work well. Change these only if you know the exact name you want.
-									A name Shortsmith cannot price will be refused, so nothing is spent at an unknown price.</p>
+									{#if onOpenRouter}A wording step on OpenRouter takes any OpenRouter name, maker first, and is billed what OpenRouter reports.
+										Any other name Shortsmith cannot price will be refused, so nothing is spent at an unknown price.
+									{:else}A name Shortsmith cannot price will be refused, so nothing is spent at an unknown price.{/if}</p>
 								<MediaChoices bind:form />
 								<div class="wording">
 									<h3>The wording steps, and how hard each one thinks</h3>
 									{#each wordingRows as { role, label, hint } (role)}
 										<SettingRow {label} {hint} inputId="input-{role}-model">
 											<div class="model">
+												<select aria-label={`${label} runs on`} value={form[`${role}_provider`] ?? 'google'}
+													onchange={(event) => chooseAgentProvider(role, event.currentTarget.value)}>
+													{#each agentProviderChoices() as provider (provider)}
+														<option value={provider}>{PROVIDER_LABELS[provider]}</option>
+													{/each}
+												</select>
 												<input id="input-{role}-model" bind:value={form[`${role}_model`]} required />
 												<select aria-label={`${label} effort`} bind:value={form[`${role}_effort`]}>
 													{#each efforts as effort (effort)}
@@ -143,6 +162,9 @@
 													{/each}
 												</select>
 											</div>
+											{#if role === 'reviewer' && form.reviewer_provider === 'openrouter'}
+												<p class="muted small video-note">This step sends the whole video to OpenRouter. Pick a model that can watch video.</p>
+											{/if}
 										</SettingRow>
 									{/each}
 								</div>
@@ -189,9 +211,11 @@
 	.wording h3 { color: var(--ink-muted); font: 600 var(--text-xs)/1.5 var(--font-text); }
 	.wording :global(.setting) { padding: 8px 0; border-top: 0; }
 	.wording :global(.words) { flex-basis: 220px; }
-	.wording :global(.control) { flex: 2 1 280px; max-width: 535px; min-width: 0; }
-	.model { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 12px; }
+	/* Wide enough for both selects and a readable model name, or it wraps under the label. */
+	.wording :global(.control) { flex: 2 1 540px; max-width: 600px; min-width: 0; }
+	.model { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; }
 	.model input { font: var(--text-compact) var(--font-mono); }
+	.video-note { margin: 6px 0 0; }
 	footer { border-top: 1px solid var(--line-soft); padding-top: 16px; }
 	@media (width < 860px) { .card { padding: 16px; } }
 	@media (width < 500px) { .model { grid-template-columns: minmax(0, 1fr); gap: 6px; } }

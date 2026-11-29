@@ -101,15 +101,19 @@ def test_providers_are_chosen_per_kind_in_settings_and_old_databases_gain_them(c
     SQLModel.metadata.create_all(engine)
     with Session(engine) as session:
         get_settings(session)
-    with engine.begin() as conn:  # the settings table as it was before providers
+    # The settings table as it was before providers, and before the wording steps' providers
+    # (docs/14-agents-on-openrouter.md).
+    added = {"video_provider": "google", "image_provider": "google", "voice_provider": "google",
+             "narrator_voice": "Kore", "planner_provider": "google", "reviewer_provider": "google",
+             "analyst_provider": "google", "helper_provider": "google"}
+    with engine.begin() as conn:
         have = {row[1] for row in conn.execute(text("PRAGMA table_info(settings)"))}
-        for column in {"video_provider", "image_provider", "voice_provider", "narrator_voice"} & have:
+        for column in set(added) & have:
             conn.execute(text(f"ALTER TABLE settings DROP COLUMN {column}"))
     init_db(engine)
     with engine.connect() as conn:
-        row = conn.execute(text("SELECT video_provider, image_provider, voice_provider, "
-                                "narrator_voice FROM settings")).one()
-    assert tuple(row) == ("google", "google", "google", "Kore")
+        row = conn.execute(text(f"SELECT {', '.join(added)} FROM settings")).one()
+    assert tuple(row) == tuple(added.values())
 
 
 def test_status_checks_each_provider_key_in_use_without_calling_it(tmp_path, monkeypatch):

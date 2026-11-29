@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { charactersAllowed, providerChoices, switchProvider } from './providers';
+import {
+	agentProviderChoices,
+	charactersAllowed,
+	providerChoices,
+	switchAgentProvider,
+	switchProvider
+} from './providers';
 
-// Contract: docs/08-providers.md, "Manager decisions > P2".
+// Contract: docs/08-providers.md, "Manager decisions > P2"; the wording steps: docs/14.
 
 describe('providerChoices', () => {
 	it('offers Google first, then OpenRouter, Sunra and OpenAI for pictures and voice', () => {
@@ -83,5 +89,42 @@ describe('charactersAllowed', () => {
 		['voice_provider', 'openai']
 	] as const)('blocks characters when %s is %s', (field, provider) => {
 		expect(charactersAllowed({ ...allGoogle, [field]: provider })).toBe(false);
+	});
+});
+
+describe('wording steps on Google or OpenRouter (docs/14)', () => {
+	it('offers Google, then OpenRouter', () => {
+		expect(agentProviderChoices()).toEqual(['google', 'openrouter']);
+	});
+
+	// The table in docs/14, "Frontend". Only that role's two fields, so a switch
+	// never touches another wording step or a media kind.
+	it.each([
+		['planner', 'google', { planner_provider: 'google', planner_model: 'gemini-4-hydrogen' }],
+		[
+			'planner',
+			'openrouter',
+			{ planner_provider: 'openrouter', planner_model: 'google/gemini-4-hydrogen' }
+		],
+		['reviewer', 'google', { reviewer_provider: 'google', reviewer_model: 'gemini-4-argon' }],
+		[
+			'reviewer',
+			'openrouter',
+			{ reviewer_provider: 'openrouter', reviewer_model: 'google/gemini-4-argon' }
+		],
+		['analyst', 'google', { analyst_provider: 'google', analyst_model: 'gemini-4-hydrogen' }],
+		[
+			'analyst',
+			'openrouter',
+			{ analyst_provider: 'openrouter', analyst_model: 'google/gemini-4-hydrogen' }
+		],
+		['helper', 'google', { helper_provider: 'google', helper_model: 'gemini-4-hydrogen' }],
+		[
+			'helper',
+			'openrouter',
+			{ helper_provider: 'openrouter', helper_model: 'google/gemini-4-hydrogen' }
+		]
+	] as const)('%s on %s fills only its own provider and default model', (role, provider, expected) => {
+		expect(switchAgentProvider(role, provider)).toEqual(expected);
 	});
 });

@@ -55,11 +55,18 @@ PRICES: dict[str, dict[str, float]] = {
 }
 # The same Gemini models through OpenRouter or Sunra, priced as their Google twins: for
 # the up-front budget check, and for answers that carry no cost of their own (OpenRouter
-# speech, Sunra pictures). Every other answer's own cost is what the ledger records.
+# speech, Sunra pictures, a wording step's answer without one). Every other answer's own
+# cost is what the ledger records.
 PRICES.update(
     {
         f"google/{twin}": PRICES[twin]
-        for twin in ("gemini-omni-1.2-flash", "gemini-nano-banana-2.1", "gemini-3.8-flash-tts")
+        for twin in (
+            "gemini-4-hydrogen",
+            "gemini-4-argon",
+            "gemini-omni-1.2-flash",
+            "gemini-nano-banana-2.1",
+            "gemini-3.8-flash-tts",
+        )
     }
 )
 

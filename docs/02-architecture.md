@@ -11,7 +11,7 @@ a local folder for media. Requirement IDs (P1, V2, C3…) refer to `docs/01-prod
 | Language / tooling | Python 3.13, `uv` | Pin 3.13 in `pyproject.toml` (3.14 wheels are not universal yet). |
 | API | FastAPI + uvicorn | — |
 | Data | SQLite through SQLModel | Table classes double as API schemas. `create_all` at start-up; `db.init_db` adds the few columns added since v1. |
-| Text agents | **Pydantic AI** | Planner, reviewer, analyst, helper. Typed outputs, built-in usage numbers, offline test models. |
+| Text agents | **Pydantic AI** | Planner, reviewer, analyst, helper, each on Google or OpenRouter. Typed outputs, built-in usage numbers, offline test models. |
 | Video, image + voice generation | **google-genai**, only inside `media.py` and `voice.py`; OpenRouter, Sunra and OpenAI-compatible servers over plain `httpx`, only inside `providers/` | Pydantic AI does not generate video. Two files own the SDK; one folder owns the other providers. |
 | Stitching | `ffmpeg` via `subprocess` | Already on the machine. |
 | YouTube | `google-api-python-client`, `google-auth-oauthlib`, only inside `youtube.py` | — |
@@ -57,7 +57,7 @@ backend/
     retention.py       Clean-up by age and by size
     help_articles.json Help content (served to the UI, and the grounding for "ask")
     agents/
-      base.py          build_model(role), run_agent() — the one path that records cost
+      base.py          build_model(role) on Google or OpenRouter, run_agent() — the one path that records cost
       planner.py  reviewer.py  analyst.py  helper.py
       brief.py         What the planner is shown: the recipe brief, clip lengths and count
     api/
@@ -74,8 +74,10 @@ All tables have `id` (int, primary key) and `created_at`.
 
 - **Settings** (exactly one row): `monthly_budget_usd=30`, `per_video_cap_usd=6`,
   `retention_days=14`, `max_storage_gb=5`, `practice_mode=True`, `onboarding_done=False`, `auto_update=False`,
-  and per role a model and effort: `planner_model/effort`, `reviewer_model/effort`,
-  `analyst_model/effort`, `helper_model/effort`, `video_model`,
+  and per wording role a provider, model and effort: `planner_provider/model/effort`,
+  `reviewer_provider/model/effort`, `analyst_provider/model/effort`,
+  `helper_provider/model/effort` (provider `google|openrouter`, default `google`;
+  docs/14-agents-on-openrouter.md), `video_model`,
   `image_model`, `voice_model` (defaults below), and who makes the media:
   `video_provider` (`google|openrouter|sunra`), `image_provider` and `voice_provider`
   (`google|openrouter|sunra|openai`), all `google` by default; the model fields hold that
@@ -116,6 +118,9 @@ All tables have `id` (int, primary key) and `created_at`.
 | video | `gemini-omni-1.2-flash` (size per recipe, default 1080p; 9:16) | — |
 | thumbnail | `gemini-nano-banana-2.1` (the current Nano Banana 2 line; half the price of 2.0). `gemini-3-pro-image` = Nano Banana Pro, selectable in Advanced settings | — |
 | voice | `gemini-3.8-flash-tts` (designed voices and speech) | — |
+
+On OpenRouter a wording role starts with the same model under OpenRouter's name
+(`google/gemini-4-hydrogen`, `google/gemini-4-argon`) and takes any OpenRouter id, maker first.
 
 All six ids were confirmed on the owner's API key with a free metadata call. Exact call shapes, effort
 parameter names, prices and limits are in `docs/research.md` — that file wins over anyone's
@@ -172,8 +177,15 @@ analyst means a snapshot at 72 h or later.
 ## Agents and context discipline
 
 Every agent is one file: an output model, a short instruction string, and one async function.
-All of them go through `agents.base.run_agent(agent, prompt, *, stage, session, video=None,
-pipeline=None)`, which runs the agent and writes the CostEvent from the run's usage numbers.
+All of them go through `agents.base.run_agent(agent, prompt, *, stage, session, config, reason,
+video=None, pipeline=None)`, which runs the agent and writes the CostEvent from the run's usage numbers.
+`build_model` runs each role where Settings says: Google's `GoogleModel`, or Pydantic AI's
+`OpenRouterModel` for a role on OpenRouter. With no OpenRouter key that role fails before any
+request, even in practice mode. Effort goes out as Pydantic AI's shared `thinking` setting on both.
+A Google run is priced from the price table. An OpenRouter run is recorded at OpenRouter's own
+cost: the sum of `usage.cost` over every answer in the run (a retry is a second answer). If an
+answer carries none, the run is priced from the table when its id is listed, else recorded at the
+flat text reserve with "estimated" in the reason.
 No agent has tools, memory or multi-turn history. Each is a single call with a small,
 purpose-built prompt:
 
@@ -214,7 +226,7 @@ Google's versions start with `if settings.practice_mode:` and return `practice.c
 coloured test clip from ffmpeg's `lavfi` source (free, instant, no network). `youtube.upload`
 does the same and returns a fake id starting with `practice-`. Practice results are recorded
 as cost events of $0 so the UI still has something to show. Text agents are not faked in
-practice mode — they cost cents and make the practice run meaningful. Generating in
+practice mode, on either provider — they cost cents and make the practice run meaningful. Generating in
 practice mode also sets `Video.practice`; publish treats such a video as practice
 whatever the switch says now, so its coloured clips never reach YouTube.
 
@@ -257,7 +269,8 @@ No interface class — there is one implementation.
 - `record(session, *, stage, model, reason, input_tokens=0, output_tokens=0, units=0,
   unit_kind="tokens", video=None, pipeline=None, cost_usd=None) -> CostEvent`. A given
   `cost_usd` is the provider's own figure for the call (OpenRouter's `usage.cost`, Sunra's
-  `units`) and is recorded as it is; otherwise the price table prices it.
+  `units`, the summed `usage.cost` of an OpenRouter wording step) and is recorded as it is;
+  otherwise the price table prices it.
 - `check_budget(session, video, upcoming_usd=0)` raises `BudgetExceeded` (C3).
 - `summary(session, start, end)` → totals by stage, by pipeline, by day, per video, cost per
   view (spend on published videos ÷ their latest views), month to date vs budget, projection.
@@ -336,13 +349,16 @@ element.
 - Set the thumbnail only after `processingStatus == "succeeded"`; a thumbnail failure is
   logged on the video, it does not fail the publish.
 - The reviewer sends the stitched video inline when under 15 MB, otherwise through the Files
-  API (research §3–4).
+  API (research §3–4). On OpenRouter it always goes inline, as a `video_url` part: OpenRouter has
+  no file store.
 
 ## Testing
 
 - `backend/tests`, pytest. A fixture gives each test a temp data folder, a fresh SQLite file,
   and isolated paths for saving keys and checking for legacy Google sign-in details.
 - Text agents: Pydantic AI's offline test models through `agent.override(...)` (research §4).
+  An OpenRouter run goes through the real `OpenRouterModel`, answered by canned chat completions
+  from an `httpx2.MockTransport` client handed to its provider (docs/14, decision 6).
 - Media: practice mode (real ffmpeg, tiny clips). YouTube: monkeypatch the functions in
   `youtube.py`. No test touches the network.
 - API routes through FastAPI's `TestClient`.

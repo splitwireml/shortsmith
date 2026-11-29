@@ -16,15 +16,8 @@ from app.models import Settings
 
 router = APIRouter()
 
-_MODEL_FIELDS = (
-    "planner_model",
-    "reviewer_model",
-    "analyst_model",
-    "helper_model",
-    "video_model",
-    "image_model",
-    "voice_model",
-)
+_ROLES = ("planner", "reviewer", "analyst", "helper")
+_MEDIA_MODEL_FIELDS = ("video_model", "image_model", "voice_model")
 
 
 class SettingsUpdate(BaseModel):
@@ -55,6 +48,11 @@ class SettingsUpdate(BaseModel):
     image_provider: Literal["google", "openrouter", "sunra", "openai"] | None = None
     voice_provider: Literal["google", "openrouter", "sunra", "openai"] | None = None
     narrator_voice: str | None = Field(default=None, min_length=1)
+    # Where each wording step runs (docs/14-agents-on-openrouter.md).
+    planner_provider: Literal["google", "openrouter"] | None = None
+    reviewer_provider: Literal["google", "openrouter"] | None = None
+    analyst_provider: Literal["google", "openrouter"] | None = None
+    helper_provider: Literal["google", "openrouter"] | None = None
 
 
 @router.get("/settings")
@@ -62,23 +60,52 @@ def read_settings(session: Session = Depends(get_session)) -> Settings:
     return get_settings(session)
 
 
+def _unknown_model(model: str) -> HTTPException:
+    return HTTPException(
+        422,
+        f"Shortsmith does not know the model “{model}”. "
+        "Check the model name under Advanced settings.",
+    )
+
+
 @router.put("/settings")
 def update_settings(body: SettingsUpdate, session: Session = Depends(get_session)) -> Settings:
     # A null means "leave it alone"; nothing here can be emptied.
     data = body.model_dump(exclude_unset=True, exclude_none=True)
+    settings = get_settings(session)
     # Never save a model the ledger cannot price: an unpriced call
-    # would otherwise fail after the money was spent. One check for
-    # every role; which model suits a role is the caller's choice.
+    # would otherwise fail after the money was spent. Which model suits
+    # a role is the caller's choice. A wording step on OpenRouter is
+    # billed what OpenRouter reports, so any id works there, maker first.
     # ponytail: no check that an id belongs to its provider; a wrong
     # one fails at the provider with its own message.
-    for field in _MODEL_FIELDS:
-        if field in data and data[field] not in costs.PRICES:
+    for role in _ROLES:
+        provider_field, model_field = f"{role}_provider", f"{role}_model"
+        if provider_field not in data and model_field not in data:
+            continue
+        # The role as it will be after this save.
+        provider = data.get(provider_field, getattr(settings, provider_field))
+        model = data.get(model_field, getattr(settings, model_field))
+        if provider == "openrouter":
+            # Pydantic AI refuses an OpenRouter id without its maker, but only at run time.
+            if "/" not in model:
+                raise HTTPException(
+                    422,
+                    "OpenRouter needs the maker in front of the model name, such as "
+                    f"“google/gemini-4-hydrogen”. Check “{model}” under Advanced settings.",
+                )
+        elif "/" in model:
+            # The google/... twins are priced for OpenRouter; Google itself would refuse them.
             raise HTTPException(
                 422,
-                f"Shortsmith does not know the model “{data[field]}”. "
-                "Check the model name under Advanced settings.",
+                f"“{model}” is an OpenRouter name; Google takes the name without the maker "
+                "in front, so check it under Advanced settings.",
             )
-    settings = get_settings(session)
+        elif model not in costs.PRICES:
+            raise _unknown_model(model)
+    for field in _MEDIA_MODEL_FIELDS:
+        if field in data and data[field] not in costs.PRICES:
+            raise _unknown_model(data[field])
     for field, value in data.items():
         setattr(settings, field, value)
     session.add(settings)

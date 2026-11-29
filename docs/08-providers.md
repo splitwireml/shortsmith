@@ -22,7 +22,8 @@ is switched off, the same code makes real calls with no further change.
 Goals: the providers selectable for clips, pictures and voice; a narrated video through a
 non-Google speech model as a voice-over; a whole practice video through each provider;
 characters and settings switched off while any media comes from a non-Google provider.
-Non-goals: text agents on other providers (the reviewer watches the video; Gemini only);
+Non-goals: text agents on other providers (reversed 2026-11-30: the wording steps can run on
+OpenRouter, see docs/14-agents-on-openrouter.md);
 designed or cloned voices outside Google; per-model capability lists or model pickers; a
 per-recipe narrator voice (one in Settings; per recipe when someone needs two); any real call. Anti-goals: anything that could spend money or reach
 the network in practice mode; a provider plug-in framework.
