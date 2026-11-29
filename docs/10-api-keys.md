@@ -158,4 +158,79 @@ card is the default above).
 
 ## Manager decisions
 
-(Filled in by the manager.)
+Checked against the code on 2026-11-29 (manager t8w) before any test was written.
+
+1. **Workers.** Tester `opus-xhigh`, coder Codex `sol62-xhigh` (owner's change), reviewer a
+   separate fresh `sol62-xhigh`.
+2. **More `.env` sentences than listed above; all point to Settings, none says restart:**
+   - `providers.ok()` on 401/403: "{Name} did not accept the key. Check it in Settings, under
+     API keys."
+   - `status._provider_checks`, practice on and no key: "No {Name} key was found. Add it in
+     Settings, under API keys, before you turn practice mode off; practice mode needs no key."
+   - After these, nothing uses `providers.key_name`: delete it.
+3. **Old wording in existing tests is the tester's to update** (not the coder's):
+   `test_providers.py::test_without_practice_mode_a_missing_key_stops_before_any_request`
+   (it matches `SUNRA_API_KEY` / `OPENAI_API_KEY` in the message), the 401/403 rows of
+   `test_providers.py::test_a_provider_refusal_becomes_one_plain_sentence`, and
+   `test_providers_app.py::test_status_checks_each_provider_key_in_use_without_calling_it`.
+4. **Host guard vs `TestClient`.** The shared `client` fixture talks to `http://testserver`, which
+   the guard refuses. Tests that PUT keys use
+   `TestClient(create_app(config), base_url="http://127.0.0.1")`. GET is not guarded (it holds no
+   secret), so `test_api.py::test_no_secret_in_any_response`, which walks every GET route through
+   OpenAPI, covers `GET /settings/keys` by itself; its client moves to `base_url="http://127.0.0.1"`
+   so it can PUT keys too.
+5. **Validation lives in the route, not in pydantic constraints.** A pydantic failure goes through
+   `main._plain_validation_error` ("Please check the form — gemini: String should match pattern
+   …"), not the plain sentence. The body model is plain `str | None` fields; the route strips,
+   checks every given field, then raises `HTTPException(422, …)`. The sentence may name which key
+   ("That doesn't look like a Sunra key. …") but never contains the value. "A key with a newline"
+   in tests means a newline in the middle (`"abcd1234\nFOO=bar"`): a trailing one is stripped.
+6. **`.env` lines.** A line belongs to `NAME` when the text before its first `=`, stripped and
+   without a leading `export `, is `NAME`. Every such line is replaced in place (so a duplicate can
+   never keep the old value, which would win on restart); `NAME=value` is appended only when there
+   is none. A missing file is created (the practice server's temp folder has none).
+7. **No `getKeys()` / `saveKeys()` in `api.ts`.** Every page calls `api.get` / `api.put` directly,
+   and a helper with one caller breaks the AGENTS.md rule. `ApiKeys.svelte` calls
+   `api.get<KeyStatus>('/settings/keys')` and `api.put<KeyStatus>('/settings/keys', changed)`;
+   `types.ts` gets `KeyStatus`.
+8. **"What is this?"** `Field` takes a help string and shows it inline; it cannot open a drawer
+   article. The card's `Field` help is a two-sentence version of the article. The `api-keys`
+   article lives in the Help drawer: `pages` `["/settings", "/", "/setup"]`,
+   `show_me: {href: "/settings", highlight: "api-keys"}`. The walk checks both.
+9. **Links to the card use `/settings?highlight=api-keys`**, the app's existing scroll-and-pulse
+   (Help's "Show me"), not `#api-keys`. `SystemChecks` shows that link under any key check that is
+   not ok (gemini, openrouter, sunra, openai): the same one line as Gemini only.
+10. **The card is its own `<section class="card" id="api-keys">` with its own `<form>`**, right
+    after "Your YouTube channel", outside the settings `<form>` (no nested forms) and outside
+    `{#if form}`, so the highlight finds it at once.
+11. **Never the real `.env`.** `make_config` sets `env_path=data_dir / ".env"`. The practice server
+    sets `env_path` inside its temp folder and passes empty provider keys like `make_config`, so a
+    key exported in the shell never shows "Saved" in a walk. The tester also extends the conftest
+    audit guard to the `os.rename` event (destination `args[1]`): `os.replace` raises it, and today
+    only `open` is guarded.
+12. **Skipped:** a lock around concurrent saves (one person, one laptop); README (still true: the
+    keys live in `.env`).
+13. **Review (five findings).** Accepted: the address is refused on PUT when it carries a user or
+    password, a query or a fragment (one fixed sentence; an old address is not hidden from GET);
+    "Saved." shows only until the next edit; the card builds its changed payload once. Declined:
+    replacing a provider's own refusal text with a fixed sentence (P1 design, before K1; the
+    401/403 branches already never quote the provider, and the other messages are what tells the
+    person what went wrong); moving the Advanced pointer above its heading (the walk step's wording,
+    not the spec).
+
+## Done (2026-11-29, K1)
+
+- Settings has an "API keys" card after "Your YouTube channel": Gemini, OpenRouter, Sunra, OpenAI
+  and the OpenAI server address. Badges say Saved / Not set; a saved key is never shown again.
+- `GET/PUT /api/settings/keys` (`api/keys.py`); `config.save_keys` rewrites `.env` atomically at
+  0600, keeps every other line, drops `GOOGLE_API_KEY` on a Gemini save and updates the shared
+  `Config`, so a new key works at once. PUT is loopback only (403); bad values get a plain 422
+  that never repeats them; the address refuses a user, password, query, fragment or `${`.
+- Every "add it to .env, then restart" sentence now points to Settings: status checks, provider
+  no-key and 401/403 errors, Advanced help, help articles; new `api-keys` article; failing key
+  checks link to `/settings?highlight=api-keys`. `providers.key_name` deleted.
+- Gates: 170 backend tests (21 cases in `test_keys.py`), vitest 74, `pnpm check` 0/0, build ok.
+  Tests and the practice server save keys in their temp folder; the audit guard also blocks
+  renames onto the real `.env`, whose size and time were unchanged throughout (checked by stat).
+- Reviewer's Chrome walk on 8486 passed; five findings, three fixed, two declined (decision 13).
+- The owner's app needs one restart for the new route (the build already swapped the page).

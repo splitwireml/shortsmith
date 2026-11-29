@@ -14,27 +14,24 @@
 
 	let { form = $bindable() }: { form: Settings } = $props();
 
-	const KEYS =
-		'Keys never go in the app: add OPENROUTER_API_KEY, SUNRA_API_KEY or OPENAI_API_KEY to the .env file (and OPENAI_BASE_URL for another OpenAI-compatible server), then restart. Practice mode tries any of them free, with no key.';
-
 	const ROWS: { kind: MediaKind; label: string; maker: string; help: string }[] = [
 		{
 			kind: 'video',
 			label: 'Making the moving clips',
 			maker: 'Clips made by',
-			help: `Makes each video clip. Changing who makes them fills in that company's starting name, which you can still change; Google's is gemini-omni-1.2-flash. OpenAI makes no videos. Video size and clip length are set on each recipe. ${KEYS}`
+			help: "Makes each video clip. Changing who makes them fills in that company's starting name, which you can still change; Google's is gemini-omni-1.2-flash. OpenAI makes no videos. Video size and clip length are set on each recipe."
 		},
 		{
 			kind: 'image',
 			label: 'Making the pictures',
 			maker: 'Pictures made by',
-			help: `Makes the thumbnail viewers see first and the start and end pictures. Changing who makes them fills in that company's starting name; Google's is gemini-nano-banana-2.1, and other known Google names are gemini-3.1-flash-image, gemini-3.1-flash-lite-image and gemini-3-pro-image. ${KEYS}`
+			help: "Makes the thumbnail viewers see first and the start and end pictures. Changing who makes them fills in that company's starting name; Google's is gemini-nano-banana-2.1, and other known Google names are gemini-3.1-flash-image, gemini-3.1-flash-lite-image and gemini-3-pro-image."
 		},
 		{
 			kind: 'voice',
 			label: 'Making voices',
 			maker: 'Voices made by',
-			help: `With Google, makes a character's voice and speaks narration in it. With another company, the narrator voice speaks every narrated line over the clip instead. Changing who makes them fills in that company's starting name; Google's is gemini-3.8-flash-tts. OpenAI's speech models stop working on 6 January 2027, and OpenAI names no replacement for them. ${KEYS}`
+			help: "With Google, makes a character's voice and speaks narration in it. With another company, the narrator voice speaks every narrated line over the clip instead. Changing who makes them fills in that company's starting name; Google's is gemini-3.8-flash-tts. OpenAI's speech models stop working on 6 January 2027, and OpenAI names no replacement for them."
 		}
 	];
 
@@ -45,6 +42,10 @@
 
 <div id="media-choices">
 	<h3>Who makes the clips, pictures and voices</h3>
+	<p class="muted">
+		Add keys for OpenRouter, Sunra or OpenAI under <a href="/settings?highlight=api-keys">API keys</a>.
+		Practice mode can try their clips, pictures and voices for free without keys.
+	</p>
 	{#each ROWS as row (row.kind)}
 		<Field label={row.label} help={row.help} inputId="input-{row.kind}-model">
 			<label class="made-by">

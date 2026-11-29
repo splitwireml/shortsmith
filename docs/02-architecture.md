@@ -30,7 +30,7 @@ backend/
   pyproject.toml
   app/
     main.py            FastAPI app, lifespan starts the worker loop, mounts API + built frontend
-    config.py          Paths and secrets from the repo-root .env (pydantic-settings)
+    config.py          Paths and secrets from the repo-root .env, and atomic saves of API keys
     db.py              Engine, session dependency, create_all
     models.py          SQLModel tables and the status / stage enums
     presets.py         The recipe presets (plain dicts)
@@ -58,7 +58,7 @@ backend/
       planner.py  reviewer.py  analyst.py  helper.py
       brief.py         What the planner is shown: the recipe brief, clip lengths and count
     api/
-      pipelines.py assets.py videos.py media.py costs.py insights.py settings.py status.py youtube.py help.py
+      pipelines.py assets.py videos.py media.py costs.py insights.py settings.py keys.py status.py youtube.py help.py
   tests/
 frontend/              SvelteKit app (see "Frontend")
 data/                  Created at runtime, git-ignored: app.db, media/, youtube_token.json
@@ -222,7 +222,7 @@ resolution, frames, labelled references) on a client from `providers.client()`. 
 stored as PNG and speech is measured with `wav_seconds`, whoever made them. Designed voices
 (`create_voice` / `delete_voice`) stay Google's; another voice provider speaks every narrated
 line with `narrator_voice`, mixed over a silent clip like a character's voice-over. Practice
-off without the provider's key fails before any request, naming the `.env` line to add.
+off without the provider's key fails before any request and points to Settings → API keys.
 A link a provider hands back is followed with the key only on its own API (same scheme, host
 and port); uploads and files are fetched without it. From a confirmed finished job on, or
 a job still running when the 10-minute wait ends, any failure is `PaidButNotDelivered`.
@@ -266,6 +266,7 @@ JSON, prefix `/api`. Table models are returned directly unless noted.
 ```
 GET  /status                         {checks:[{name, ok, message}], onboarding_done, practice_mode}
 GET  /settings        PUT /settings
+GET  /settings/keys   PUT /settings/keys     → key presence and OpenAI server address only
 GET  /presets
 GET  /pipelines       POST /pipelines        GET|PUT|DELETE /pipelines/{id}  (GET nests assets:[…])
 POST /pipelines/{id}/assets  → Asset (201)   PUT|DELETE /assets/{id}   POST /assets/{id}/make/{aspect}
@@ -284,6 +285,10 @@ GET  /help/articles                  POST /help/ask {question, page} → {answer
 ```
 
 Errors: `{"detail": "<one plain sentence the user can act on>"}`.
+
+`PUT /settings/keys` accepts changes only on a loopback host. It saves them to the repo-root
+`.env` and updates the shared `Config` in place so future calls use them without restarting.
+The SQLite Settings row never holds keys.
 
 ## Frontend
 
@@ -319,7 +324,8 @@ element.
 
 ## Testing
 
-- `backend/tests`, pytest. A fixture gives each test a temp data folder and a fresh SQLite file.
+- `backend/tests`, pytest. A fixture gives each test a temp data folder, a fresh SQLite file,
+  and an isolated path for saving keys.
 - Text agents: Pydantic AI's offline test models through `agent.override(...)` (research §4).
 - Media: practice mode (real ffmpeg, tiny clips). YouTube: monkeypatch the functions in
   `youtube.py`. No test touches the network.

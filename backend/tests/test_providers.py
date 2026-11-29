@@ -360,13 +360,13 @@ def test_without_practice_mode_a_missing_key_stops_before_any_request(tmp_path, 
     with pytest.raises(RuntimeError) as refused:
         run(media.generate_clip("CLIP", 3, resolution="720p", config=config,
                                 settings=real(video_provider="openrouter")))
-    assert str(refused.value) == (
-        "No OpenRouter key was found. Add OPENROUTER_API_KEY to the .env file and restart, "
+    assert str(refused.value) == (  # K1: keys are pasted in Settings, no restart
+        "No OpenRouter key was found. Add it in Settings, under API keys, "
         "or turn practice mode on to try it for free.")
-    with pytest.raises(RuntimeError, match="SUNRA_API_KEY") as refused:
+    with pytest.raises(RuntimeError, match="Settings, under API keys") as refused:
         run(media.generate_image("PIC", config=config, settings=real(image_provider="sunra")))
     assert "practice mode" in str(refused.value)
-    with pytest.raises(RuntimeError, match="OPENAI_API_KEY"):
+    with pytest.raises(RuntimeError, match="No OpenAI key was found. Add it in Settings"):
         run(voice.speak(LINE, "alloy", config=config,
                         settings=Settings(practice_mode=False, voice_provider="openai",
                                           **OPENAI_IDS)))
@@ -568,11 +568,11 @@ ERROR_SHAPES = {
 
 
 @pytest.mark.parametrize("provider, status, words", [
-    ("openrouter", 401, "OPENROUTER_API_KEY"),
+    ("openrouter", 401, "Settings, under API keys"),
     ("openrouter", 402, "credit"),
     ("sunra", 412, "credit"),
     ("sunra", 429, "busy"),
-    ("openai", 403, "OPENAI_API_KEY"),
+    ("openai", 403, "Settings, under API keys"),
 ])
 def test_a_provider_refusal_becomes_one_plain_sentence(config, monkeypatch, provider, status, words):
     fake_network(monkeypatch, lambda request: httpx.Response(status, json=ERROR_SHAPES[provider](status)))
@@ -585,6 +585,7 @@ def test_a_provider_refusal_becomes_one_plain_sentence(config, monkeypatch, prov
     message = str(refused.value)
     assert words.lower() in message.lower(), message
     assert "\n" not in message.strip() and len(message) < 300, message
+    assert ".env" not in message and "restart" not in message.lower(), message  # K1
     assert not isinstance(refused.value, media.PaidButNotDelivered)
 
 

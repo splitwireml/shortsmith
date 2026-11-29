@@ -6,6 +6,8 @@ leak through a repr or a log line; code that needs one (S2) calls
 `get_secret_value()` on it.
 """
 
+import os
+import tempfile
 from pathlib import Path
 
 from pydantic import AliasChoices, Field, SecretStr
@@ -33,6 +35,7 @@ class Config(BaseSettings):
     sunra_api_key: SecretStr = SecretStr("")
     openai_api_key: SecretStr = SecretStr("")
     openai_base_url: str = "https://api.openai.com/v1"
+    env_path: Path = REPO_ROOT / ".env"
     data_dir: Path = REPO_ROOT / "data"
     # Tests turn the background worker loop off and drive every step
     # themselves; start-up recovery still runs either way.
@@ -52,3 +55,51 @@ class Config(BaseSettings):
     @property
     def youtube_token_path(self) -> Path:
         return self.data_dir / "youtube_token.json"
+
+
+def save_keys(config: Config, values: dict[str, str]) -> None:
+    if not values:
+        return
+
+    path = config.env_path
+    try:
+        with path.open(encoding="utf-8", newline="") as env:
+            lines = env.readlines()
+    except FileNotFoundError:
+        lines = []
+
+    replacements = {field.upper(): value for field, value in values.items()}
+    seen: set[str] = set()
+    updated = []
+    for line in lines:
+        name, equals, _ = line.partition("=")
+        name = name.strip().removeprefix("export ").strip()
+        if equals and name == "GOOGLE_API_KEY" and "GEMINI_API_KEY" in replacements:
+            continue
+        if equals and name in replacements:
+            seen.add(name)
+            ending = line[len(line.rstrip("\r\n")):]
+            line = f"{name}={replacements[name]}{ending}"
+        updated.append(line)
+
+    for name, value in replacements.items():
+        if name not in seen:
+            if updated and not updated[-1].endswith(("\r", "\n")):
+                updated.append("\n")
+            updated.append(f"{name}={value}\n")
+
+    # shortcut: no save lock for one local user, add one if concurrent edits are supported.
+    temp = tempfile.NamedTemporaryFile(
+        mode="w", encoding="utf-8", newline="", dir=path.parent, delete=False
+    )
+    temp_path = Path(temp.name)
+    try:
+        with temp:
+            temp.writelines(updated)
+        temp_path.chmod(0o600)
+        os.replace(temp_path, path)
+    finally:
+        temp_path.unlink(missing_ok=True)
+
+    for field, value in values.items():
+        setattr(config, field, SecretStr(value) if field.endswith("_api_key") else value)

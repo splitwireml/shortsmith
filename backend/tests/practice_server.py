@@ -7,8 +7,8 @@ Runs on 127.0.0.1:8484 (or $PRACTICE_PORT, when the owner's app holds
 key, practice mode on, and every text agent (planner, reviewer, analyst,
 helper) replaced by the scripted fakes in this folder — so a whole UI
 walkthrough, help “ask” and recipe suggestion included, never makes a
-real call. It never reads `.env` or the real `data/` folder and never
-spends money. Temporary files are left in the temp folder it prints, for
+real call. It never touches the repo-root `.env` or the real `data/` folder.
+Temporary files, including saved test keys, are left in the temp folder it prints, for
 inspection after it stops.
 """
 
@@ -105,7 +105,12 @@ def create_practice_app():
     data_dir = Path(tempfile.mkdtemp(prefix="shortsmith-practice-"))
     config = Config(
         _env_file=None,  # never the owner's .env
+        env_path=data_dir / ".env",
         gemini_api_key="practice-fake-key-not-real",
+        openrouter_api_key="",
+        sunra_api_key="",
+        openai_api_key="",
+        openai_base_url=Config.model_fields["openai_base_url"].default,
         data_dir=data_dir,
     )
     app = create_app(config)

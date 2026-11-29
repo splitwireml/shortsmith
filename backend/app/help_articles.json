@@ -18,10 +18,18 @@
 	{
 		"id": "system-check",
 		"title": "The checks on the home page",
-		"body": "The home page checks four things every time: that your key for making videos works, whether YouTube is connected, whether the clip-joining tool is installed, and how much free space is left. A green tick means all is well. Anything else explains in plain words what to do. While clips, pictures or voices come from OpenRouter, Sunra or OpenAI, it also checks that company's key is in the .env file, without trying it.",
+		"body": "The home page checks that your Gemini key works, whether YouTube is connected, whether the clip-joining tool is installed, and how much free space is left. A green tick means all is well. While clips, pictures or voices come from OpenRouter, Sunra or OpenAI, it also checks whether that company's key is set, without trying it. If a key is missing or rejected, go to Settings and open API keys.",
 		"pages": ["/", "/setup"],
 		"keywords": ["tick", "green", "works", "ffmpeg", "disk", "key", "space"],
 		"show_me": { "href": "/", "highlight": "system-check" }
+	},
+	{
+		"id": "api-keys",
+		"title": "Adding API keys",
+		"body": "In Settings, under API keys, paste the keys for the services you use and press Save API keys. Shortsmith saves them in the .env file on this computer, uses them right away and never shows them again. Gemini is needed to make videos, including writing the plan for a practice video. You only need an OpenRouter, Sunra or OpenAI key if you pick that company in Advanced settings and turn practice mode off. Practice clips, pictures and voices need no key. If you use a server that works like OpenAI, enter its address there too.",
+		"pages": ["/settings", "/", "/setup"],
+		"keywords": ["api", "key", "keys", "gemini", "openrouter", "sunra", "openai", "server", "paste"],
+		"show_me": { "href": "/settings", "highlight": "api-keys" }
 	},
 	{
 		"id": "needs-you",
@@ -353,9 +361,9 @@
 	{
 		"id": "other-providers",
 		"title": "Using OpenRouter, Sunra or OpenAI",
-		"body": "OpenRouter and Sunra can make clips, pictures and voices. OpenAI can make pictures and voices only, and so can another server that works like OpenAI. To use one instead of Google, open Advanced in Settings and change “Clips made by”, “Pictures made by” or “Voices made by”; the box below fills in that company's model name. Keep that model name unless whoever looks after Shortsmith has added the price for a different model: a model name Shortsmith has no price for is refused, so nothing is spent at an unknown price. Keys never go in the app: add OPENROUTER_API_KEY, SUNRA_API_KEY or OPENAI_API_KEY to the .env file (and OPENAI_BASE_URL for another OpenAI-compatible server), then restart Shortsmith. In practice mode no key is needed: their clips, pictures and voices are free test ones, and nothing is sent to them. Characters and settings only work while all three come from Google. While voices come from another company, the narrator voice in Settings speaks every narrated line over the clip. OpenAI's voices stop working on 6 January 2027.",
+		"body": "OpenRouter and Sunra can make clips, pictures and voices. OpenAI can make pictures and voices only, and so can another server that works like OpenAI. To use one instead of Google, open Advanced in Settings and change “Clips made by”, “Pictures made by” or “Voices made by”; the box below fills in that company's model name. Keep that model name unless whoever looks after Shortsmith has added the price for a different model: a model name Shortsmith has no price for is refused, so nothing is spent at an unknown price. Paste the company's key under API keys in Settings. If you use another server that works like OpenAI, enter its address there too. In practice mode their clips, pictures and voices are free test ones, and nothing is sent to them. Characters and settings only work while all three come from Google. While voices come from another company, the narrator voice in Settings speaks every narrated line over the clip. OpenAI's voices stop working on 6 January 2027.",
 		"pages": ["/settings", "/pipelines/[id]", "/"],
-		"keywords": ["openrouter", "sunra", "openai", "provider", "company", "made by", "key", "env", "narrator", "compatible"],
+		"keywords": ["openrouter", "sunra", "openai", "provider", "company", "made by", "key", "narrator", "compatible"],
 		"show_me": { "href": "/settings", "highlight": "media-choices" }
 	},
 	{

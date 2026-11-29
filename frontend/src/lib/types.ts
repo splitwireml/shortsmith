@@ -123,6 +123,14 @@ export interface SystemCheck {
 	message: string;
 }
 
+export interface KeyStatus {
+	gemini: boolean;
+	openrouter: boolean;
+	sunra: boolean;
+	openai: boolean;
+	openai_base_url: string;
+}
+
 export interface StatusResponse {
 	checks: SystemCheck[];
 	onboarding_done: boolean;

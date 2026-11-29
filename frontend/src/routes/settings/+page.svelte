@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { api } from '$lib/api';
+	import ApiKeys from '$lib/components/ApiKeys.svelte';
 	import Field from '$lib/components/Field.svelte';
 	import MediaChoices from '$lib/components/MediaChoices.svelte';
 	import YoutubeConnect from '$lib/components/YoutubeConnect.svelte';
@@ -73,7 +74,7 @@
 <div class="container stack">
 	<div>
 		<h1>Settings</h1>
-		<p class="lede">Money limits, practice mode and your YouTube connection.</p>
+		<p class="lede">Money limits, practice mode, API keys and your YouTube connection.</p>
 	</div>
 
 	{#if loading}
@@ -96,6 +97,8 @@
 		<h2>Your YouTube channel</h2>
 		<YoutubeConnect showDisconnect />
 	</section>
+
+	<ApiKeys />
 
 	{#if form}
 		<form class="card" onsubmit={save}>

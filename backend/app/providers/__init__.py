@@ -55,11 +55,6 @@ class PaidButNotDelivered(RuntimeError):
         self.cost_usd = cost_usd
 
 
-def key_name(provider: str) -> str:
-    """The .env line that holds the provider's key, e.g. OPENROUTER_API_KEY."""
-    return f"{provider.upper()}_API_KEY"
-
-
 def api_key(provider: str, config: Config) -> str:
     secret = {
         "openrouter": config.openrouter_api_key,
@@ -71,8 +66,8 @@ def api_key(provider: str, config: Config) -> str:
 
 def no_key_message(provider: str) -> str:
     return (
-        f"No {NAMES[provider]} key was found. Add {key_name(provider)} to the .env file "
-        "and restart, or turn practice mode on to try it for free."
+        f"No {NAMES[provider]} key was found. Add it in Settings, under API keys, "
+        "or turn practice mode on to try it for free."
     )
 
 
@@ -163,8 +158,7 @@ def ok(provider: str, response: httpx.Response) -> httpx.Response:
     name, status = NAMES[provider], response.status_code
     if status in (401, 403):
         raise RuntimeError(
-            f"{name} did not accept the key. Check {key_name(provider)} in the .env file, "
-            "then restart the app."
+            f"{name} did not accept the key. Check it in Settings, under API keys."
         )
     if status in (402, 412):
         raise RuntimeError(

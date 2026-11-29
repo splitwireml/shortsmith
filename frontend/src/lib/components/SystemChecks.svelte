@@ -3,6 +3,8 @@
 
 	let { checks }: { checks: SystemCheck[] } = $props();
 
+	const keyChecks = ['gemini', 'openrouter', 'sunra', 'openai'];
+
 	const labels: Record<string, string> = {
 		gemini: 'Key for making videos',
 		youtube: 'YouTube connection',
@@ -20,7 +22,13 @@
 			<span class="badge {check.ok ? 'badge-ok' : 'badge-bad'}">
 				{check.ok ? '✓ Working' : 'Needs attention'}
 			</span>
-			<span><strong>{labels[check.name] ?? check.name}.</strong> {check.message}</span>
+			<span>
+				<strong>{labels[check.name] ?? check.name}.</strong> {check.message}
+				{#if !check.ok && keyChecks.includes(check.name)}
+					<br />
+					<a href="/settings?highlight=api-keys">Go to API keys</a>
+				{/if}
+			</span>
 		</p>
 	{/each}
 </div>

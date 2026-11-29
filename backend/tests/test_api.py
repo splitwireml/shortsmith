@@ -141,6 +141,7 @@ def test_status_explains_what_is_broken(tmp_path, monkeypatch):
 def test_no_secret_in_any_response(config, monkeypatch):
     monkeypatch.setattr("app.media.check_key", lambda config: True)  # /status must not call out
     token_secret = "test-refresh-token-must-never-leak"
+    pasted = "test-pasted-key-must-never-leak"  # K1: keys saved in Settings never come back
     (config.data_dir / "youtube_token.json").write_text(
         json.dumps({"token": token_secret, "refresh_token": token_secret}))
     # Server errors stay loud: a broken route must fail here, not pass
@@ -148,10 +149,15 @@ def test_no_secret_in_any_response(config, monkeypatch):
     # every GET that takes one: pipeline 1, video 1, media file "1".
     config.media_dir.mkdir(parents=True, exist_ok=True)
     (config.media_dir / "1").write_bytes(b"x")
-    with TestClient(create_app(config)) as c:
+    # Saving keys is guarded to this computer, so this client is 127.0.0.1 (K1 decision 4).
+    with TestClient(create_app(config), base_url="http://127.0.0.1") as c:
         assert c.post("/api/pipelines", json=PIPELINE).is_success
         assert c.post("/api/pipelines/1/run", json={"count": 1}).is_success
-        responses = [c.put("/api/settings", json=c.get("/api/settings").json())]
+        responses = [
+            c.put("/api/settings", json=c.get("/api/settings").json()),
+            c.put("/api/settings/keys", json={
+                name: pasted for name in ("gemini", "openrouter", "sunra", "openai")}),
+        ]
         # Every GET route, today's and future sprints'. Enumerated via OpenAPI:
         # FastAPI 0.165 keeps included routers un-flattened in app.routes.
         for path, ops in c.get("/openapi.json").json()["paths"].items():
@@ -162,6 +168,7 @@ def test_no_secret_in_any_response(config, monkeypatch):
         assert r.status_code == 200, f"{r.request.method} {r.request.url}: {r.text}"
         assert FAKE_GEMINI_KEY not in r.text, r.request.url
         assert token_secret not in r.text, r.request.url
+        assert pasted not in r.text, r.request.url
 
 
 

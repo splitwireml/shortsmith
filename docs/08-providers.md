@@ -65,10 +65,11 @@ the network in practice mode; a provider plug-in framework.
   OpenAI's speech models shut down 2027-01-06 with no `/audio/speech` successor (research §C3);
   the settings help text says so.
 
-- Keys in the repo-root `.env`, read by `Config` as `SecretStr` like the Gemini key:
-  `OPENROUTER_API_KEY`, `SUNRA_API_KEY`, `OPENAI_API_KEY`, plus `OPENAI_BASE_URL` (plain
-  string, default `https://api.openai.com/v1`) so any OpenAI-compatible server works. No key
-  or URL in the UI. Nobody opens `.env`.
+- Paste keys in Settings → API keys or set them in the repo-root `.env`:
+  `OPENROUTER_API_KEY`, `SUNRA_API_KEY`, `OPENAI_API_KEY`. `Config` holds them as
+  `SecretStr`, and Settings shows only whether each is saved. `OPENAI_BASE_URL` is the
+  editable server address (default `https://api.openai.com/v1`). Saving in Settings writes
+  the same file and takes effect without restarting. See docs/10-api-keys.md.
 
 ## Code
 
@@ -91,9 +92,9 @@ backend/app/providers/
 - Each provider function takes an `httpx.AsyncClient` built by one small helper that decides
   real vs dry run: **practice mode on → always the dry-run transport and the placeholder key
   `dry-run`, whatever `.env` holds** (no path in practice mode may reach the network).
-  Practice off and no key → fail before any call with a plain sentence naming the `.env`
-  line to add, e.g. "No OpenRouter key was found. Add OPENROUTER_API_KEY to the .env file and
-  restart, or turn practice mode on to try it for free." Practice off with a key → real.
+  Practice off and no key → fail before any call, e.g. "No OpenRouter key was found. Add it
+  in Settings, under API keys, or turn practice mode on to try it for free." Practice off
+  with a key → real.
 - What each provider sends (field names exactly as research; marked guesses stay guesses):
   - **OpenRouter clip**: `POST /videos` with `model, prompt, duration, resolution,
     aspect_ratio:"9:16", generate_audio:true`; frames as `frame_images` (`first_frame` /
@@ -187,7 +188,7 @@ Backend, through public functions and routes, using the real `dry_run` transport
   Sunra uploads before submit). Polling sees at least one non-terminal answer.
 - Practice mode with a key present still uses the fake (the transport records every request;
   none leaves).
-- Practice off, no key → the plain `.env` sentence; with a key, a transport fake standing in
+- Practice off, no key → the plain Settings sentence; with a key, a transport fake standing in
   for the provider: failed job → plain error; finished job whose download fails →
   `PaidButNotDelivered`; reported cost recorded via the override.
 - `video_provider=openai` → 422. Characters: blocked → make 409, planner offered none,
@@ -293,7 +294,7 @@ async def speech(http: httpx.AsyncClient, text: str, *, model: str, voice: str) 
   `audio_seconds`. `media.generate_image` runs every provider picture through `_to_png`;
   `voice.speak` runs every provider WAV through `wav_seconds` (≤ 0 → today's error) and returns
   those seconds as `units`.
-- Errors are one plain sentence: 401/403 names the `.env` key line, 402/412 says the account
+- Errors are one plain sentence: 401/403 points to Settings → API keys, 402/412 says the account
   is out of credit, 429 says the provider is busy, a failed job includes the provider's own
   message. A finished job (OpenRouter `completed`, Sunra `COMPLETED` with success) whose file
   download fails raises `PaidButNotDelivered` (any kind; the pipeline records it for clips, as
@@ -302,8 +303,8 @@ async def speech(http: httpx.AsyncClient, text: str, *, model: str, voice: str) 
 **Real vs dry run** (one small helper, name and home the coder's): practice on → always
 `httpx.AsyncClient(transport=dry_run.transport(provider), …)` with the key `dry-run`, whatever
 `.env` holds. Practice off and no key → `RuntimeError` before any request: "No OpenRouter key
-was found. Add OPENROUTER_API_KEY to the .env file and restart, or turn practice mode on to try
-it for free." (Sunra: `SUNRA_API_KEY`, OpenAI: `OPENAI_API_KEY`.) Practice off with a key →
+was found. Add it in Settings, under API keys, or turn practice mode on to try it for free."
+The message names the selected provider. Practice off with a key →
 a real client. The helper calls `dry_run.transport(...)` **through the module at call time**, so a
 test can wrap it to record requests.
 
@@ -433,9 +434,8 @@ export function charactersAllowed(
 person can still edit the model box after). While the voice provider is not Google, a
 "Narrator voice" box under the voice model. While any of the three is not Google, one line under
 them: "Characters and settings only work when clips, pictures and voices all come from Google."
-Help text (via `Field`'s "What is this?"): keys live in the `.env` file (`OPENROUTER_API_KEY`,
-`SUNRA_API_KEY`, `OPENAI_API_KEY`, and `OPENAI_BASE_URL` for another OpenAI-compatible server),
-never in the app; practice mode tries any of them free, with no key; OpenAI makes no videos;
+Help in Advanced points to Settings → API keys, including the OpenAI-compatible server
+address. Practice mode tries any of these media providers free, with no key. OpenAI makes no videos;
 OpenAI's speech models stop working on 6 January 2027 and OpenAI names no replacement for them.
 The page is already 293 lines: the three media rows, the narrator box and the line move into one
 component bound to the form (e.g. `MediaChoices.svelte`), so the page does not grow.
@@ -453,7 +453,7 @@ answers the 409 sentence if someone gets there).
 key", `openai` "OpenAI key". `STAGE_WHY.voice`: "A character or the narrator speaking the
 narration over the clip. A few cents a line, with practice mode off." `help_articles.json`:
 one short article `other-providers`, "Using OpenRouter, Sunra or OpenAI" (where to switch, keys
-in `.env`, practice is free and creates nothing real, characters need Google for all three, the
+in Settings → API keys, practice is free and creates nothing real, characters need Google for all three, the
 narrator voice, OpenAI has no video and its voices end 2027-01-06, an unknown model name is
 refused until its price is added), `show_me` → `/settings`, highlight `advanced-settings`;
 `advanced-settings`, `characters-and-settings` and `character-voices` get a sentence each only
@@ -503,7 +503,7 @@ as before.
   also from OpenAI or a compatible server (Advanced settings). A non-Google voice narrates over a
   silent clip; characters and settings pause (greyed, Make refused) while anything is not Google.
 - Practice runs each provider's real request code against the built-in fake: no key, nothing
-  leaves the laptop. Practice off without a key stops first, naming the `.env` line to add.
+  leaves the laptop. Practice off without a key stops first and points to Settings → API keys.
 - Ledger: reported costs as is, else the table; undelivered finished or timed-out jobs count as paid.
 - Gates: backend 131 passed (19 new), `pnpm check` 0 errors, vitest 65 (22 new), build ok. Reviews:
   P1 3 fixed / 5 declined, P2 6 / 1; Chrome walk passed. No paid or provider calls; coders were Opus.

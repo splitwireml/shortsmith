@@ -2,7 +2,7 @@
 
 The Gemini check proves the key works with one free lookup (no
 generation, no charge). Each other media provider in use adds a check
-that its key is in .env; it is never tried, so it costs nothing. The
+that its key is set; it is never tried, so it costs nothing. The
 YouTube check asks `youtube.status()`, so an expired sign-in shows the
 plain reconnect message (Y3) — no key or token is ever returned.
 """
@@ -34,8 +34,8 @@ def _provider_checks(settings: Settings, config: Config) -> list[dict]:
         elif settings.practice_mode:
             # Practice is already on, so do not suggest turning it on.
             ok, message = True, (
-                f"No {providers.NAMES[provider]} key was found. Add {providers.key_name(provider)} "
-                "to the .env file before you turn practice mode off; practice mode needs no key."
+                f"No {providers.NAMES[provider]} key was found. Add it in Settings, under API keys, "
+                "before you turn practice mode off; practice mode needs no key."
             )
         else:
             ok, message = False, providers.no_key_message(provider)
@@ -54,10 +54,7 @@ def status(request: Request, session: Session = Depends(get_session)) -> dict:
     if gemini_ok:
         gemini_message = "Your Gemini key works."
     elif not key_found:
-        gemini_message = (
-            "No Gemini API key was found. Add GEMINI_API_KEY to the .env file "
-            "in the Shortsmith folder, then restart the app."
-        )
+        gemini_message = "No Gemini key yet. Add it in Settings, under API keys."
     elif verdict is None:
         gemini_message = (
             "We could not check your Gemini key just now because Google did "
@@ -65,8 +62,7 @@ def status(request: Request, session: Session = Depends(get_session)) -> dict:
         )
     else:
         gemini_message = (
-            "A Gemini key was found, but Google did not accept it. Check the "
-            "key in the .env file in the Shortsmith folder, then restart the app."
+            "Google did not accept your Gemini key. Check it in Settings, under API keys."
         )
     connection = youtube.status(config)
     youtube_ok = connection["connected"]

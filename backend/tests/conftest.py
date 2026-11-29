@@ -30,6 +30,9 @@ def _forbidden(path) -> bool:
 def _guard(event: str, args: tuple) -> None:
     if event in ("open", "sqlite3.connect") and args and _forbidden(args[0]):
         raise PermissionError(f"Test touched a real secret/data path: {args[0]}")
+    # os.replace raises "os.rename" (src, dst, ...): saving keys must never land on the real .env.
+    if event == "os.rename" and any(_forbidden(a) for a in args[:2]):
+        raise PermissionError(f"Test renamed a real secret/data path: {args[0]} -> {args[1]}")
     if event == "socket.getaddrinfo" and args[0] not in _LOCAL_HOSTS:
         raise ConnectionError(f"Test tried to reach the network: {args[0]}")
     if event == "socket.connect" and isinstance(args[1], tuple) and args[1][0] not in _LOCAL_HOSTS:
@@ -49,8 +52,10 @@ def make_config(data_dir: Path, gemini_api_key: str = FAKE_GEMINI_KEY, **fields)
     # that does not exist, so no test depends on whether frontend/build was built.
     # Provider keys stay empty unless a test passes one, so a developer's shell
     # variables never reach a test (docs/08-providers.md, Manager decisions P1).
+    # K1: keys saved in Settings go to a .env inside the temp folder, never the owner's.
     fields = {
         "run_worker": False,
+        "env_path": data_dir / ".env",
         "frontend_dir": data_dir / "no-frontend-build",
         "openrouter_api_key": "",
         "sunra_api_key": "",

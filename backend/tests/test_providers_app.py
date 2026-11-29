@@ -132,12 +132,14 @@ def test_status_checks_each_provider_key_in_use_without_calling_it(tmp_path, mon
                                     "message": "Sunra key found (not checked)"}
         missing = by_name["openai"]
         assert missing["ok"] is True  # practice mode needs no key
-        assert missing["message"].startswith("No OpenAI key was found. Add OPENAI_API_KEY to "
-                                             "the .env file"), missing
+        assert missing["message"] == (  # K1 decision 2: Settings, not .env; no restart
+            "No OpenAI key was found. Add it in Settings, under API keys, before you turn "
+            "practice mode off; practice mode needs no key."), missing
 
         client.put("/api/settings", json={"practice_mode": False})
         by_name = {c["name"]: c for c in checks()}
         assert (by_name["openai"]["ok"], by_name["sunra"]["ok"]) == (False, True)
+        assert "Settings, under API keys" in by_name["openai"]["message"], by_name["openai"]
         assert all(KEYS["sunra_api_key"] not in c["message"] for c in by_name.values())
 
 
