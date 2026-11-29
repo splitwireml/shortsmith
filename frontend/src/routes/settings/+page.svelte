@@ -1,15 +1,19 @@
 <script lang="ts">
+	import { refreshShell } from '$lib/shell.svelte';
 	import { api } from '$lib/api';
 	import ApiKeys from '$lib/components/ApiKeys.svelte';
 	import AppUpdates from '$lib/components/AppUpdates.svelte';
-	import Field from '$lib/components/Field.svelte';
+	import Field from '$lib/components/ui/Field.svelte';
+	import Switch from '$lib/components/ui/Switch.svelte';
 	import MediaChoices from '$lib/components/MediaChoices.svelte';
 	import YoutubeConnect from '$lib/components/YoutubeConnect.svelte';
-	import { setPractice } from '$lib/practice.svelte';
+	import { practiceState, readPracticeSettings, setPractice } from '$lib/practice.svelte';
 	import type { Settings } from '$lib/types';
 	import { onMount } from 'svelte';
 
 	let form = $state<Settings | null>(null);
+	let practiceDraft = $state<boolean | null>(null);
+	const practiceChecked = $derived(practiceDraft ?? practiceState.on);
 	let loading = $state(true);
 	let loadError = $state('');
 	let saving = $state(false);
@@ -19,8 +23,7 @@
 	async function load() {
 		loading = true;
 		try {
-			form = await api.get<Settings>('/settings');
-			setPractice(form.practice_mode);
+			form = await readPracticeSettings();
 			loadError = '';
 		} catch (caught) {
 			loadError =
@@ -42,7 +45,7 @@
 				per_video_cap_usd: form.per_video_cap_usd,
 				retention_days: form.retention_days,
 				max_storage_gb: form.max_storage_gb,
-				practice_mode: form.practice_mode,
+				...(practiceDraft !== null ? { practice_mode: practiceDraft } : {}),
 				planner_model: form.planner_model,
 				planner_effort: form.planner_effort,
 				reviewer_model: form.reviewer_model,
@@ -60,6 +63,8 @@
 				narrator_voice: form.narrator_voice
 			});
 			setPractice(form.practice_mode);
+			practiceDraft = null;
+			void refreshShell();
 			notice = 'Your settings have been saved.';
 		} catch (caught) {
 			saveError =
@@ -72,7 +77,7 @@
 	onMount(load);
 </script>
 
-<div class="container stack">
+<div class="container container-form stack">
 	<div>
 		<h1>Settings</h1>
 		<p class="lede">Money limits, practice mode, API keys and your YouTube connection.</p>
@@ -140,13 +145,14 @@
 
 			<Field
 				label="Practice mode"
-				help="In practice mode the clips are free coloured test clips and nothing is uploaded to YouTube. Writing the plan still costs a few cents, which makes a practice run true to life. A yellow banner shows while it is on."
+				help="In practice mode the clips are free coloured test clips and nothing is uploaded to YouTube. Writing the plan still costs a few cents, which makes a practice run true to life. The menu on the left shows “Practice mode is on” in yellow."
 				id="setting-practice-mode"
 				inputId="input-practice-mode"
 			>
 				<span class="row">
-					<input id="input-practice-mode" type="checkbox" bind:checked={form.practice_mode} />
-					<span>{form.practice_mode ? 'Practice mode is on' : 'Practice mode is off — real videos'}</span>
+					<Switch id="input-practice-mode" label="Practice mode" checked={practiceChecked}
+						disabled={saving} onchange={(next) => (practiceDraft = next)} />
+					<label for="input-practice-mode">{practiceChecked ? 'Practice mode is on' : 'Practice mode is off — real videos'}</label>
 				</span>
 			</Field>
 

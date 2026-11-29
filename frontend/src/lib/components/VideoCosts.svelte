@@ -1,7 +1,7 @@
 <script lang="ts">
 	// Read-only: what this one video cost, by stage and line by line (C4).
-	import BarList from '$lib/components/BarList.svelte';
-	import Money from '$lib/components/Money.svelte';
+	import BarList from '$lib/components/ui/BarList.svelte';
+	import Money from '$lib/components/ui/Money.svelte';
 	import { timeAgo } from '$lib/format';
 	import { stageLabel } from '$lib/status';
 	import type { VideoDetail } from '$lib/types';

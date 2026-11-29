@@ -3,7 +3,7 @@
 	// they did before this choice existed. The narrator's fields stay in the
 	// form while hidden, so switching back and forth never loses a name.
 	import type { PipelineInput } from '$lib/types';
-	import Field from './Field.svelte';
+	import Field from './ui/Field.svelte';
 
 	let { value = $bindable() }: { value: PipelineInput } = $props();
 </script>

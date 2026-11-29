@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { api } from '$lib/api';
-	import Field from '$lib/components/Field.svelte';
+	import Field from '$lib/components/ui/Field.svelte';
 	import VideoCard from '$lib/components/VideoCard.svelte';
 	import { sortVideos, type SortOrder } from '$lib/sort';
 	import { statusLabel } from '$lib/status';

@@ -1,7 +1,8 @@
 <script lang="ts">
+	import ConfirmDialog from '$lib/components/ui/ConfirmDialog.svelte';
 	import { api } from '$lib/api';
-	import Field from '$lib/components/Field.svelte';
-	import Money from '$lib/components/Money.svelte';
+	import Field from '$lib/components/ui/Field.svelte';
+	import Money from '$lib/components/ui/Money.svelte';
 	import { plainDate, timeAgo } from '$lib/format';
 	import type { InsightsResponse, Lesson, Pipeline } from '$lib/types';
 	import { onMount } from 'svelte';
@@ -14,6 +15,7 @@
 	let notice = $state('');
 	let actionError = $state('');
 	let busyLessonId = $state<number | null>(null);
+	let deleteId = $state<number | null>(null);
 
 	function recipeName(pipelineId: number): string {
 		return pipelines.find((pipeline) => pipeline.id === pipelineId)?.name ?? 'A recipe';
@@ -58,14 +60,13 @@
 		}
 	}
 
-	async function deleteLesson(lesson: Lesson) {
-		if (busyLessonId !== null) return;
-		if (!confirm('Delete this lesson for good?')) return;
-		busyLessonId = lesson.id;
+	async function deleteLesson(id: number | null) {
+		if (busyLessonId !== null || id === null) return;
+		busyLessonId = id;
 		actionError = '';
 		notice = '';
 		try {
-			await api.del(`/lessons/${lesson.id}`);
+			await api.del(`/lessons/${id}`);
 			notice = 'That lesson has been deleted.';
 			await loadInsights();
 		} catch (caught) {
@@ -91,7 +92,7 @@
 	});
 </script>
 
-<div class="container stack">
+<div class="container container-form stack">
 	<div>
 		<h1>Lessons</h1>
 		<p class="lede">
@@ -168,7 +169,7 @@
 							<button
 								class="btn btn-small btn-danger"
 								disabled={busyLessonId !== null}
-								onclick={() => deleteLesson(lesson)}
+								onclick={() => (deleteId = lesson.id)}
 							>
 								Delete
 							</button>
@@ -229,6 +230,9 @@
 		</section>
 	{/if}
 </div>
+
+<ConfirmDialog open={deleteId !== null} title="Delete lesson?" message="Delete this lesson for good?"
+	confirmLabel="Delete lesson" danger onclose={() => (deleteId = null)} onconfirm={() => void deleteLesson(deleteId)} />
 
 <style>
 	.lesson-text {

@@ -3,7 +3,7 @@
 	// choice screens, the picture or voice make card on make screens.
 	import type { Screen, Picks, Words } from '$lib/assetSteps';
 	import ChoiceChips from '$lib/components/ChoiceChips.svelte';
-	import Field from '$lib/components/Field.svelte';
+	import Field from '$lib/components/ui/Field.svelte';
 	import PicturePart from '$lib/components/PicturePart.svelte';
 	import VoicePart from '$lib/components/VoicePart.svelte';
 	import type { Asset, AssetInput } from '$lib/types';

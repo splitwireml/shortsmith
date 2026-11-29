@@ -730,3 +730,6 @@ and the calls made:
 15. The practice server starts empty, and its uploads get `practice-` ids that `/insights`
     leaves out, so for R4's Analytics walk the manager seeds two published videos with
     snapshots into its temp database.
+16. Chart ticks land on round steps, as the mockups draw them, instead of always five: the
+    step is a quarter of the axis top when that is round (1, 2, 2.5 or 5 × a power of ten),
+    else a fifth. A 2500 axis reads 0, 500 … 2500 (not 625, 1875); an $8 axis 0, 2 … 8.

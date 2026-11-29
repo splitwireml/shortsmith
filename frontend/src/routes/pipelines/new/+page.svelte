@@ -1,8 +1,9 @@
 <script lang="ts">
+	import { refreshShell } from '$lib/shell.svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { api } from '$lib/api';
-	import Field from '$lib/components/Field.svelte';
+	import Field from '$lib/components/ui/Field.svelte';
 	import PipelineForm from '$lib/components/PipelineForm.svelte';
 	import type { Pipeline, PipelineInput } from '$lib/types';
 	import { VOICE_DEFAULTS, withVoiceStyle } from '$lib/voiceStyle';
@@ -106,6 +107,7 @@
 		saveError = '';
 		try {
 			const created = await api.post<Pipeline>('/pipelines', formData);
+			void refreshShell();
 			// From the setup guide, go straight back to its budget step;
 			// otherwise land on the new (paused) recipe.
 			if (fromSetup) {

@@ -1,11 +1,12 @@
 <script lang="ts">
+	import { refreshShell } from '$lib/shell.svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { api } from '$lib/api';
-	import Field from '$lib/components/Field.svelte';
+	import Field from '$lib/components/ui/Field.svelte';
 	import SystemChecks from '$lib/components/SystemChecks.svelte';
 	import YoutubeConnect from '$lib/components/YoutubeConnect.svelte';
-	import { setPractice } from '$lib/practice.svelte';
+	import { readPracticeSettings, setPractice } from '$lib/practice.svelte';
 	import type { Pipeline, Settings, StatusResponse, Video, YoutubeStatus } from '$lib/types';
 	import { onMount } from 'svelte';
 
@@ -111,9 +112,8 @@
 			status = null;
 		}
 		try {
-			settings = await api.get<Settings>('/settings');
+			settings = await readPracticeSettings();
 			budget = settings.monthly_budget_usd;
-			setPractice(settings.practice_mode);
 		} catch {
 			settings = null;
 		}
@@ -168,6 +168,7 @@
 		busy = 'finish';
 		try {
 			await api.put<Settings>('/settings', { onboarding_done: true });
+			void refreshShell();
 		} catch {
 			// Finishing still takes the person home; the guide can be reopened any time.
 		} finally {
@@ -183,6 +184,7 @@
 		message = '';
 		try {
 			settings = await api.put<Settings>('/settings', { monthly_budget_usd: budget });
+			void refreshShell();
 			budgetConfirmed = true;
 			message = 'Budget saved. Shortsmith stops before spending past it.';
 			if (step < stepTitles.length - 1) step += 1;
@@ -222,6 +224,7 @@
 				count: 1,
 				is_test: true
 			});
+			void refreshShell();
 			practiceStarted = true;
 			practiceVideoId = queued[0]?.id ?? null;
 			message = 'Your practice video has been started.';

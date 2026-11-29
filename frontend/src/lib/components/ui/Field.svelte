@@ -4,12 +4,13 @@
 	type Props = {
 		label: string;
 		help: string;
+		hint?: string;
 		id?: string;
 		inputId?: string;
 		children: Snippet;
 	};
 
-	let { label, help, id, inputId, children }: Props = $props();
+	let { label, help, hint, id, inputId, children }: Props = $props();
 	let showHelp = $state(false);
 </script>
 
@@ -31,6 +32,7 @@
 		<p class="field-help">{help}</p>
 	{/if}
 	{@render children()}
+	{#if hint}<p class="hint">{hint}</p>{/if}
 </div>
 
 <style>
@@ -48,13 +50,15 @@
 
 	label,
 	.label-text {
-		font-weight: 700;
+		font-weight: 600;
 	}
 
+	.hint { margin: 4px 0 0; font-size: var(--text-xs); color: var(--ink-muted); }
+
 	.field-help {
-		background: var(--wash);
+		background: var(--bg);
 		border: 1px solid var(--line);
-		border-radius: 8px;
+		border-radius: var(--radius-nav);
 		padding: 0.55rem 0.75rem;
 		max-width: 34rem;
 	}

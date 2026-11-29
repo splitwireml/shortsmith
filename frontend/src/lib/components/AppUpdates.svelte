@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { api } from '$lib/api';
-	import Field from '$lib/components/Field.svelte';
+	import Field from '$lib/components/ui/Field.svelte';
 	import type { Settings, UpdateInfo } from '$lib/types';
 	import { onMount } from 'svelte';
 

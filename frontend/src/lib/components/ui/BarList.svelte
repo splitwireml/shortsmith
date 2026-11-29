@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Money from './Money.svelte';
+	import Meter from './Meter.svelte';
 
 	type Item = { id: string; label: string; usd: number; href?: string; note?: string };
 
@@ -19,14 +20,7 @@
 					<span class="bar-label">
 						{#if item.href}<a href={item.href}>{item.label}</a>{:else}{item.label}{/if}
 					</span>
-					<span class="bar-track">
-						<span
-							class="bar-fill"
-							style="display: block; width: {max > 0 && item.usd > 0
-								? Math.max(2, (item.usd / max) * 100)
-								: 0}%"
-						></span>
-					</span>
+					<div class="bar-meter"><Meter value={item.usd} {max} label={item.label} /></div>
 					<strong><Money usd={item.usd} /></strong>
 				</div>
 				{#if item.note}
@@ -44,10 +38,13 @@
 		gap: 0.7rem;
 	}
 
+	.bar-meter { flex: 1; min-width: 2rem; }
+
 	.bar-label {
-		min-width: 8rem;
+		min-width: 0;
+		overflow-wrap: anywhere;
 		max-width: 16rem;
-		flex: 0 1 12rem;
+		flex: 0 1 min(35%, 12rem);
 	}
 
 	.bar-note {

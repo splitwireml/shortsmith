@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ConfirmDialog from '$lib/components/ui/ConfirmDialog.svelte';
 	// The finished character or setting: its pictures and voice, with
 	// a Change button for each part of the step-by-step maker.
 	import { goto } from '$app/navigation';
@@ -19,6 +20,7 @@
 	let { pipelineId, asset, versions, onChangePart, onUpdated }: Props = $props();
 
 	let busy = $state(false);
+	let deleteId = $state<number | null>(null);
 	let error = $state('');
 	let failed = $state<Set<string>>(new Set());
 	let headingEl = $state<HTMLHeadingElement | null>(null);
@@ -28,6 +30,7 @@
 
 	const readiness = $derived(assetState(asset, practiceState.on));
 	const isCharacter = $derived(asset.kind === 'character');
+	const assetDetail = $derived(isCharacter ? 'Its pictures and voice will be removed.' : 'Its picture will be removed.');
 	const bannerClass = $derived(
 		readiness === 'ready' ? 'state-ready' : readiness === 'practice-only' ? 'state-practice' : 'state-not-ready'
 	);
@@ -54,9 +57,7 @@
 	}
 
 	async function deleteThis() {
-		if (busy) return;
-		const detail = isCharacter ? 'Its pictures and voice will be removed.' : 'Its picture will be removed.';
-		if (!confirm(`Delete “${asset.name}”? ${detail} Videos already made are kept.`)) return;
+		if (busy || deleteId !== asset.id) return;
 		busy = true;
 		error = '';
 		try {
@@ -177,10 +178,15 @@
 		<p class="muted">{isCharacter
 			? 'Removes this character, its pictures and its voice. Videos already made, and the money spent on them, are kept.'
 			: 'Removes this setting and its picture. Videos already made, and the money spent on them, are kept.'}</p>
-		<p><button class="btn btn-danger" disabled={busy} onclick={() => void deleteThis()}>
+		<p><button class="btn btn-danger" disabled={busy} onclick={() => (deleteId = asset.id)}>
 			{isCharacter ? 'Delete this character' : 'Delete this setting'}</button></p>
 	</section>
 </div>
+
+<ConfirmDialog open={deleteId === asset.id} title={isCharacter ? 'Delete character?' : 'Delete setting?'}
+	message={`Delete “${asset.name}”? ${assetDetail} Videos already made are kept.`}
+	confirmLabel={isCharacter ? 'Delete character' : 'Delete setting'}
+	danger onclose={() => (deleteId = null)} onconfirm={() => void deleteThis()} />
 
 <style>
 	h1:focus {

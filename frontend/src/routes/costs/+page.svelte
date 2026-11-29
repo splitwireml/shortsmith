@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { api } from '$lib/api';
-	import BarList from '$lib/components/BarList.svelte';
-	import Money from '$lib/components/Money.svelte';
+	import BarList from '$lib/components/ui/BarList.svelte';
+	import Money from '$lib/components/ui/Money.svelte';
 	import { plainDate } from '$lib/format';
 	import { practiceState, refreshPractice } from '$lib/practice.svelte';
 	import { STAGE_WHY, stageLabel } from '$lib/status';

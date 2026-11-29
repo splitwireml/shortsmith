@@ -1,8 +1,10 @@
 <script lang="ts">
+	import ConfirmDialog from '$lib/components/ui/ConfirmDialog.svelte';
+	import { refreshShell } from '$lib/shell.svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { api } from '$lib/api';
-	import Field from '$lib/components/Field.svelte';
+	import Field from '$lib/components/ui/Field.svelte';
 	import StatusBadge from '$lib/components/StatusBadge.svelte';
 	import VideoCosts from '$lib/components/VideoCosts.svelte';
 	import VideoNumbers from '$lib/components/VideoNumbers.svelte';
@@ -26,6 +28,7 @@
 	let notice = $state('');
 	let actionError = $state('');
 	let busy = $state('');
+	let pending = $state<{ id: string; action: 'delete' | 'publish' } | null>(null);
 	let rejectReason = $state('');
 	let feedbackRating = $state(0);
 	let feedbackNote = $state('');
@@ -118,6 +121,7 @@
 		notice = '';
 		try {
 			await run();
+			if (action === 'approve' || action === 'reject' || action === 'publish-as-is') void refreshShell();
 			notice = done;
 			await load(true);
 		} catch (caught) {
@@ -163,11 +167,7 @@
 	};
 
 	const publishAsIs = () => {
-		if (!video) return;
-		const question = finishesAsPractice
-			? 'Publish this video as it is? This finishes the practice run and nothing will be uploaded to YouTube.'
-			: 'Publish this video as it is? It will be published without the missing clips and without the quality check.';
-		if (!confirm(question)) return;
+		if (!video || !canPublishAsIs || pending?.id !== videoId) return;
 		void act(
 			'publish-as-is',
 			() => api.post<Video>(`/videos/${videoId}/publish-as-is`),
@@ -191,11 +191,11 @@
 		);
 
 	async function deleteVideo() {
-		if (!video || busy) return;
-		if (!confirm('Delete this video and its files? The record of money spent is kept.')) return;
+		if (!video || busy || pending?.id !== videoId) return;
 		busy = 'delete';
 		try {
 			await api.del(`/videos/${videoId}`);
+			void refreshShell();
 			await goto('/videos');
 		} catch (caught) {
 			actionError =
@@ -271,7 +271,7 @@
 							class="btn"
 							id="publish-as-is-video"
 							disabled={busy !== ''}
-							onclick={publishAsIs}
+							onclick={() => (pending = { id: videoId, action: 'publish' })}
 						>
 							{busy === 'publish-as-is'
 								? 'Publishing as it is…'
@@ -441,13 +441,22 @@
 			<h2>Delete this video</h2>
 			<p class="muted">Removes the video and its files. The money record stays.</p>
 			<p>
-				<button class="btn btn-danger" disabled={busy !== ''} onclick={deleteVideo}>
+				<button class="btn btn-danger" disabled={busy !== ''} onclick={() => (pending = { id: videoId, action: 'delete' })}>
 					{busy === 'delete' ? 'Deleting…' : 'Delete this video'}
 				</button>
 			</p>
 		</section>
 	{/if}
 </div>
+
+<ConfirmDialog open={pending?.id === videoId && pending?.action === 'publish'} title="Publish as it is?"
+	message={finishesAsPractice
+		? 'This finishes the practice run and nothing will be uploaded to YouTube.'
+		: 'It will be published without the missing clips and without the quality check.'}
+	confirmLabel="Publish as it is" onclose={() => (pending = null)} onconfirm={publishAsIs} />
+<ConfirmDialog open={pending?.id === videoId && pending?.action === 'delete'} title="Delete this video and its files?"
+	message="The record of money spent is kept." confirmLabel="Delete video"
+	danger onclose={() => (pending = null)} onconfirm={() => void deleteVideo()} />
 
 <style>
 	.practice-notice {

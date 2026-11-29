@@ -2,7 +2,7 @@
 	// The voice make screen: the words in one sentence, the language,
 	// the buttons, then a sample to listen to once it is made.
 	import { VOICE_LANGUAGES, isPracticeVoice } from '$lib/assets';
-	import Field from './Field.svelte';
+	import Field from './ui/Field.svelte';
 
 	type Props = {
 		summary: string;

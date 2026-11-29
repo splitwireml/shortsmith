@@ -1,7 +1,8 @@
 <script lang="ts">
+	import { refreshShell } from '$lib/shell.svelte';
 	import { api } from '$lib/api';
-	import Field from '$lib/components/Field.svelte';
-	import Money from '$lib/components/Money.svelte';
+	import Field from '$lib/components/ui/Field.svelte';
+	import Money from '$lib/components/ui/Money.svelte';
 	import SystemChecks from '$lib/components/SystemChecks.svelte';
 	import VideoCard from '$lib/components/VideoCard.svelte';
 	import { practiceState, refreshPractice } from '$lib/practice.svelte';
@@ -80,6 +81,7 @@
 		notice = '';
 		try {
 			await api.post<Video[]>(`/pipelines/${makePipelineId}/run`, { count: 1, is_test: false });
+			void refreshShell();
 			notice = 'Your video has been started. It will appear under “Being made now” below.';
 			await load(true);
 		} catch (caught) {
@@ -139,7 +141,7 @@
 		</section>
 	{/if}
 
-	<section class="card card-primary" id="make-video">
+	<section class="card card-primary">
 		<h2>Make a video</h2>
 		{#if pipelines.length === 0}
 			<p>You need a channel recipe first — your saved instructions for one kind of video.</p>

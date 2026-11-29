@@ -3,8 +3,8 @@
 	import { fetchEstimate, type CostEstimate } from '$lib/estimate';
 	import type { PipelineInput, Settings } from '$lib/types';
 	import { onMount } from 'svelte';
-	import Field from './Field.svelte';
-	import Money from './Money.svelte';
+	import Field from './ui/Field.svelte';
+	import Money from './ui/Money.svelte';
 	import VoiceStyle from './VoiceStyle.svelte';
 
 	type Props = {

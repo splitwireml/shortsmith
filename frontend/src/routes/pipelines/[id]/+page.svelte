@@ -1,10 +1,12 @@
 <script lang="ts">
+	import ConfirmDialog from '$lib/components/ui/ConfirmDialog.svelte';
+	import { refreshShell } from '$lib/shell.svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { api } from '$lib/api';
 	import CharactersAndSettings from '$lib/components/CharactersAndSettings.svelte';
-	import Field from '$lib/components/Field.svelte';
-	import Money from '$lib/components/Money.svelte';
+	import Field from '$lib/components/ui/Field.svelte';
+	import Money from '$lib/components/ui/Money.svelte';
 	import PipelineForm from '$lib/components/PipelineForm.svelte';
 	import VideoCard from '$lib/components/VideoCard.svelte';
 	import { fetchEstimate, type CostEstimate } from '$lib/estimate';
@@ -26,6 +28,7 @@
 	let saveError = $state('');
 	let saving = $state(false);
 	let busyAction = $state('');
+	let deleteId = $state('');
 	let testCount = $state('1');
 	let charactersBlocked = $state(false);
 
@@ -93,6 +96,7 @@
 		notice = '';
 		try {
 			await api.post<Video[]>(`/pipelines/${pipelineId}/run`, { count, is_test: isTest });
+			void refreshShell();
 			notice = isTest
 				? `${count} test ${count === 1 ? 'video has' : 'videos have'} been started. Test videos never publish until you approve them.`
 				: 'Your video has been started. Watch its progress under “Videos from this recipe”.';
@@ -153,17 +157,11 @@
 	}
 
 	async function deleteRecipe() {
-		if (!pipeline || busyAction) return;
-		if (
-			!confirm(
-				`Delete the recipe “${pipeline.name}”? Its videos and the money spent on them are kept.`
-			)
-		) {
-			return;
-		}
+		if (!pipeline || busyAction || deleteId !== pipelineId) return;
 		busyAction = 'delete';
 		try {
 			await api.del(`/pipelines/${pipelineId}`);
+			void refreshShell();
 			await goto('/pipelines');
 		} catch (caught) {
 			actionError =
@@ -345,7 +343,7 @@
 					class="btn btn-danger"
 					id="delete-recipe"
 					disabled={busyAction !== ''}
-					onclick={deleteRecipe}
+					onclick={() => (deleteId = pipelineId)}
 				>
 					{busyAction === 'delete' ? 'Deleting…' : 'Delete this recipe'}
 				</button>
@@ -353,3 +351,7 @@
 		</section>
 	{/if}
 </div>
+
+<ConfirmDialog open={!!deleteId && deleteId === pipelineId} title="Delete recipe?"
+	message={`Delete the recipe “${pipeline?.name ?? ''}”? Its videos and the money spent on them are kept.`}
+	confirmLabel="Delete recipe" danger onclose={() => (deleteId = '')} onconfirm={() => void deleteRecipe()} />

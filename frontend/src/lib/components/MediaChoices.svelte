@@ -1,7 +1,7 @@
 <script lang="ts">
 	// Settings' Advanced rows for clips, pictures and voices: who makes
 	// them (“Made by”), the model name, and the narrator voice.
-	import Field from '$lib/components/Field.svelte';
+	import Field from '$lib/components/ui/Field.svelte';
 	import {
 		PROVIDER_LABELS,
 		charactersAllowed,
