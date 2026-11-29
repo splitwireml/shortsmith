@@ -13,6 +13,7 @@ import contextlib
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -20,7 +21,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from sqlmodel import Session
 from starlette.responses import Response
 
-from app import db, pipeline, scheduler
+from app import db, pipeline, scheduler, updates
 from app.api import (
     assets,
     costs,
@@ -31,6 +32,7 @@ from app.api import (
     pipelines,
     settings,
     status,
+    system,
     videos,
     youtube,
 )
@@ -57,23 +59,28 @@ def create_app(config: Config | None = None) -> FastAPI:
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         with Session(engine) as session:
             pipeline.recover_publishing(session)
-        worker = (
-            asyncio.create_task(scheduler.run_worker(config, engine))
-            if config.run_worker
-            else None
-        )
+        tasks = []
+        if config.run_worker:
+            tasks = [
+                asyncio.create_task(scheduler.run_worker(config, engine)),
+                asyncio.create_task(system.watch(app)),
+            ]
         try:
             yield
         finally:
-            if worker is not None:
-                worker.cancel()
+            for task in tasks:
+                task.cancel()
+            for task in tasks:
                 with contextlib.suppress(asyncio.CancelledError):
-                    await worker
+                    await task
             engine.dispose()
 
     app = FastAPI(title="Shortsmith", lifespan=lifespan)
     app.state.config = config
     app.state.engine = engine
+    app.state.exit_code = None
+    app.state.update = updates.empty_info()
+    app.state.started_at = datetime.now(UTC).isoformat()
 
     @app.exception_handler(RequestValidationError)
     async def validation_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
@@ -88,6 +95,7 @@ def create_app(config: Config | None = None) -> FastAPI:
         keys.router,
         costs.router,
         status.router,
+        system.router,
         youtube.router,
         insights.router,
         help.router,

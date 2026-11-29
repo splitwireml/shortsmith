@@ -1,8 +1,9 @@
 import re
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 
+from app.api import this_computer
 from app.config import Config, save_keys
 
 router = APIRouter()
@@ -36,11 +37,8 @@ def get_keys(request: Request) -> KeyStatus:
     )
 
 
-@router.put("/settings/keys")
+@router.put("/settings/keys", dependencies=[Depends(this_computer)])
 def put_keys(request: Request, changes: KeyChanges) -> KeyStatus:
-    if request.url.hostname not in ("127.0.0.1", "localhost"):
-        raise HTTPException(403, "Keys can only be changed from this computer.")
-
     values: dict[str, str] = {}
     for name, raw in changes.model_dump(exclude_none=True).items():
         value = raw.strip()

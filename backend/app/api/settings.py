@@ -38,6 +38,7 @@ class SettingsUpdate(BaseModel):
     max_storage_gb: float | None = None
     practice_mode: bool | None = None
     onboarding_done: bool | None = None
+    auto_update: bool | None = None
     planner_model: str | None = None
     planner_effort: str | None = None
     reviewer_model: str | None = None

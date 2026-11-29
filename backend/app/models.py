@@ -75,6 +75,7 @@ class Settings(SQLModel, table=True):
     max_storage_gb: float = 5.0
     practice_mode: bool = True
     onboarding_done: bool = False
+    auto_update: bool = False
     planner_model: str = "gemini-4-hydrogen"
     planner_effort: str = "high"
     reviewer_model: str = "gemini-4-argon"

@@ -63,7 +63,11 @@ consent screen ("In production") stops that.
 
 ## Updating
 
-Download the new ZIP and unzip it. Then move these from your old folder
+For a Git checkout, open **Settings → Shortsmith itself** to check for updates, install one,
+or turn on automatic updates. If you're upgrading from an older version, close Shortsmith
+and run the starter once to activate the new launcher.
+
+For a ZIP copy, download the new ZIP and unzip it. Then move these from your old folder
 into the new one: `.env`, `credentials.json` (if you have it) and the
 `data` folder. Start Shortsmith from the new folder.
 
@@ -86,8 +90,10 @@ own computer (127.0.0.1), and it never sends your key anywhere but Google.
 
 ## For developers
 
-Python backend (FastAPI + Pydantic AI + SQLite) serving a SvelteKit
-frontend from one process. Read [docs/02-architecture.md](docs/02-architecture.md)
+Python backend (FastAPI + Pydantic AI + SQLite) serving a SvelteKit frontend.
+From `backend/`, `uv run python -m app` starts the launcher that handles restarts and
+updates. `uv run python -m app.serve` starts the server alone, without a launcher to bring
+it back. Read [docs/02-architecture.md](docs/02-architecture.md)
 before writing code and [docs/research.md](docs/research.md) before touching any
 Google / Gemini / Pydantic AI / YouTube call. [AGENTS.md](AGENTS.md) has the rules
 (secrets and money are non-negotiable there).

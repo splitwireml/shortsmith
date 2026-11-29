@@ -1,8 +1,8 @@
 # Architecture
 
-One Python process: FastAPI serves the JSON API, the built SvelteKit app, and runs one
-background worker loop. SQLite for data, a local folder for media. Nothing else to install
-or run. Requirement IDs (P1, V2, C3…) refer to `docs/01-product.md`.
+A small Python launcher starts one server child. FastAPI in that child serves the JSON API
+and the built SvelteKit app, runs the worker loop and checks for updates. SQLite for data,
+a local folder for media. Requirement IDs (P1, V2, C3…) refer to `docs/01-product.md`.
 
 ## Stack
 
@@ -15,7 +15,7 @@ or run. Requirement IDs (P1, V2, C3…) refer to `docs/01-product.md`.
 | Video, image + voice generation | **google-genai**, only inside `media.py` and `voice.py`; OpenRouter, Sunra and OpenAI-compatible servers over plain `httpx`, only inside `providers/` | Pydantic AI does not generate video. Two files own the SDK; one folder owns the other providers. |
 | Stitching | `ffmpeg` via `subprocess` | Already on the machine. |
 | YouTube | `google-api-python-client`, `google-auth-oauthlib`, only inside `youtube.py` | — |
-| Background work | One `asyncio` task started in FastAPI's lifespan | No Celery, no APScheduler. State lives in the database, so a laptop that sleeps simply resumes. |
+| Background work | A video worker and an update watcher started in FastAPI's lifespan | No Celery, no APScheduler. Video state lives in the database, so a laptop that sleeps simply resumes. |
 | Frontend | SvelteKit (Svelte 5 runes, TypeScript), `adapter-static` SPA, plain CSS | No UI kit, no chart library — bars are CSS. |
 
 The rule on SDKs: `agents/` is the only place that imports `pydantic_ai`; `media.py` and
@@ -29,7 +29,10 @@ that imports Google API clients. Everything else is plain Python and is testable
 backend/
   pyproject.toml
   app/
-    main.py            FastAPI app, lifespan starts the worker loop, mounts API + built frontend
+    __main__.py        Launcher: builds on first start, runs and restarts the server child
+    serve.py           Loopback uvicorn server child, exposes a graceful stop to the API
+    updates.py         Git checks, fast-forward updates and rollback, standard library only
+    main.py            FastAPI app, starts the worker and update watcher, mounts API + built frontend
     config.py          Paths and secrets from the repo-root .env, and atomic saves of API keys
     db.py              Engine, session dependency, create_all
     models.py          SQLModel tables and the status / stage enums
@@ -58,7 +61,7 @@ backend/
       planner.py  reviewer.py  analyst.py  helper.py
       brief.py         What the planner is shown: the recipe brief, clip lengths and count
     api/
-      pipelines.py assets.py videos.py media.py costs.py insights.py settings.py keys.py status.py youtube.py help.py
+      pipelines.py assets.py videos.py media.py costs.py insights.py settings.py keys.py status.py system.py youtube.py help.py
   tests/
 frontend/              SvelteKit app (see "Frontend")
 data/                  Created at runtime, git-ignored: app.db, media/, youtube_token.json
@@ -70,7 +73,7 @@ start.command          Double-click launcher for macOS
 All tables have `id` (int, primary key) and `created_at`.
 
 - **Settings** (exactly one row): `monthly_budget_usd=30`, `per_video_cap_usd=6`,
-  `retention_days=14`, `max_storage_gb=5`, `practice_mode=True`, `onboarding_done=False`,
+  `retention_days=14`, `max_storage_gb=5`, `practice_mode=True`, `onboarding_done=False`, `auto_update=False`,
   and per role a model and effort: `planner_model/effort`, `reviewer_model/effort`,
   `analyst_model/effort`, `helper_model/effort`, `video_model`,
   `image_model`, `voice_model` (defaults below), and who makes the media:
@@ -267,6 +270,9 @@ JSON, prefix `/api`. Table models are returned directly unless noted.
 GET  /status                         {checks:[{name, ok, message}], onboarding_done, practice_mode}
 GET  /settings        PUT /settings
 GET  /settings/keys   PUT /settings/keys     → key presence and OpenAI server address only
+GET  /updates                       last update check and server start time
+POST /updates/check                 fresh check, same shape as GET /updates
+POST /updates/apply | /restart       → {restarting: true}, or 409 if blocked
 GET  /presets
 GET  /pipelines       POST /pipelines        GET|PUT|DELETE /pipelines/{id}  (GET nests assets:[…])
 POST /pipelines/{id}/assets  → Asset (201)   PUT|DELETE /assets/{id}   POST /assets/{id}/make/{aspect}
@@ -286,9 +292,9 @@ GET  /help/articles                  POST /help/ask {question, page} → {answer
 
 Errors: `{"detail": "<one plain sentence the user can act on>"}`.
 
-`PUT /settings/keys` accepts changes only on a loopback host. It saves them to the repo-root
-`.env` and updates the shared `Config` in place so future calls use them without restarting.
-The SQLite Settings row never holds keys.
+`PUT /settings/keys` and the three restart and update POSTs require a loopback host and, if
+present, a loopback Origin. The key route saves changes to the repo-root `.env` and updates
+the shared `Config` in place. The SQLite Settings row never holds keys.
 
 ## Frontend
 
@@ -334,5 +340,20 @@ element.
 
 ## Start-up
 
-`start.command` → `cd backend && uv run python -m app` → builds the frontend if
-`frontend/build` is missing, starts uvicorn on `127.0.0.1:8484`, opens the browser.
+`start.command` and `start.bat` run `uv run python -m app` from `backend/`. The launcher builds
+the frontend if missing, then starts `python -m app.serve` as a child. The child listens on
+`127.0.0.1:8484` and opens the browser on its first run only.
+
+The child shuts down gracefully with exit code 3 for restart or 4 for update (uvicorn's own
+exit 3 for a failed start becomes 1). The launcher reopens it, applying any update while the
+server is stopped. Updates fast-forward the tracked branch, run `uv sync --frozen`, and rebuild
+the pages if frontend files changed. A failed step after the merge, or a crash in the first 60
+seconds, rolls back to the previous commit using `git reset --keep` (only while HEAD is still
+the installed commit) and restores its dependencies and pages; a merge refused before it starts
+just restarts the same version. The launcher remembers the failed version until it is fully
+closed. Changes to the launcher itself also take effect on the next full start.
+
+The server checks for updates 10 seconds after starting and then hourly. Restart and update
+wait for queued, generating, reviewing, approved or publishing videos to finish. Auto-update
+is off by default, and a ZIP copy can restart but cannot update itself. See
+[docs/11-restart-and-update.md](11-restart-and-update.md) for the full contract.

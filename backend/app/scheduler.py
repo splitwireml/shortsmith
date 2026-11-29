@@ -17,7 +17,7 @@ import logging
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import Engine
-from sqlmodel import Session, col, select
+from sqlmodel import Session, col, func, select
 
 from app import costs, pipeline, retention, youtube
 from app.agents import analyst
@@ -49,6 +49,13 @@ _SNAPSHOT_FIELDS = (
     "views", "likes", "comments", "avg_view_seconds", "avg_view_percent",
     "shares", "subscribers_gained",
 )
+
+
+def busy(session: Session) -> int:
+    return session.exec(
+        select(func.count()).select_from(Video)
+        .where(col(Video.status).in_((*_WORKING, VideoStatus.publishing)))
+    ).one()
 
 
 def _utc(moment: datetime) -> datetime:

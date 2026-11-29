@@ -20,7 +20,7 @@ PIPELINE = {
 }
 DEFAULT_SETTINGS = {
     "monthly_budget_usd": 30, "per_video_cap_usd": 6, "retention_days": 14, "max_storage_gb": 5,
-    "practice_mode": True, "onboarding_done": False,
+    "practice_mode": True, "onboarding_done": False, "auto_update": False,
     "planner_model": "gemini-4-hydrogen", "planner_effort": "high",
     "reviewer_model": "gemini-4-argon", "reviewer_effort": "high",
     "analyst_model": "gemini-4-hydrogen", "analyst_effort": "medium",

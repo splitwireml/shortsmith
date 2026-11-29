@@ -10,6 +10,7 @@ walkthrough, help “ask” and recipe suggestion included, never makes a
 real call. It never touches the repo-root `.env` or the real `data/` folder.
 Temporary files, including saved test keys, are left in the temp folder it prints, for
 inspection after it stops.
+The update checker talks only to a throwaway local git remote in that folder.
 """
 
 # What “Describe it in a sentence” fills in on the practice server.
@@ -42,6 +43,7 @@ PRACTICE_ANALYSIS = {
 }
 
 import os
+import subprocess
 import sys
 import tempfile
 from contextlib import ExitStack
@@ -50,6 +52,32 @@ from pathlib import Path
 # Run as a plain script, sys.path starts in tests/; the app lives beside it.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+
+def _practice_repo(folder: Path) -> Path:
+    # The update check also inherits these settings, not the owner's Git config.
+    for name in list(os.environ):
+        if name.startswith("GIT_"):
+            del os.environ[name]
+    os.environ.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1", GIT_ALLOW_PROTOCOL="file")
+
+    def git(cwd: Path, *args: str) -> None:
+        subprocess.run(["git", *args], cwd=cwd, check=True, stdin=subprocess.DEVNULL)
+
+    def commit(cwd: Path, text: str) -> None:
+        (cwd / "version.txt").write_text(text + "\n", encoding="utf-8")
+        git(cwd, "add", "version.txt")
+        git(cwd, "-c", "user.name=Shortsmith Practice", "-c", "user.email=practice@example.invalid",
+            "-c", "commit.gpgsign=false", "commit", "-qm", text)
+        git(cwd, "push", "-q", "origin", "main")
+
+    git(folder, "init", "-q", "--bare", "-b", "main", "origin.git")
+    git(folder, "clone", "-q", "origin.git", "copy")
+    repo = folder / "copy"
+    commit(repo, "Practice version")
+    git(folder, "clone", "-q", "origin.git", "author")
+    commit(folder / "author", "Practice change: nicer captions")
+    return repo
 
 
 def _stub_youtube() -> None:
@@ -103,6 +131,7 @@ def create_practice_app():
     _stub_youtube()
 
     data_dir = Path(tempfile.mkdtemp(prefix="shortsmith-practice-"))
+    repo_dir = _practice_repo(data_dir)
     config = Config(
         _env_file=None,  # never the owner's .env
         env_path=data_dir / ".env",
@@ -112,6 +141,8 @@ def create_practice_app():
         openai_api_key="",
         openai_base_url=Config.model_fields["openai_base_url"].default,
         data_dir=data_dir,
+        repo_dir=repo_dir,
+        update_failed="",
     )
     app = create_app(config)
     with Session(app.state.engine) as session:
@@ -154,7 +185,7 @@ def create_practice_app():
     voice.create_voice = practice_create_voice
     voice.speak = practice_speak
     voice.delete_voice = practice_delete_voice
-    print(f"Practice data folder: {data_dir}")
+    print(f"Practice data folder: {data_dir}\nPractice repo_dir: {repo_dir}", flush=True)
     return app
 
 

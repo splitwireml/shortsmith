@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { api } from '$lib/api';
 	import ApiKeys from '$lib/components/ApiKeys.svelte';
+	import AppUpdates from '$lib/components/AppUpdates.svelte';
 	import Field from '$lib/components/Field.svelte';
 	import MediaChoices from '$lib/components/MediaChoices.svelte';
 	import YoutubeConnect from '$lib/components/YoutubeConnect.svelte';
@@ -99,6 +100,7 @@
 	</section>
 
 	<ApiKeys />
+	<AppUpdates />
 
 	{#if form}
 		<form class="card" onsubmit={save}>

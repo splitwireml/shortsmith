@@ -32,6 +32,14 @@
 		"show_me": { "href": "/settings", "highlight": "api-keys" }
 	},
 	{
+		"id": "app-updates",
+		"title": "Updating or restarting Shortsmith",
+		"body": "Shortsmith checks GitHub every hour. When a new version is ready, go to Settings and choose Update and restart, or turn on Update by itself. An update restarts Shortsmith, usually in a few seconds, and waits if a video is being made or uploaded. If the new version doesn't start, Shortsmith goes back to the version before. Copies downloaded as a ZIP don't update themselves. Use Restart Shortsmith to start the app again without changing versions, as if you had closed and reopened it.",
+		"pages": ["/settings", "/"],
+		"keywords": ["update", "restart", "version", "github", "zip", "automatic"],
+		"show_me": { "href": "/settings", "highlight": "app-updates" }
+	},
+	{
 		"id": "needs-you",
 		"title": "The “Needs you” list",
 		"body": "When a finished video is waiting for your decision, it appears in the Needs you list on the home page. Open it, watch it, then approve it to publish or reject it to throw it away. Nothing is published until you say so.",

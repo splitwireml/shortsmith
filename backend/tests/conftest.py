@@ -1,6 +1,7 @@
 import asyncio
 import inspect
 import os
+import shlex
 import sys
 from pathlib import Path
 
@@ -27,6 +28,28 @@ def _forbidden(path) -> bool:
     return any(p == f or p.startswith(f + os.sep) for f in _FORBIDDEN)
 
 
+def _inside_repo(folder) -> bool:
+    p, repo = os.path.realpath(os.fsdecode(folder)), os.path.realpath(REPO)
+    return p == repo or p.startswith(repo + os.sep)
+
+
+def _repo_tool(args, cwd) -> tuple[str, str] | None:
+    """U1 decision 13: (program, folder) when git, uv or pnpm would act on the real repo."""
+    words = (shlex.split(args, posix=False) if isinstance(args, str)
+             else [os.fsdecode(a) for a in args])
+    words = [w.strip('"') for w in words]
+    if len(words) > 2 and words[1] == "-c" and Path(words[0]).stem in ("sh", "bash", "zsh"):
+        words = shlex.split(words[2])  # shell=True: look at the command it runs
+    program = Path(words[0]).stem.lower() if words else ""
+    if program not in ("git", "uv", "pnpm"):
+        return None
+    folder = os.fsdecode(cwd) if cwd is not None else os.getcwd()
+    for flag, value in zip(words, words[1:]):
+        if program == "git" and flag == "-C":
+            folder = os.path.join(folder, value)  # git joins each -C onto the last
+    return (program, folder) if _inside_repo(folder) else None
+
+
 def _guard(event: str, args: tuple) -> None:
     if event in ("open", "sqlite3.connect") and args and _forbidden(args[0]):
         raise PermissionError(f"Test touched a real secret/data path: {args[0]}")
@@ -37,6 +60,9 @@ def _guard(event: str, args: tuple) -> None:
         raise ConnectionError(f"Test tried to reach the network: {args[0]}")
     if event == "socket.connect" and isinstance(args[1], tuple) and args[1][0] not in _LOCAL_HOSTS:
         raise ConnectionError(f"Test tried to reach the network: {args[1]}")
+    # U1: never git, uv or pnpm in the real repo (Popen's args: executable, args, cwd, env).
+    if event == "subprocess.Popen" and (found := _repo_tool(args[1], args[2])):
+        raise PermissionError(f"Test ran {found[0]} in the real repo: {found[1]}")
 
 
 sys.addaudithook(_guard)
@@ -53,7 +79,9 @@ def make_config(data_dir: Path, gemini_api_key: str = FAKE_GEMINI_KEY, **fields)
     # Provider keys stay empty unless a test passes one, so a developer's shell
     # variables never reach a test (docs/08-providers.md, Manager decisions P1).
     # K1: keys saved in Settings go to a .env inside the temp folder, never the owner's.
+    # U1: `repo_dir` is a temp folder with no .git, so no test checks or updates the real repo.
     fields = {
+        "repo_dir": data_dir / "repo",
         "run_worker": False,
         "env_path": data_dir / ".env",
         "frontend_dir": data_dir / "no-frontend-build",

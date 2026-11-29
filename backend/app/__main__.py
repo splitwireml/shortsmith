@@ -1,55 +1,93 @@
-"""Start Shortsmith: `cd backend && uv run python -m app`.
+"""Start Shortsmith and handle restarts between server processes."""
 
-This is what start.command runs. The web pages are built on the
-first start (or after they are deleted), then the app is served on
-127.0.0.1:8484 and opened in the browser. Opening the browser uses
-the usual `webbrowser` rules, so `BROWSER=true` makes it a no-op.
-"""
-
+import os
 import shutil
 import subprocess
-import threading
-import webbrowser
+import sys
+import time
+from pathlib import Path
 
-import uvicorn
+from app import updates
 
-from app.config import REPO_ROOT, Config
-from app.main import create_app
-
-URL = "http://127.0.0.1:8484"
+REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
-def _build_frontend() -> None:
-    """Build the web pages if there is no built copy yet."""
-    frontend = REPO_ROOT / "frontend"
-    if (frontend / "build" / "index.html").is_file():
-        return
-    # The full path matters on Windows, where pnpm is a .cmd file that
-    # subprocess cannot find by name alone.
-    pnpm = shutil.which("pnpm")
-    if shutil.which("node") is None or pnpm is None:
-        print(
-            "The app's pages still need building, but Node or pnpm was "
-            "not found on this computer. Install them, then start "
-            "Shortsmith again."
-        )
-        return
-    print("Building the app's pages (first start only)…")
-    for command in ([pnpm, "install", "--frozen-lockfile"], [pnpm, "build"]):
-        if subprocess.run(command, cwd=frontend).returncode != 0:
-            print(
-                "Building the app's pages did not finish, so Shortsmith "
-                "is starting without them. Fix the messages above, then "
-                "start Shortsmith again."
-            )
-            return
+def _go_back(repo: Path, old: str, installed: str) -> None:
+    try:
+        updates.rollback(repo, old, installed)
+    except updates.UpdateFailed as exc:
+        print(exc, flush=True)
+
+
+def run(child: list[str], repo: Path) -> int:
+    env = os.environ.copy()
+    # ponytail: the failed version is remembered only until the launcher stops.
+    env.pop("UPDATE_FAILED", None)
+    command = [*child, "--open-browser"]
+    after_update: tuple[str, str] | None = None
+    while True:
+        started = time.monotonic()
+        with subprocess.Popen(command, env=env) as process:
+            try:
+                code = process.wait()
+            except KeyboardInterrupt:
+                return process.wait()  # the child got Ctrl+C too
+        command = child
+
+        # ponytail: only a crash in the first minute counts as a broken start.
+        if after_update and code not in (0, updates.RESTART, updates.UPDATE) and time.monotonic() - started < 60:
+            old, target = after_update
+            print("The new version did not start; going back to the one before.", flush=True)
+            env["UPDATE_FAILED"] = target
+            _go_back(repo, old, target)
+            after_update = None
+            continue
+        after_update = None
+
+        if code == updates.RESTART:
+            continue
+        if code != updates.UPDATE:
+            return code
+
+        try:
+            old = updates.head(repo)
+            target = updates.upstream(repo)
+        except updates.UpdateFailed as exc:
+            print(exc, flush=True)
+            continue
+        try:
+            updates.apply(repo)
+        except updates.UpdateFailed as exc:
+            print(exc, flush=True)
+            try:
+                if updates.head(repo) == old:
+                    continue
+            except updates.UpdateFailed:
+                pass  # An unreadable HEAD does not prove the merge was refused.
+            env["UPDATE_FAILED"] = target
+            _go_back(repo, old, target)
+        else:
+            after_update = (old, target)
 
 
 def main() -> None:
-    _build_frontend()
-    # The timer fires just after uvicorn starts listening below.
-    threading.Timer(1.0, webbrowser.open, args=(URL,)).start()
-    uvicorn.run(create_app(Config()), host="127.0.0.1", port=8484)
+    if not (REPO_ROOT / "frontend" / "build" / "index.html").is_file():
+        if shutil.which("node") is None or shutil.which("pnpm") is None:
+            print(
+                "The app's pages still need building, but Node or pnpm was not found on this "
+                "computer. Install them, then start Shortsmith again."
+            )
+        else:
+            print("Building the app's pages (first start only)…", flush=True)
+            try:
+                updates.build_frontend(REPO_ROOT)
+            except updates.UpdateFailed:
+                print(
+                    "Building the app's pages did not finish, so Shortsmith is starting without "
+                    "them. Fix the messages above, then start Shortsmith again."
+                )
+    # ponytail: a changed launcher takes effect the next time Shortsmith is fully started.
+    sys.exit(run([sys.executable, "-m", "app.serve"], REPO_ROOT))
 
 
 if __name__ == "__main__":

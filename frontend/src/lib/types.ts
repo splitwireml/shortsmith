@@ -97,6 +97,7 @@ export interface Settings {
 	max_storage_gb: number;
 	practice_mode: boolean;
 	onboarding_done: boolean;
+	auto_update: boolean;
 	planner_model: string;
 	planner_effort: string;
 	reviewer_model: string;
@@ -115,6 +116,17 @@ export interface Settings {
 	voice_provider: string;
 	// The preset voice that speaks narration while voices are not Google's.
 	narrator_voice: string;
+}
+
+export interface UpdateInfo {
+	can_update: boolean | null;
+	version: string | null;
+	version_date: string | null;
+	behind: number;
+	changes: string[];
+	problem: string | null;
+	checked_at: string | null;
+	started_at: string;
 }
 
 export interface SystemCheck {

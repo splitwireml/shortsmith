@@ -289,3 +289,169 @@ Restart button works.
 Exact copy, the banner's styling, and whether "Check now" shows a spinner.
 
 ## Manager decisions
+
+Checked against the code on 2026-11-29 (manager t91) before any test was written.
+
+1. **Workers.** Tester `opus-xhigh`, coder Codex `sol62-xhigh`, reviewer a separate fresh
+   `sol62-xhigh`. A role whose Codex screen shows a usage limit moves to `opus-max` (noted here).
+2. **Patch points.** `__main__.py` does `from app import updates` and calls `updates.apply`,
+   `updates.rollback`, `updates.head`, `updates.upstream` and `updates.build_frontend` through the
+   module; `api/system.py` calls `updates.check` the same way. Inside `updates.py`, `apply` and
+   `rollback` call two module functions: `uv_sync(repo)` (`uv sync --frozen` in `backend/`) and
+   `build_frontend(repo)`. Tests patch these with `monkeypatch.setattr(updates, …)`.
+3. **The launcher loads no third-party package.** `__main__.py` and `updates.py` import only the
+   standard library (plus `app.updates`). `__main__` works out its own `REPO_ROOT` the way
+   `config.py` does instead of importing `app.config`: that loads pydantic, and on Windows
+   `uv sync` cannot replace a `.pyd` a running process has loaded.
+4. **`uv sync --frozen`, never plain `uv sync`.** A plain sync may rewrite `uv.lock` (another uv
+   version), which dirties the tree and blocks every later update. uv is
+   `os.environ.get("UV") or shutil.which("uv")` (`uv run` sets `UV`; checked with uv 0.10.0); pnpm
+   through `shutil.which` as today. A missing tool raises `UpdateFailed`.
+5. **`_git`** also passes `stdin=DEVNULL` and captures output. A non-zero exit, the timeout or a
+   missing `git` raises `UpdateFailed` naming the step; `check` catches it and never raises.
+6. **`check` result, exact.**
+   - Always the keys `can_update, version, version_date, behind, changes, problem, checked_at`.
+     `version` = `rev-parse --short HEAD`, `version_date` = `log -1 --format=%cI`, `checked_at` =
+     `datetime.now(UTC).isoformat()`, `changes` newest first (at most 5), `behind` = commits in
+     `HEAD..@{u}` (0 when unknown).
+   - No `.git` (`(repo / ".git").exists()`; in a worktree it is a file): `can_update` False,
+     `version` and `version_date` None, `behind` 0, `changes` [], `problem` the ZIP sentence below,
+     so `POST /updates/apply` answers 409 with it rather than "already up to date".
+   - With `.git`, `can_update` is True even when there is a problem; the other fields are filled
+     as far as git can tell.
+   - The sentences (tests match the fragment in brackets):
+     - fetch: "Couldn't reach GitHub to check for updates. Shortsmith tries again every hour."
+       [Couldn't reach GitHub]
+     - no upstream: "This copy doesn't follow a branch on GitHub, so it can't update itself."
+       [doesn't follow a branch]
+     - uncommitted: "Some of Shortsmith's files were changed on this computer, so it won't update
+       over them." [changed on this computer]
+     - local commits: "This copy has changes that aren't on GitHub yet, so it won't update over
+       them." [aren't on GitHub]
+     - went back: the brief's sentence [went back]
+     - ZIP: "This copy was downloaded as a ZIP, so it can't update itself. The README explains how
+       to update it." [downloaded as a ZIP]
+7. **`apply`** reads HEAD itself before merging, for the `frontend/` diff. `rollback` always runs
+   `uv_sync` and `build_frontend`, as the brief says.
+8. **Launcher `run(child, repo) -> int`.**
+   - The child inherits the launcher's folder (`backend/`; the project is not an installed
+     package, so `-m app.serve` needs it) and `os.environ`, plus `UPDATE_FAILED=<sha>` once an
+     update has failed (absent before).
+   - Only the first run after a successful `apply` counts as "after an update". After a rollback
+     the next run is plain: if it fails too, `run` returns its code. No second rollback, no loop.
+   - `rollback` raising `UpdateFailed`: print it and start again anyway.
+   - Ctrl+C: catch `KeyboardInterrupt`, wait for the child (it got the same signal and shuts
+     down by itself), return its code, no traceback.
+   - `# ponytail:` `failed` lives in the launcher's memory, so a full restart forgets it; with
+     auto-update on, a broken version is tried once more per full start and rolled back again.
+9. **`serve.py`** wraps `server.run()` in `try/except KeyboardInterrupt: pass` as `uvicorn.run`
+   does (uvicorn 0.54 re-raises the caught Ctrl+C after its graceful shutdown). The opened URL
+   uses the same port.
+10. **App state, set in `create_app`:** `exit_code = None`; `update` = the empty result
+    `{can_update: None, version: None, version_date: None, behind: 0, changes: [], problem: None,
+    checked_at: None}`; `started_at` = `datetime.now(UTC).isoformat()`. In tests "`exit_code`
+    unset" means `app.state.exit_code is None`. `GET /updates` and `POST /updates/check` return the
+    same shape: the stored result plus `started_at`.
+11. **`step(app)` and `watch(app)` are `async`** (`step` awaits `asyncio.to_thread(updates.check,
+    …)`); tests run `asyncio.run(step(app))` on a `create_app(config)` app. `step` reads
+    `auto_update` with its own `Session(app.state.engine)`. `step` and both routes pass
+    `config.update_failed` as `failed`.
+12. **`this_computer(request)`** is a plain function, used as a dependency (or called first) on the
+    three POSTs and `PUT /settings/keys`. The Origin's hostname comes from
+    `urllib.parse.urlsplit`; `null` or unreadable counts as foreign. The new sentence still holds
+    "this computer", so K1's `test_keys_can_only_be_changed_from_this_computer` passes unchanged.
+    Not on GETs or `PUT /settings`: a cross-site PUT needs a CORS preflight the app never grants.
+13. **Audit guard (tester).** The `subprocess.Popen` event's args are `(executable, args, cwd,
+    env)`. The program is `Path(args[0]).stem` (`pnpm.cmd` is pnpm; a string `args` means its first
+    word). The folder it acts on: for git the `-C` path when given, else `cwd`; for uv and pnpm
+    `cwd`. `cwd=None` means `os.getcwd()`, which is `backend/` under pytest, so it is refused.
+    The existing ffmpeg/ffprobe calls are not affected.
+14. **Git in tests and the practice server never reads the owner's git config.** The fixture sets
+    `GIT_CONFIG_GLOBAL` to an empty temp file, `GIT_CONFIG_NOSYSTEM=1` and the `GIT_AUTHOR_*` /
+    `GIT_COMMITTER_*` names with `monkeypatch.setenv`, so `_git` runs isolated too. The practice
+    server gives its own commits `-c user.name=… -c user.email=… -c commit.gpgsign=false`.
+15. **Old database.** The settings old-DB test in `test_providers_app.py` creates its row from
+    today's models and drops only the provider columns, so `auto_update` needs no entry there. The
+    new test drops `auto_update` itself and checks that `init_db` brings it back as False.
+    `test_api.py`'s `DEFAULT_SETTINGS` may gain `auto_update: False`.
+16. **Frontend.**
+    - `types.ts`: `UpdateInfo` (decision 10's shape, `started_at: string`) and
+      `Settings.auto_update: boolean`.
+    - The banner hides silently when `GET /updates` fails. The build swaps the owner's page at
+      once, and their running server has no such route until they restart it by hand once.
+    - `AppUpdates.svelte`'s `<section class="card" id="app-updates">` renders at once, outside any
+      `{#if}`, so `?highlight=app-updates` finds it (K1 decision 10). It loads `auto_update` with
+      its own `GET /settings` and saves `PUT /settings {auto_update}`. The main form's save list
+      stays as it is: it never sends `auto_update`, so neither save undoes the other.
+    - While waiting for a restart, failed polls are expected (the server is down) and ignored;
+      only a new `started_at` or the 3 minutes end the wait.
+    - "What is this?" on the switch is `Field`'s inline help (K1 decision 8); the `app-updates`
+      article is in the Help drawer on `/settings` and `/`, and its "Show me" goes to the card.
+17. **Nobody runs the launcher or the server from this repo.** `python -m app` or
+    `python -m app.serve` here would fetch the real repo every hour. Coders check their work on the
+    practice server with `PRACTICE_PORT=8487`. The one real launcher run is the manager's, in a
+    scratch clone.
+18. **Walk seed.** For step 4 the manager puts a video in the practice server's temp `app.db` with
+    `sqlite3` in `publishing` (`busy` counts it and the worker never advances it, so it stays put),
+    then sets it to `failed` to clear it.
+19. **Skipped:** a lock between the busy check and the shutdown (the worker could start a stage in
+    that sub-second window); keeping `failed` across a full restart (decision 8).
+20. **uvicorn's own exit 3.** uvicorn 0.54's `Server.startup` calls `sys.exit(3)` (its
+    `STARTUP_FAILURE`) when the port is taken or the lifespan fails. That is the same number as
+    `RESTART`, so the launcher would restart forever, and an update that fails at start-up would
+    never roll back. `serve.py` turns any `SystemExit` from `server.run()` into exit 1 (found by
+    the manager while checking the coder's work; one real test with a taken port).
+21. **Review (nine findings; Chrome walk passed at 1280 and 375 px).** Accepted:
+    - `rollback(repo, old, installed)` resets only while HEAD is still the installed commit;
+      otherwise it refuses with a sentence before running git, uv or pnpm. `reset --keep`
+      protects edits, not a commit made during the update.
+    - `_run` has a 10-minute timeout, so a stuck uv or pnpm goes down the rollback path.
+    - When `apply` fails with HEAD still at `old` (refused before the merge), the launcher just
+      starts the same version again: no rollback, no tools, no `UPDATE_FAILED`.
+    - `_git` also sets `GCM_INTERACTIVE=never`, so Git Credential Manager fails instead of
+      opening a sign-in window every hour.
+
+    Declined:
+    - Marking server-only runs. The README says `python -m app.serve` has no launcher to bring
+      it back.
+    - Keeping the old build aside. Rollback rebuilds the pages, and the next start rebuilds a
+      missing build, so this covers only a double failure.
+    - `REPO_DIR` overriding `repo_dir`. Nothing sets it.
+    - A second click changing a restart into an update. That takes two clicks in the same
+      second, and an update includes the restart.
+    - Sharing one store between the banner and the card. The gap is cosmetic: the card has
+      "Check now" and the banner refreshes every 15 minutes.
+22. **Workers as planned.** Codex screens said "weekly limit: 25% left" (24% at review); no
+    limit was hit, so no role moved to `opus-max`. For step 4 the reviewer ran the manager's
+    `sqlite3` line to clear the seeded video.
+
+## Done (2026-11-29, U1)
+
+- `python -m app` is now a standard-library launcher (`__main__.py`) that runs
+  `python -m app.serve` as a child. Exit 3 restarts it. Exit 4 updates it: ff-only merge with no autostash,
+  `uv sync --frozen`, and a page build if `frontend/` changed. A failed step or a crash within 60 s
+  goes back with `git reset --keep`, but only while HEAD is still the installed commit.
+- `updates.check` fetches and reports what is behind, the newest 5 subjects and one plain problem
+  sentence; it never raises, and ZIP copies run no git. An hourly watcher checks first after 10 s.
+  Auto-update is off by default and skips while a video is busy.
+- New routes: `GET /api/updates`, `POST /api/updates/check`, `POST /api/updates/apply`, `POST
+  /api/restart`. A busy video gives 409. The POSTs and `PUT /settings/keys` refuse a foreign host
+  or Origin (403).
+- Settings card "Shortsmith itself", a banner on every page and an `app-updates` help article.
+  `docs/02-architecture.md` and the README are updated.
+- uvicorn's own exit 3 (port taken, start-up failure) becomes exit 1, so it can never read as
+  "restart" (decision 20).
+- Gates: 211 backend tests (41 new in `test_updates.py`, `test_system_api.py` and the guard), `pnpm
+  check` 0/0, build ok, vitest 74. The audit guard refuses git, uv and pnpm in the real repo.
+  `.env` unchanged (checked by stat).
+- Reviewer's Chrome walk on 8486 passed at 1280 and 375 px. Nine findings: four fixed, five
+  declined (decision 21).
+- Manager's real launcher check in a scratch clone (port 8488, no `.env`, fresh practice DB). It
+  restarted, updated to a pushed commit, and rolled a broken `serve.py` back to the previous
+  commit, with the went-back problem shown. A second launcher on the taken port exited 1 once, and
+  Ctrl+C stopped both cleanly. The scratch folder is deleted.
+- Left as is: the merge prints nothing (git output is captured; HEAD shows it ran); `failed` is
+  forgotten on a full restart (decision 8).
+- The owner must restart Shortsmith once by hand (close it, start it again) to get the launcher.
+  Until then the new card's "Check now" shows an error, because the running server has no such
+  route. After that, Restart and Update work from Settings.

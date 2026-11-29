@@ -1,8 +1,10 @@
 <script lang="ts">
 	import { page } from '$app/state';
+	import { api } from '$lib/api';
 	import HelpDrawer from '$lib/components/HelpDrawer.svelte';
 	import { highlightElement } from '$lib/highlight';
 	import { practiceState, refreshPractice } from '$lib/practice.svelte';
+	import type { UpdateInfo } from '$lib/types';
 	import { onMount, type Snippet } from 'svelte';
 	import '../app.css';
 
@@ -10,10 +12,24 @@
 
 	let helpOpen = $state(false);
 	let menuOpen = $state(false);
+	let updateReady = $state(false);
 
 	// Practice state is read once here; settings writers update the
 	// shared value on every successful save from then on.
-	onMount(() => void refreshPractice());
+	onMount(() => {
+		void refreshPractice();
+		async function refreshUpdates() {
+			try {
+				const update = await api.get<UpdateInfo>('/updates');
+				updateReady = update.behind > 0 && !update.problem;
+			} catch {
+				updateReady = false;
+			}
+		}
+		void refreshUpdates();
+		const timer = setInterval(refreshUpdates, 15 * 60 * 1000);
+		return () => clearInterval(timer);
+	});
 
 	$effect(() => {
 		void page.url.pathname;
@@ -68,6 +84,13 @@
 	</div>
 {/if}
 
+{#if updateReady}
+	<div class="update-banner">
+		A new version of Shortsmith is ready.
+		<a href="/settings?highlight=app-updates">See what's new</a>
+	</div>
+{/if}
+
 <header class="site-header">
 	<div class="header-inner">
 		<a class="brand" href="/">
@@ -114,6 +137,14 @@
 <HelpDrawer open={helpOpen} onClose={() => (helpOpen = false)} />
 
 <style>
+	.update-banner {
+		background: var(--green-bg);
+		border-bottom: 1px solid var(--green-ink);
+		color: var(--green-ink);
+		padding: 0.55rem 1rem;
+		text-align: center;
+	}
+
 	.site-header {
 		background: var(--paper);
 		border-bottom: 1px solid var(--line);

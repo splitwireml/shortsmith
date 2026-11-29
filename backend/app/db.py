@@ -13,6 +13,7 @@ from app.models import Settings
 # Defaults match the model defaults, so old rows read the same as new ones.
 _NEW_COLUMNS = {
     "settings": {
+        "auto_update": "BOOLEAN NOT NULL DEFAULT 0",
         "voice_model": "VARCHAR NOT NULL DEFAULT 'gemini-3.8-flash-tts'",
         "video_provider": "VARCHAR NOT NULL DEFAULT 'google'",
         "image_provider": "VARCHAR NOT NULL DEFAULT 'google'",

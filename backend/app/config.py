@@ -37,6 +37,8 @@ class Config(BaseSettings):
     openai_base_url: str = "https://api.openai.com/v1"
     env_path: Path = REPO_ROOT / ".env"
     data_dir: Path = REPO_ROOT / "data"
+    repo_dir: Path = REPO_ROOT
+    update_failed: str = ""
     # Tests turn the background worker loop off and drive every step
     # themselves; start-up recovery still runs either way.
     run_worker: bool = True
