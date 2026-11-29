@@ -749,3 +749,21 @@ and the calls made:
     Muse's reset); no worker hit a usage limit.
 20. R5 moved the token block into `frontend/src/tokens.css`, imported on the first line of
     `app.css`, so both stay under 250 lines; raw colours and sizes live only in those two.
+
+## Done (2026-11-29, R1–R5)
+
+- Every screen in `docs/ui-redesign/mockups/` is built: the dark sidebar shell (Make a video, Needs-you
+  count, budget meter, working practice switch, slide-in menu below 860 px), tabs and steps with their
+  own address, and the new `/analytics` and `/pipelines/[id]/edit`. Commits 53a37fe, 7ffce02, 71c5298,
+  9e7755a, ce88367 on top of the plan (290c645); nothing pushed.
+- Components in three layers: 23 `ui/` atoms and molecules, 4 `shell/` parts, the organisms; no new
+  dependency, fonts served from `static/fonts`, tokens in `src/tokens.css`. `PipelineForm`, `VideoCard`
+  and the old banners are gone; every element id a help "Show me" uses still works.
+- Backend: `GET /insights` rows gain `pipeline_id`, `shares`, `subscribers_gained`, `snapshots`.
+- Gates: backend 212 passed; vitest 74 → 180 (chart, videoSteps, videoRows, videoTabs, viewerNumbers,
+  approval, recipeSteps, analytics, settingsTabs); `pnpm check` 0/0; build ok.
+- Workers: tester `opus-xhigh` (R1–R4), coder and a fresh reviewer Codex `sol62-xhigh` every sprint;
+  38 review findings: 37 fixed (one moved to R4), 1 declined (decision 18). No usage limit hit; Codex
+  showed 12% weekly left at the end. No paid call: every walk ran on practice servers with scratch builds.
+- The owner's app on 8484 was started at 21:44, after R4, so it already serves the new fields: no
+  restart needed, a page reload shows the final build. Open: "Show me" still does not move focus.
