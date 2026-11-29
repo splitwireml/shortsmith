@@ -45,6 +45,7 @@ fonts/       the seven font files to copy into frontend/static/fonts/, and their
 | Money spent | `/costs` | `money-spent` |
 | Lessons | `/insights` | `lessons` |
 | Settings | `/settings` | `settings--money-and-practice`, `--youtube`, `--api-keys`, `--storage`, `--advanced`, `--app-updates` |
+| Settings, AI models (docs/15; replaces `--advanced`) | `/settings?tab=advanced` | `settings--ai-models`, `settings--ai-models--picker`, `settings--ai-models--price` (these three use token names in a `<style>` block instead of inline styles) |
 | Setup guide | `/setup` | `setup-guide--1-check`, `--2-connect-youtube`, `--3-first-recipe`, `--4-budget`, `--5-practice-video` |
 | Make a video (dialog) | opened from the sidebar on any page | `make-video-popover` |
 | Help (drawer) | opened from the sidebar or the `?` key | `help-drawer` |

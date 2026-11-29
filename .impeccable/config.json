@@ -1,0 +1,35 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "space grotesk",
+        "files": [
+          "docs/ui-redesign/mockups/settings--ai-models*.html"
+        ],
+        "createdAt": "2026-11-29T22:13:27.982Z",
+        "reason": "Project design system: docs/12-ui-redesign.md tokens (display face), already shipped in R1; the mockup must match the app"
+      },
+      {
+        "rule": "overused-font",
+        "value": "inter",
+        "files": [
+          "docs/ui-redesign/mockups/settings--ai-models*.html"
+        ],
+        "createdAt": "2026-11-29T22:13:27.998Z",
+        "reason": "Project design system: docs/12-ui-redesign.md tokens (text face), already shipped in R1; the mockup must match the app"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "docs/ui-redesign/mockups/settings--ai-models*.html"
+        ],
+        "createdAt": "2026-11-29T22:13:35.380Z",
+        "reason": "Only two hits, both shipped docs/12 patterns: the underline tab bar (Tabs.svelte, mark on the bottom border) and the input group (InputAffix.svelte, borderless input filling the box). Real tight paddings in these mockups were fixed first"
+      }
+    ]
+  }
+}
