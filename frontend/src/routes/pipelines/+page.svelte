@@ -1,126 +1,92 @@
 <script lang="ts">
-	import { api } from '$lib/api';
-	import { timeAgo } from '$lib/format';
-	import type { Pipeline, Video } from '$lib/types';
 	import { onMount } from 'svelte';
+	import { api } from '$lib/api';
+	import RecipeCard from '$lib/components/RecipeCard.svelte';
+	import Button from '$lib/components/ui/Button.svelte';
+	import Notice from '$lib/components/ui/Notice.svelte';
+	import PageHeader from '$lib/components/ui/PageHeader.svelte';
+	import { recipeInput } from '$lib/recipeSteps';
+	import { refreshShell } from '$lib/shell.svelte';
+	import type { Pipeline, Video } from '$lib/types';
 
-	let pipelines = $state<Pipeline[]>([]);
+	let recipes = $state.raw<Pipeline[]>([]);
 	let loading = $state(true);
+	let loadError = $state('');
 	let error = $state('');
 	let notice = $state('');
-	let busyId = $state<number | null>(null);
+	let busy = $state<{ id: number; action: 'run' | 'schedule' } | null>(null);
 
 	async function load() {
 		loading = true;
+		loadError = '';
 		try {
-			pipelines = await api.get<Pipeline[]>('/pipelines');
-			error = '';
+			recipes = await api.get<Pipeline[]>('/pipelines');
 		} catch (caught) {
-			error =
-				caught instanceof Error ? caught.message : 'Your recipes could not be loaded. Try again.';
+			loadError = caught instanceof Error ? caught.message : 'Your recipes could not be loaded. Try again.';
 		} finally {
 			loading = false;
 		}
 	}
 
-	async function makeNow(pipeline: Pipeline) {
-		if (busyId !== null) return;
-		busyId = pipeline.id;
-		notice = '';
+	async function act(recipe: Pipeline, action: 'run' | 'schedule') {
+		if (busy) return;
+		busy = { id: recipe.id, action };
 		error = '';
+		notice = '';
 		try {
-			await api.post<Video[]>(`/pipelines/${pipeline.id}/run`, { count: 1, is_test: false });
-			notice = `A new video from “${pipeline.name}” has been started. See it under Videos.`;
+			const href = `/pipelines/${recipe.id}`;
+			if (action === 'run') {
+				await api.post<Video[]>(`${href}/run`, { count: 1, is_test: false });
+				void refreshShell();
+				notice = `A new video from “${recipe.name}” has been started. See it under Videos.`;
+			} else {
+				const updated = await api.put<Pipeline>(href, { ...recipeInput(recipe), active: !recipe.active });
+				recipes = recipes.map((item) => item.id === updated.id ? updated : item);
+				notice = updated.active ? 'The schedule is running.' : 'This recipe is paused.';
+			}
 		} catch (caught) {
-			error =
-				caught instanceof Error ? caught.message : 'The video could not be started. Try again.';
+			error = caught instanceof Error ? caught.message : 'That could not be done just now. Try again.';
 		} finally {
-			busyId = null;
+			busy = null;
 		}
 	}
 
 	onMount(load);
 </script>
 
-<div class="container stack">
-	<div class="row-between">
-		<div>
-			<h1>Channel recipes</h1>
-			<p class="lede">
-				A recipe is your saved instructions for one kind of video. Every video is made from a
-				recipe.
-			</p>
-		</div>
-		<a class="btn btn-primary" href="/pipelines/new">Create a new recipe</a>
-	</div>
+<div class="container catalog">
+	<PageHeader title="Recipes" lede="A recipe is your saved instructions for one kind of video. Every video is made from a recipe.">
+		{#snippet actions()}<Button variant="primary" icon="plus" href="/pipelines/new">New recipe</Button>{/snippet}
+	</PageHeader>
 
-	{#if notice}
-		<div class="notice"><p>{notice}</p></div>
-	{/if}
-	{#if error}
-		<div class="error-box">
-			<p>{error}</p>
-			<p><button class="btn btn-small" onclick={load}>Try again</button></p>
-		</div>
-	{/if}
-	{#if loading}
-		<p class="muted">Loading…</p>
-	{/if}
+	{#if notice}<Notice tone="ok">{notice}</Notice>{/if}
+	{#if error}<Notice tone="error">{error}</Notice>{/if}
+	{#if loadError}<Notice tone="error"><p>{loadError}</p><Button size="sm" onclick={load}>Try again</Button></Notice>{/if}
+	{#if loading}<p class="muted">Loading…</p>{/if}
 
-	<div id="recipes-list" class="stack">
-		{#if !loading && pipelines.length === 0 && !error}
-			<section class="card">
+	<div id="recipes-list" class="recipes">
+		{#if !loading && !loadError && !recipes.length}
+			<section class="card empty">
 				<h2>No recipes yet</h2>
-				<p>
-					Start from a ready-made recipe like Animals or Facts, describe your idea in one
-					sentence, or fill in the form yourself. It takes a couple of minutes.
-				</p>
-				<p><a class="btn" href="/pipelines/new">Create your first recipe</a></p>
+				<p>Start from a ready-made recipe like Animals or Facts, describe your idea in one sentence, or fill in the form yourself. It takes a couple of minutes.</p>
+				<p><Button href="/pipelines/new">Create your first recipe</Button></p>
 				<p class="muted small">Or follow the <a href="/setup">setup guide</a> step by step.</p>
 			</section>
 		{/if}
-
-		{#each pipelines as pipeline (pipeline.id)}
-			<article class="card">
-				<div class="row-between">
-					<h2><a href="/pipelines/{pipeline.id}">{pipeline.name}</a></h2>
-					<span class="badge {pipeline.active ? 'badge-ok' : ''}">
-						{pipeline.active
-							? 'Running on schedule'
-							: pipeline.last_run_at
-								? 'Paused'
-								: 'Schedule not started'}
-					</span>
-				</div>
-				<p>{pipeline.niche}</p>
-				<p class="muted small">
-					{pipeline.videos_per_run}
-					{pipeline.videos_per_run === 1 ? 'video' : 'videos'} every {pipeline.every_days}
-					{pipeline.every_days === 1 ? 'day' : 'days'} · about {pipeline.target_seconds} seconds
-					each ·
-					{#if pipeline.last_run_at}
-						last started {timeAgo(pipeline.last_run_at)}
-					{:else}
-						has not made a video yet
-					{/if}
-				</p>
-				{#if !pipeline.active}
-					<p class="muted small">
-						Saved paused: nothing is scheduled yet. Open the recipe to start its schedule when
-						you are ready — making a video by hand works now.
-					</p>
-				{/if}
-				<p class="row">
-					<a class="btn btn-small" href="/pipelines/{pipeline.id}">Open recipe</a>
-					<button
-						class="btn btn-small"
-						disabled={busyId !== null}
-						onclick={() => makeNow(pipeline)}
-					>
-						{busyId === pipeline.id ? 'Starting…' : 'Make a video now'}
-					</button>
-				</p>
-			</article>
+		{#each recipes as recipe (recipe.id)}
+			<RecipeCard {recipe} busy={busy !== null}
+				running={busy?.id === recipe.id && busy.action === 'run'}
+				changing={busy?.id === recipe.id && busy.action === 'schedule'}
+				onRun={() => void act(recipe, 'run')} onToggle={() => void act(recipe, 'schedule')} />
 		{/each}
 	</div>
+	{#if recipes.length}
+		<p class="muted small">A paused recipe does not start videos on its own. Making a video by hand still works.</p>
+	{/if}
 </div>
+
+<style>
+	.catalog { display: grid; gap: var(--gap-section); }
+	.recipes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)); gap: var(--gap-cards); }
+	.empty p:last-child { margin: 0; }
+</style>

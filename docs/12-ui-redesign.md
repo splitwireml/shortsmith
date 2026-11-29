@@ -739,3 +739,8 @@ and the calls made:
     the Videos table cannot tell "not checked yet" from a real 0 until R4 adds `snapshots`:
     R4's `videoRows` shows a dash when a row's `snapshots` is empty, and keeps today's value
     when the field is missing (old server).
+18. R3: on a saved character or setting, a click on a step starts the change part
+    (`CHANGE_PARTS`) that holds the step at that part's first screen, exactly as today's
+    Change buttons do, so every answer that feeds the saved sentence is asked again (jumping
+    straight to "When" rebuilt the setting from that one answer and dropped place and mood).
+    "Show me" keeps today's `lib/highlight.ts` (scroll and pulse, no focus move).

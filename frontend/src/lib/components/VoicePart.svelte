@@ -1,4 +1,7 @@
 <script lang="ts">
+	import Badge from './ui/Badge.svelte';
+	import Button from './ui/Button.svelte';
+	import Notice from './ui/Notice.svelte';
 	// The voice make screen: the words in one sentence, the language,
 	// the buttons, then a sample to listen to once it is made.
 	import { VOICE_LANGUAGES, isPracticeVoice } from '$lib/assets';
@@ -35,7 +38,7 @@
 	);
 </script>
 
-<section class="card stack">
+<div class="stack part">
 	{#if summary}
 		<p>{summary}</p>
 	{:else}
@@ -72,31 +75,31 @@
 	</Field>
 
 	{#if error}
-		<div class="error-box"><p>{error}</p></div>
+		<Notice tone="error">{error}</Notice>
 	{/if}
 
 	<p class="row">
 		{#if !made}
-			<button class="btn btn-primary" disabled={busy || disabled} onclick={onMake}>
+			<Button variant="primary" size="lg" disabled={busy || disabled} onclick={onMake}>
 				{busy ? 'Making…' : 'Make the voice'}
-			</button>
+			</Button>
 			{#if onSkip}
-				<button class="linklike" disabled={busy || disabled} onclick={onSkip}>Skip</button>
+				<Button variant="link" disabled={busy || disabled} onclick={onSkip}>Skip</Button>
 			{/if}
 		{:else if changed}
-			<button class="btn btn-primary" disabled={busy || disabled} onclick={onMake}>
+			<Button variant="primary" size="lg" disabled={busy || disabled} onclick={onMake}>
 				{busy ? 'Making…' : 'Make the new voice'}
-			</button>
-			<button class="btn" disabled={busy || disabled} onclick={onKeepCurrent}>
-				Keep the current one →
-			</button>
+			</Button>
+			<Button disabled={busy || disabled} onclick={onKeepCurrent}>
+				Keep the current one
+			</Button>
 		{:else}
-			<button class="btn btn-primary" disabled={busy || disabled} onclick={onLooksGood}>
-				Looks good →
-			</button>
-			<button class="btn" disabled={busy || disabled} onclick={onMake}>
+			<Button variant="primary" size="lg" disabled={busy || disabled} onclick={onLooksGood}>
+				Looks good
+			</Button>
+			<Button disabled={busy || disabled} onclick={onMake}>
 				{busy ? 'Making…' : 'Make again'}
-			</button>
+			</Button>
 		{/if}
 		<span class="muted small">{priceHint}</span>
 	</p>
@@ -107,7 +110,7 @@
 	{#if sampleKey}
 		<div class="stack">
 			{#if practiceVoice}
-				<p><span class="badge badge-needs">Practice sample · plays a test tone</span></p>
+				<p><Badge tone="needs">Practice sample · plays a test tone</Badge></p>
 				<p class="muted small">
 					This sample is only a test tone, not the voice. To hear the real voice and have it
 					narrate real videos, make it again with practice mode off. When the characters speak
@@ -137,9 +140,11 @@
 		<textarea aria-label="Fine-tune the words" bind:value={prompt} disabled={busy || disabled}>
 		</textarea>
 	</details>
-</section>
+</div>
 
 <style>
+	.part p { margin-bottom: 0; }
+	.part audio { max-width: 100%; }
 	summary {
 		font-weight: 700;
 		cursor: pointer;

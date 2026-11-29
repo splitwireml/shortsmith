@@ -2,9 +2,12 @@
 	// A few big choice chips for one wizard screen. Picking a chip that
 	// completes the answer asks the wizard to move on by itself;
 	// "Something else…" never does — type, then Enter or Next.
+	import Icon from './ui/Icon.svelte';
+
 	type Props = {
 		options: string[];
 		pick: 'one' | number;
+		optional?: boolean;
 		selected: string[];
 		hideCustom?: boolean;
 		swatches?: boolean;
@@ -15,7 +18,7 @@
 	};
 
 	let {
-		options, pick, selected, hideCustom = false, swatches = false,
+		options, pick, selected, optional = false, hideCustom = false, swatches = false,
 		disabled = false, onPick, onConfirm, onCancelAuto
 	}: Props = $props();
 
@@ -85,9 +88,10 @@
 	}
 </script>
 
-{#if pick !== 'one'}
-	<p class="muted">Pick up to {pick}</p>
-{/if}
+<p class="muted">{pick === 'one' ? 'Pick one.' : `Pick up to ${pick}.`}
+	{#if optional}You may skip this.{/if}
+	<strong>{selected.length} picked</strong>
+</p>
 
 <div class="chips">
 	{#each options as option (option)}
@@ -99,21 +103,17 @@
 			disabled={disabled || (pick !== 'one' && !selected.includes(option) && selected.length >= max)}
 			onclick={() => tapOption(option)}
 		>
-			{#if swatches}<span class="swatch" style="background: {option.toLowerCase()}"></span>{/if}
+			{#if swatches}<span class="swatch" style:--swatch={option.toLowerCase()}></span>{/if}
+			{#if selected.includes(option)}<Icon name="check" size={14} weight={2.5} />{/if}
 			{option}
 		</button>
 	{/each}
-	{#if !hideCustom}
-		<button
-			type="button"
-			class="chip"
-			class:chosen={showCustom || customValue !== ''}
-			aria-pressed={showCustom || customValue !== ''}
-			disabled={customDisabled}
-			onclick={openCustom}>Something else…</button
-		>
-	{/if}
 </div>
+
+{#if !hideCustom && !showCustom}
+	<button type="button" class="linklike custom" disabled={customDisabled} onclick={openCustom}>Something else…</button>
+{/if}
+
 
 {#if atLimit && !hideCustom}
 	<p class="muted small">Remove a choice to add your own words.</p>
@@ -121,7 +121,7 @@
 
 {#if showCustom && !hideCustom}
 	<p>
-		<label class="custom-label" for="something-else">Your own words</label>
+		<label class="custom-label" for="something-else">Or say it in your own words</label>
 		<input
 			id="something-else"
 			bind:this={customInput}
@@ -135,53 +135,19 @@
 {/if}
 
 <style>
-	.chips {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.6rem;
-	}
-
+	p { margin: 0; }
+	strong { color: var(--ink); }
+	.chips { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 10px; }
 	.chip {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.5rem;
-		min-height: 3rem;
-		padding: 0.65rem 1.1rem;
-		border: 1px solid var(--line);
-		border-radius: 999px;
-		background: var(--paper);
-		color: var(--ink);
-		font: inherit;
-		font-weight: 600;
-		cursor: pointer;
+		display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+		min-height: calc(var(--h-lg) + 8px); padding: 8px 12px;
+		border: 1px solid var(--line-button); border-radius: var(--radius-tile);
+		background: var(--surface); color: var(--ink); font-size: var(--text-sm); font-weight: 600; cursor: pointer;
 	}
-
-	.chip:hover {
-		border-color: var(--ink-soft);
-	}
-
-	.chip:disabled {
-		opacity: 0.55;
-		cursor: not-allowed;
-	}
-
-	.chip.chosen {
-		background: var(--primary);
-		border-color: var(--primary-dark);
-		color: #ffffff;
-	}
-
-	.swatch {
-		width: 1.1rem;
-		height: 1.1rem;
-		border-radius: 50%;
-		border: 1px solid rgba(0, 0, 0, 0.25);
-		flex: none;
-	}
-
-	.custom-label {
-		display: block;
-		font-weight: 700;
-		margin-bottom: 0.3rem;
-	}
+	.chip:hover:not(:disabled) { border-color: var(--ink-muted); }
+	.chip:disabled { opacity: .55; cursor: not-allowed; }
+	.chip.chosen { background: var(--ink); border-color: var(--ink); color: var(--surface); }
+	.swatch { width: 1rem; aspect-ratio: 1; border-radius: var(--radius-pill); border: 1px solid var(--line-control); background: var(--swatch); flex: none; }
+	.custom { align-self: flex-start; padding-inline: 0; }
+	.custom-label { display: block; font-weight: 600; margin-bottom: 4px; }
 </style>

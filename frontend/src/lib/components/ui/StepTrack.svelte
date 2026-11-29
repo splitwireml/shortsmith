@@ -1,5 +1,5 @@
 <script lang="ts">
-	type Step = { label: string; state: 'done' | 'current' | 'stopped' | 'todo'; fill?: number };
+	type Step = { label: string; state: 'done' | 'current' | 'stopped' | 'todo'; fill?: number; disabled?: boolean };
 
 	let { steps, onselect }: { steps: Step[]; onselect?: (index: number) => void } = $props();
 </script>
@@ -12,8 +12,9 @@
 <ol aria-label="Progress">
 	{#each steps as step, index (step.label)}
 		{@const current = step.state === 'current' || step.state === 'stopped'}
-		<li class={step.state} aria-current={!onselect && current ? 'step' : undefined}>
-			{#if onselect}
+		{@const clickable = onselect && !step.disabled}
+		<li class={step.state} aria-current={!clickable && current ? 'step' : undefined}>
+			{#if clickable}
 				<button type="button" aria-current={current ? 'step' : undefined} aria-label={`${step.label} (${step.state})`} onclick={() => onselect?.(index)}>
 					{@render segment(step)}
 				</button>

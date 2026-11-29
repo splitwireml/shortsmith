@@ -4,64 +4,59 @@
 	// form while hidden, so switching back and forth never loses a name.
 	import type { PipelineInput } from '$lib/types';
 	import Field from './ui/Field.svelte';
+	import RadioCards from './ui/RadioCards.svelte';
+	import SettingRow from './ui/SettingRow.svelte';
+	import Switch from './ui/Switch.svelte';
+
+	const voices = [
+		{ id: 'narrator', label: 'A narrator' },
+		{ id: 'characters', label: 'The characters, like a scene from a show' }
+	];
 
 	let { value = $bindable() }: { value: PipelineInput } = $props();
 </script>
 
-<Field
-	label="Choose who speaks"
-	help="Left off, videos speak just as they always have. Turn it on to choose who talks in this recipe's videos: a narrator with a name and a voice you describe, or the characters themselves, talking on screen like a scene from a show."
-	id="field-voice-style"
-	inputId="input-voice-style"
->
-	<input
-		id="input-voice-style"
-		type="checkbox"
-		bind:checked={
-			() => value.voice_style !== 'legacy',
-			(on) => (value.voice_style = on ? 'narrator' : 'legacy')
-		}
-	/>
-	{#if value.voice_style === 'legacy'}
-		<p class="muted small switch-note">Videos speak as before.</p>
-	{/if}
-</Field>
+<div id="field-voice-style">
+	<SettingRow label="Choose who speaks" inputId="input-voice-style"
+		hint="Left off, videos speak just as they always have.">
+		<Switch id="input-voice-style" label="Choose who speaks" checked={value.voice_style !== 'legacy'}
+			onchange={(on) => (value.voice_style = on ? 'narrator' : 'legacy')} />
+	</SettingRow>
+	<details class="switch-help">
+		<summary>What is this?</summary>
+		<p>Choose a narrator with a name and a voice you describe, or have the characters speak on screen in their own voices.</p>
+	</details>
+</div>
 
 {#if value.voice_style !== 'legacy'}
-	<Field
-		label="Who speaks?"
-		help="With a narrator, the narration plays over the pictures. Your named narrator speaks it, though one of this recipe's characters with a made voice may narrate a scene. With the characters, several people talk on screen, each in their own voice, like a scene from a show, with no narrator."
-	>
-		<div class="choices" role="radiogroup" aria-label="Who speaks?">
-			<label class="choice">
-				<input type="radio" value="narrator" bind:group={value.voice_style} />
-				A narrator
-			</label>
-			<label class="choice">
-				<input type="radio" value="characters" bind:group={value.voice_style} />
-				The characters, like a scene from a show
-			</label>
+	<Field label="Who speaks?"
+		help="With a narrator, narration plays over the pictures. With the characters, several people talk on screen, each in their own voice, like a scene from a show.">
+		<div class="choices">
+			<RadioCards label="Who speaks?" items={voices} selected={value.voice_style}
+				onselect={(id) => (value.voice_style = id === 'characters' ? 'characters' : 'narrator')} />
 		</div>
 	</Field>
 
 	{#if value.voice_style === 'narrator'}
-		<Field
-			label="Narrator's name"
-			help="A name for the storyteller, such as “Nova”. They narrate unless one of this recipe's characters with a made voice is picked for a scene. The name and the words under “How they sound” go with every clip they narrate, so the voice is likely to stay the same from clip to clip, though nothing can promise it."
-			id="field-narrator-name"
-			inputId="input-narrator-name"
-		>
-			<input id="input-narrator-name" bind:value={value.narrator_name} required placeholder="e.g. Nova" />
-		</Field>
+		<div class="recipe-fields">
+			<Field
+				label="Narrator's name"
+				help="A name for the storyteller, such as “Nova”. They narrate unless one of this recipe's characters with a made voice is picked for a scene. The name and the words under “How they sound” go with every clip they narrate, so the voice is likely to stay the same from clip to clip, though nothing can promise it."
+				id="field-narrator-name"
+				inputId="input-narrator-name"
+			>
+				<input id="input-narrator-name" bind:value={value.narrator_name} required placeholder="e.g. Nova" />
+			</Field>
 
-		<Field
-			label="How they sound"
-			help="A few words about the voice, such as “a warm, clear female voice, friendly and calm, at a steady pace”. The same words go with every clip they narrate, so the voice is likely to stay the same, though nothing can promise it. While voices come from a company other than Google, the narrator voice in Settings speaks instead."
-			id="field-narrator-voice"
-			inputId="input-narrator-voice"
-		>
-			<textarea id="input-narrator-voice" bind:value={value.narrator_voice_prompt}></textarea>
-		</Field>
+			<Field
+				label="How they sound"
+				help="A few words about the voice, such as “a warm, clear female voice, friendly and calm, at a steady pace”. The same words go with every clip they narrate, so the voice is likely to stay the same, though nothing can promise it. While voices come from a company other than Google, the narrator voice in Settings speaks instead."
+				id="field-narrator-voice"
+				inputId="input-narrator-voice"
+			>
+				<textarea id="input-narrator-voice" bind:value={value.narrator_voice_prompt}></textarea>
+			</Field>
+		</div>
 	{:else}
 		<p class="muted small characters-note">
 			Several people talk on screen, each in their own voice. If this recipe has characters of its
@@ -72,31 +67,6 @@
 {/if}
 
 <style>
-	.switch-note {
-		margin: 0.4rem 0 0;
-	}
-
-	.choices {
-		display: grid;
-		gap: 0.45rem;
-	}
-
-	.choice {
-		display: flex;
-		gap: 0.6rem;
-		align-items: center;
-		cursor: pointer;
-	}
-
-	/* The page-wide input style is for text boxes; a radio keeps its own size. */
-	.choice input {
-		width: auto;
-		margin: 0;
-		transform: scale(1.3);
-		accent-color: var(--primary);
-	}
-
-	.characters-note {
-		max-width: 34rem;
-	}
+	.choices :global(fieldset) { grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); }
+	.characters-note { max-width: 34rem; }
 </style>

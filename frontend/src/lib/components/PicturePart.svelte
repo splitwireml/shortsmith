@@ -1,4 +1,7 @@
 <script lang="ts">
+	import Badge from './ui/Badge.svelte';
+	import Button from './ui/Button.svelte';
+	import Notice from './ui/Notice.svelte';
 	// A picture make screen: the words in one sentence, the buttons
 	// right under them, then the picture. The exact words sent can be
 	// changed under "Fine-tune the words".
@@ -30,17 +33,11 @@
 		error = '', note = '', onMake, onLooksGood, onKeepCurrent, onSkip
 	}: Props = $props();
 
-	let pictureFailed = $state(false);
-
-	// A picture made again gets a fresh chance to load.
-	$effect(() => {
-		void pictureKey;
-		void version;
-		pictureFailed = false;
-	});
+	let failedSrc = $state<string>();
+	const pictureSrc = $derived(pictureKey ? `/api/media/${pictureKey}?v=${version}` : undefined);
 </script>
 
-<section class="card stack">
+<div class="stack part">
 	{#if summary}
 		<p>{summary}</p>
 	{:else}
@@ -51,46 +48,46 @@
 	{#if note}<p class="muted small">{note}</p>{/if}
 
 	{#if error}
-		<div class="error-box"><p>{error}</p></div>
+		<Notice tone="error">{error}</Notice>
 	{/if}
 
 	<p class="row">
 		{#if !pictureKey}
-			<button class="btn btn-primary" disabled={busy || disabled} onclick={onMake}>
+			<Button variant="primary" size="lg" disabled={busy || disabled} onclick={onMake}>
 				{busy ? 'Making…' : makeLabel}
-			</button>
+			</Button>
 			{#if onSkip}
-				<button class="linklike" disabled={busy || disabled} onclick={onSkip}>Skip</button>
+				<Button variant="link" disabled={busy || disabled} onclick={onSkip}>Skip</Button>
 			{/if}
 		{:else if changed}
-			<button class="btn btn-primary" disabled={busy || disabled} onclick={onMake}>
+			<Button variant="primary" size="lg" disabled={busy || disabled} onclick={onMake}>
 				{busy ? 'Making…' : newLabel}
-			</button>
-			<button class="btn" disabled={busy || disabled} onclick={onKeepCurrent}>
-				Keep the current one →
-			</button>
+			</Button>
+			<Button disabled={busy || disabled} onclick={onKeepCurrent}>
+				Keep the current one
+			</Button>
 		{:else}
-			<button class="btn btn-primary" disabled={busy || disabled} onclick={onLooksGood}>
-				Looks good →
-			</button>
-			<button class="btn" disabled={busy || disabled} onclick={onMake}>
+			<Button variant="primary" size="lg" disabled={busy || disabled} onclick={onLooksGood}>
+				Looks good
+			</Button>
+			<Button disabled={busy || disabled} onclick={onMake}>
 				{busy ? 'Making…' : 'Make again'}
-			</button>
+			</Button>
 		{/if}
 		<span class="muted small">{priceHint}</span>
 	</p>
 
-	{#if pictureKey && !pictureFailed}
+	{#if pictureSrc && pictureSrc !== failedSrc}
 		<div>
 			{#if changed}<p class="muted small">The current picture:</p>{/if}
 			<img
 				class="part-picture"
-				src="/api/media/{pictureKey}?v={version}"
+				src={pictureSrc}
 				alt={pictureAlt}
-				onerror={() => (pictureFailed = true)}
+				onerror={(event) => (failedSrc = event.currentTarget.getAttribute('src') ?? undefined)}
 			/>
 			{#if isPracticeKey(pictureKey)}
-				<p><span class="badge badge-needs">Practice picture</span></p>
+				<p><Badge tone="needs">Practice picture</Badge></p>
 			{/if}
 		</div>
 	{:else if pictureKey}
@@ -107,14 +104,15 @@
 		<textarea aria-label="Fine-tune the words" bind:value={prompt} disabled={busy || disabled}>
 		</textarea>
 	</details>
-</section>
+</div>
 
 <style>
+	.part p { margin-bottom: 0; }
 	.part-picture {
 		width: min(10rem, 60%);
 		aspect-ratio: 9 / 16;
 		object-fit: cover;
-		border-radius: 10px;
+		border-radius: var(--radius-control);
 		border: 1px solid var(--line);
 	}
 
