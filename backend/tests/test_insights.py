@@ -73,6 +73,53 @@ def test_insights_lists_lessons_and_video_numbers_and_lessons_can_be_switched_of
     assert missing.status_code == 404 and isinstance(missing.json()["detail"], str)
 
 
+def test_insights_rows_carry_recipe_shares_subscribers_and_snapshots(client, session):
+    # UI redesign R4 (docs/12-ui-redesign.md, Backend): four more fields per video row.
+    # `snapshots` holds one {checkpoint_hours, views, avg_view_percent} per checkpoint reached,
+    # lowest first; on a tie the newest row (higher id) wins, as in models.latest_snapshot.
+    now = datetime.now(UTC)
+    cats, dogs = make_pipeline(session), make_pipeline(session, name="Dogs")
+    hit, fresh, practice, uploading = add(
+        session,
+        Video(pipeline_id=cats.id, status="published", title="Hit", youtube_id="yt-hit",
+              published_at=now - timedelta(days=4)),
+        Video(pipeline_id=dogs.id, status="published", title="Fresh", youtube_id="yt-fresh",
+              published_at=now - timedelta(minutes=20)),
+        Video(pipeline_id=cats.id, status="published", title="Practice", youtube_id="practice-y",
+              published_at=now - timedelta(hours=3)),
+        Video(pipeline_id=cats.id, status="publishing", title="Uploading", youtube_id="yt-up"),
+    )
+    add(session,  # stored out of checkpoint order on purpose
+        Snapshot(video_id=hit.id, checkpoint_hours=24, views=100, likes=5, comments=1,
+                 shares=1, subscribers_gained=0),
+        Snapshot(video_id=hit.id, checkpoint_hours=72, views=260, likes=9, comments=2,
+                 avg_view_percent=52.0, shares=6, subscribers_gained=3),
+        Snapshot(video_id=hit.id, checkpoint_hours=1, views=10, likes=1, comments=0),
+        Snapshot(video_id=practice.id, checkpoint_hours=1, views=99),
+        Snapshot(video_id=uploading.id, checkpoint_hours=1, views=5))
+    # A second row for the 72-hour check, saved later: it wins even with fewer views.
+    add(session, Snapshot(video_id=hit.id, checkpoint_hours=72, views=250, likes=9, comments=2,
+                          avg_view_percent=55.0, shares=7, subscribers_gained=4))
+
+    page = client.get("/api/insights")
+    assert page.status_code == 200, page.text
+    rows = {row["id"]: row for row in page.json()["videos"]}
+    assert set(rows) == {hit.id, fresh.id}  # practice upload and unpublished video left out
+
+    keys = ("pipeline_id", "views", "shares", "subscribers_gained", "snapshots")
+    assert {k: rows[hit.id][k] for k in keys} == {
+        "pipeline_id": cats.id, "views": 250, "shares": 7, "subscribers_gained": 4,
+        "snapshots": [
+            {"checkpoint_hours": 1, "views": 10, "avg_view_percent": None},
+            {"checkpoint_hours": 24, "views": 100, "avg_view_percent": None},
+            {"checkpoint_hours": 72, "views": 250, "avg_view_percent": 55.0},
+        ]}
+    # Not checked yet: no numbers, and an empty list the Videos table can tell from a real 0.
+    assert {k: rows[fresh.id][k] for k in keys} == {
+        "pipeline_id": dogs.id, "views": 0, "shares": None, "subscribers_gained": None,
+        "snapshots": []}
+
+
 def test_turning_a_lesson_back_on_needs_a_free_slot(client, session):
     # Review S3 #8: ten active is the cap, however a lesson is switched on.
     cats = make_pipeline(session)

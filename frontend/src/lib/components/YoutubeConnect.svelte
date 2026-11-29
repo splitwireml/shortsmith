@@ -4,6 +4,9 @@
 	// (waiting for the browser sign-in to land), and reports each new
 	// status to the page. Expiry is checked first: an expired sign-in
 	// comes back as connected:false with needs_reconnect:true.
+	import Button from './ui/Button.svelte';
+	import Notice from './ui/Notice.svelte';
+	import SettingRow from './ui/SettingRow.svelte';
 	import { api } from '$lib/api';
 	import type { YoutubeStatus } from '$lib/types';
 	import { waitForYoutube } from '$lib/youtube';
@@ -77,56 +80,38 @@
 	onMount(load);
 </script>
 
-<div class="stack">
-	{#if unavailable}
-		<p>
-			The YouTube connection could not be checked just now. Everything else works as normal —
-			try again in a moment.
-		</p>
-		<p>
-			<button class="btn" id="youtube-connect" disabled={busy || disabled} onclick={load}>
-				Check again
-			</button>
-		</p>
-	{:else if status?.needs_reconnect}
-		<p>
-			<strong>The connection has expired</strong>{#if status.channel_title}
-				for “{status.channel_title}”{/if}. This is normal now and then. Reconnect to carry on
-			publishing — nothing is lost.
-		</p>
-		<p class="row">
-			<button class="btn" id="youtube-connect" disabled={busy || disabled} onclick={connect}>
-				{busy ? 'Opening sign-in…' : 'Reconnect YouTube'}
-			</button>
-		</p>
-	{:else if status?.connected}
-		<p>
-			Connected{#if status.channel_title}
-				to <strong>“{status.channel_title}”</strong>{/if}. Videos you approve are uploaded to this
-			channel.
-		</p>
-		<p class="row">
-			<button class="btn" id="youtube-connect" disabled={busy || disabled} onclick={connect}>
-				Reconnect
-			</button>
-			{#if showDisconnect}
-				<button class="btn btn-danger" disabled={busy || disabled} onclick={disconnect}>
-					Disconnect
-				</button>
-			{/if}
-		</p>
-	{:else}
-		<p>
-			Not connected yet. Connect when you are ready to publish; you can make and practise with
-			videos first.
-		</p>
-		<p>
-			<button class="btn" id="youtube-connect" disabled={busy || disabled} onclick={connect}>
-				{busy ? 'Opening sign-in…' : 'Connect YouTube'}
-			</button>
-		</p>
-	{/if}
-	{#if message}
-		<p>{message}</p>
-	{/if}
-</div>
+{#snippet actions()}
+	<div class="row">
+		<Button id="youtube-connect" variant={!showDisconnect && !unavailable && !status?.connected ? 'primary' : 'secondary'}
+			disabled={busy || disabled} onclick={unavailable ? load : connect}>
+			{unavailable ? 'Check again' : busy ? 'Opening sign-in…' : status?.needs_reconnect ? 'Reconnect YouTube'
+				: status?.connected ? 'Reconnect' : 'Connect YouTube'}
+		</Button>
+		{#if status?.connected && !status.needs_reconnect && showDisconnect}
+			<Button variant="danger" disabled={busy || disabled} onclick={disconnect}>Disconnect</Button>
+		{/if}
+	</div>
+{/snippet}
+
+{#if showDisconnect || unavailable || status?.needs_reconnect || status?.connected}
+	<div class="connection">
+		<SettingRow
+			label={unavailable ? 'The YouTube connection could not be checked' : status?.needs_reconnect
+				? `The connection has expired${status.channel_title ? ` for “${status.channel_title}”` : ''}`
+				: status?.connected ? `Connected${status.channel_title ? ` to “${status.channel_title}”` : ''}` : 'Not connected yet'}
+			hint={unavailable ? 'Everything else works as normal. Try again in a moment.' : status?.needs_reconnect
+				? 'Reconnect to carry on publishing. Nothing is lost.' : status?.connected
+					? 'Videos you approve are uploaded to this channel.' : 'Connect when you are ready to publish. You can practise first.'}>
+			{@render actions()}
+		</SettingRow>
+	</div>
+{:else}
+	{@render actions()}
+{/if}
+{#if message}<Notice>{message}</Notice>{/if}
+
+<style>
+	.connection { padding: 0 16px; background: var(--bg); border-radius: var(--radius-tile); }
+	.connection :global(.setting) { border-top: 0; }
+	.connection :global(.control) { max-width: none; flex: 0 1 auto; }
+</style>

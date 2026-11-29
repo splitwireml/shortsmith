@@ -1,166 +1,110 @@
 <script lang="ts">
-	import { refreshShell } from '$lib/shell.svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { api } from '$lib/api';
-	import Field from '$lib/components/ui/Field.svelte';
 	import SystemChecks from '$lib/components/SystemChecks.svelte';
 	import YoutubeConnect from '$lib/components/YoutubeConnect.svelte';
-	import { readPracticeSettings, setPractice } from '$lib/practice.svelte';
+	import Badge from '$lib/components/ui/Badge.svelte';
+	import Button from '$lib/components/ui/Button.svelte';
+	import Field from '$lib/components/ui/Field.svelte';
+	import InputAffix from '$lib/components/ui/InputAffix.svelte';
+	import Notice from '$lib/components/ui/Notice.svelte';
+	import PageHeader from '$lib/components/ui/PageHeader.svelte';
+	import Stepper from '$lib/components/ui/Stepper.svelte';
+	import { practiceState, readPracticeSettings, setPractice } from '$lib/practice.svelte';
+	import { refreshShell } from '$lib/shell.svelte';
+	import { setupStep, setupSteps } from '$lib/settingsTabs';
 	import type { Pipeline, Settings, StatusResponse, Video, YoutubeStatus } from '$lib/types';
-	import { onMount } from 'svelte';
-
-	const stepTitles = [
-		'Check everything is working',
-		'Connect YouTube',
-		'Create your first recipe',
-		'Set a budget',
-		'Make a practice video'
-	];
-
-	const stepNames = ['check', 'connect', 'recipe', 'budget', 'practice'];
+	import { onMount, tick } from 'svelte';
 	const STORE_KEY = 'shortsmith-setup';
-
-	let step = $state(0);
+	let remembered = $state(0);
 	let skipped = $state<number[]>([]);
 	let restored = $state(false);
-	let status = $state<StatusResponse | null>(null);
-	let youtube = $state<YoutubeStatus | null>(null);
-	let pipelines = $state<Pipeline[]>([]);
-	let settings = $state<Settings | null>(null);
-	let videos = $state<Video[]>([]);
-	let budget = $state(30);
+	let status = $state.raw<StatusResponse | null>(null);
+	let youtube = $state.raw<YoutubeStatus | null>(null);
+	let pipelines = $state.raw<Pipeline[]>([]);
+	let budget = $state<number | undefined>(30);
 	let budgetConfirmed = $state(false);
 	let selectedRecipe = $state('');
-	let practiceStarted = $state(false);
 	let practiceVideoId = $state<number | null>(null);
 	let busy = $state('');
 	let message = $state('');
 	let error = $state('');
 	let loading = $state(true);
-
-	const coreChecks = $derived(
-		status ? status.checks.filter((check) => check.name !== 'youtube') : []
-	);
-	const youtubeChecks = $derived(
-		status ? status.checks.filter((check) => check.name === 'youtube') : []
-	);
-
-	const coreChecksOk = $derived(
-		status !== null &&
-			status.checks
-				.filter((check) => check.name !== 'youtube')
-				.every((check) => check.ok)
-	);
+	let heading: HTMLHeadingElement;
+	const step = $derived(setupStep(page.url.searchParams.get('step'), remembered));
+	const coreChecks = $derived(status?.checks.filter((check) => check.name !== 'youtube') ?? []);
 	const dones = $derived([
-		coreChecksOk,
-		Boolean(youtube?.connected) && !youtube?.needs_reconnect,
-		pipelines.length > 0,
-		budgetConfirmed,
-		practiceStarted || videos.some((video) => video.is_test)
+		status !== null && coreChecks.every((check) => check.ok),
+		Boolean(youtube?.connected && !youtube.needs_reconnect), pipelines.length > 0,
+		budgetConfirmed, practiceVideoId !== null
 	]);
+	const steps = $derived(setupSteps.map((label, i) => ({
+		id: String(i + 1), label,
+		state: i === step ? 'current' as const : dones[i] ? 'done' as const : 'todo' as const,
+		note: i === step ? 'You are here' : dones[i] ? 'Done' : skipped.includes(i)
+			? i === 1 ? 'Skipped, optional for practice' : 'Skipped' : 'To do'
+	})));
 
-	// The guide keeps its place for the session: leaving to create a
-	// recipe (or closing and reopening the guide) must not lose the
-	// current step, skipped steps, or a saved budget.
-	function restoreGuide() {
+	onMount(() => {
 		try {
-			const raw = sessionStorage.getItem(STORE_KEY);
-			if (raw) {
-				const saved = JSON.parse(raw) as {
-					step?: unknown;
-					skipped?: unknown;
-					budgetConfirmed?: unknown;
-				};
-				if (Number.isInteger(saved.step)) {
-					step = Math.min(stepTitles.length - 1, Math.max(0, Number(saved.step)));
-				}
-				if (Array.isArray(saved.skipped)) {
-					skipped = saved.skipped.filter((value) => Number.isInteger(value)) as number[];
-				}
-				budgetConfirmed = saved.budgetConfirmed === true;
-			}
-		} catch {
-			// No stored place; start at the beginning.
-		}
-		const named = page.url.searchParams.get('step');
-		const index = named ? stepNames.indexOf(named) : -1;
-		if (index >= 0) step = index;
+			const saved = JSON.parse(sessionStorage.getItem(STORE_KEY) ?? 'null');
+			if (Number.isInteger(saved?.step)) remembered = Math.min(4, Math.max(0, saved.step));
+			if (Array.isArray(saved?.skipped)) skipped = saved.skipped.filter(Number.isInteger);
+			budgetConfirmed = saved?.budgetConfirmed === true;
+		} catch { /* The address still works when storage is unavailable. */ }
 		if (page.url.searchParams.get('saved') === 'recipe') {
 			message = 'Recipe saved. It is paused, so nothing is scheduled yet. Next, set your budget.';
 		}
 		restored = true;
-	}
+		void load();
+	});
 
 	$effect(() => {
-		void step;
-		void skipped;
-		void budgetConfirmed;
 		if (!restored) return;
-		try {
-			sessionStorage.setItem(STORE_KEY, JSON.stringify({ step, skipped, budgetConfirmed }));
-		} catch {
-			// Keeping our place is a nicety; the guide still works without it.
-		}
+		const saved = JSON.stringify({ step, skipped, budgetConfirmed });
+		try { sessionStorage.setItem(STORE_KEY, saved); } catch { /* The address still works. */ }
 	});
 
 	async function load() {
 		loading = true;
-		try {
-			status = await api.get<StatusResponse>('/status');
-		} catch {
-			status = null;
-		}
-		try {
-			settings = await readPracticeSettings();
-			budget = settings.monthly_budget_usd;
-		} catch {
-			settings = null;
-		}
-		try {
-			pipelines = await api.get<Pipeline[]>('/pipelines');
-			if (!selectedRecipe && pipelines.length > 0) selectedRecipe = String(pipelines[0].id);
-		} catch {
-			pipelines = [];
-		}
-		try {
-			videos = await api.get<Video[]>('/videos');
-			if (practiceVideoId === null) {
-				const tests = videos.filter((video) => video.is_test);
-				const mine = tests.filter(
-					(video) => String(video.pipeline_id) === selectedRecipe
-				);
-				const latest = (mine.length > 0 ? mine : tests).at(-1);
-				if (latest) practiceVideoId = latest.id;
-			}
-		} catch {
-			videos = [];
-		}
-		// For the progress badge only; the connection display and actions
-		// live in YoutubeConnect, which reports fresher values on change.
-		try {
-			youtube = await api.get<YoutubeStatus>('/youtube/status');
-		} catch {
-			youtube = null;
-		}
+		const [checks, settings, recipes, videos, channel] = await Promise.all([
+			api.get<StatusResponse>('/status').catch(() => null), readPracticeSettings().catch(() => null),
+			api.get<Pipeline[]>('/pipelines').catch(() => []), api.get<Video[]>('/videos').catch(() => []),
+			api.get<YoutubeStatus>('/youtube/status').catch(() => null)
+		]);
+		status = checks;
+		if (settings) budget = settings.monthly_budget_usd;
+		pipelines = recipes;
+		if (!selectedRecipe && recipes[0]) selectedRecipe = String(recipes[0].id);
+		const tests = videos.filter((video) => video.is_test);
+		practiceVideoId ??= (tests.filter((video) => String(video.pipeline_id) === selectedRecipe).at(-1) ?? tests.at(-1))?.id ?? null;
+		youtube = channel;
 		loading = false;
 	}
 
-	function next() {
-		message = '';
+	async function select(index: number, keepMessage = false) {
+		if (index < 0 || index >= setupSteps.length) return;
+		if (!keepMessage) message = '';
 		error = '';
-		if (step < stepTitles.length - 1) step += 1;
+		const url = new URL(page.url);
+		url.searchParams.set('step', String(index + 1));
+		url.searchParams.delete('saved');
+		await goto(url, { replaceState: true, noScroll: true, keepFocus: true });
+		remembered = index;
 	}
-
-	function back() {
-		message = '';
-		error = '';
-		if (step > 0) step -= 1;
+	async function jump(id: string) {
+		if (busy) return;
+		await select(Number(id) - 1);
+		await tick();
+		heading?.focus({ preventScroll: true });
+		heading?.scrollIntoView({ block: 'start' });
 	}
-
-	function skip() {
+	async function skip() {
+		if (busy) return;
 		if (!skipped.includes(step)) skipped = [...skipped, step];
-		next();
+		if (step === 4) await finish();
+		else await select(step + 1);
 	}
 
 	async function finish() {
@@ -169,306 +113,137 @@
 		try {
 			await api.put<Settings>('/settings', { onboarding_done: true });
 			void refreshShell();
-		} catch {
-			// Finishing still takes the person home; the guide can be reopened any time.
-		} finally {
-			busy = '';
-		}
+		} catch { /* The guide can still be reopened at any time. */ }
 		await goto('/');
 	}
 
-	async function saveBudget() {
-		if (busy) return;
+	async function saveBudget(event: SubmitEvent) {
+		event.preventDefault();
+		if (busy || budget === undefined) return;
 		busy = 'budget';
-		error = '';
-		message = '';
+		error = message = '';
 		try {
-			settings = await api.put<Settings>('/settings', { monthly_budget_usd: budget });
+			await api.put<Settings>('/settings', { monthly_budget_usd: budget });
 			void refreshShell();
 			budgetConfirmed = true;
 			message = 'Budget saved. Shortsmith stops before spending past it.';
-			if (step < stepTitles.length - 1) step += 1;
+			await select(4, true);
 		} catch (caught) {
-			error =
-				caught instanceof Error ? caught.message : 'The budget could not be saved. Try again.';
-		} finally {
-			busy = '';
-		}
+			error = caught instanceof Error ? caught.message : 'The budget could not be saved. Try again.';
+		} finally { busy = ''; }
 	}
 
 	async function makePractice() {
 		if (!selectedRecipe || busy) return;
 		busy = 'practice';
-		error = '';
-		message = '';
-		// Confirm practice mode with a fresh read (and switch it on if
-		// needed) before queuing anything: a practice run must never
-		// quietly become a real, paid one.
-		let confirmed: Settings;
+		error = message = '';
+		// Never queue a real video from the practice guide.
 		try {
-			confirmed = await api.get<Settings>('/settings');
-			if (!confirmed.practice_mode) {
-				confirmed = await api.put<Settings>('/settings', { practice_mode: true });
-			}
+			let confirmed = await api.get<Settings>('/settings');
+			if (!confirmed.practice_mode) confirmed = await api.put<Settings>('/settings', { practice_mode: true });
 			if (!confirmed.practice_mode) throw new Error('practice mode is off');
+			setPractice(true);
 		} catch {
-			error =
-				'Practice mode could not be confirmed, so no video was started. Open Settings, make sure practice mode is on, then try again.';
+			error = 'Practice mode could not be confirmed, so no video was started. Open Settings, make sure practice mode is on, then try again.';
 			busy = '';
 			return;
 		}
-		settings = confirmed;
-		setPractice(true);
 		try {
-			const queued = await api.post<Video[]>(`/pipelines/${selectedRecipe}/run`, {
-				count: 1,
-				is_test: true
-			});
+			const queued = await api.post<Video[]>(`/pipelines/${selectedRecipe}/run`, { count: 1, is_test: true });
 			void refreshShell();
-			practiceStarted = true;
 			practiceVideoId = queued[0]?.id ?? null;
 			message = 'Your practice video has been started.';
-			await load();
 		} catch (caught) {
-			error =
-				caught instanceof Error
-					? caught.message
-					: 'The practice video could not be started. Try again.';
-		} finally {
-			busy = '';
-		}
+			error = caught instanceof Error ? caught.message : 'The practice video could not be started. Try again.';
+		} finally { busy = ''; }
 	}
-
-	onMount(() => {
-		restoreGuide();
-		void load();
-	});
 </script>
 
-<div class="container stack setup-flow">
-	<div>
-		<h1>Setup guide</h1>
-		<p class="lede">
-			Five short steps. Skip anything you like — this guide can be reopened at any time.
-		</p>
-	</div>
-
-	{#if loading}
-		<p class="muted">Loading…</p>
-	{/if}
-	{#if message}
-		<div class="notice"><p>{message}</p></div>
-	{/if}
-	{#if error}
-		<div class="error-box"><p>{error}</p></div>
-	{/if}
-
-	<details class="steps-box" id="setup-steps" open>
-		<summary>Setup progress — step {step + 1} of {stepTitles.length}</summary>
-		<ol class="step-list">
-			{#each stepTitles as title, index (title)}
-				<li class:step-current={index === step}>
-					<button class="linklike step-link" onclick={() => (step = index)}>
-						{index + 1}. {title}
-					</button>
-					<span class="badge {dones[index] ? 'badge-ok' : ''}">
-						{dones[index]
-							? '✓ Done'
-							: skipped.includes(index)
-								? 'Skipped'
-								: index === step
-									? 'You are here'
-									: 'To do'}
-					</span>
-				</li>
-			{/each}
-		</ol>
-	</details>
-
-	<section class="card stack step-card">
-		{#if step === 0}
-			<h2>1. Check everything is working</h2>
-			<p class="muted small">
-				These three are what practice needs. YouTube is the next step and is optional for
-				practice.
-			</p>
-			{#if status}
-				<SystemChecks checks={coreChecks} />
-			{:else}
-				<p>The checks could not be loaded. Make sure the app is still running, then try again.</p>
-			{/if}
-			<p><button class="btn" onclick={load}>Check again</button></p>
-		{:else if step === 1}
-			<h2>2. Connect YouTube <span class="badge badge-needs">Optional for practice</span></h2>
-			{#if youtubeChecks.length > 0}
-				<SystemChecks checks={youtubeChecks} />
-			{/if}
-			<p>
-				Connecting lets Shortsmith upload videos you approve and collect their viewer numbers. You
-				can skip this and connect later in Settings — making and practising with videos works
-				without it.
-			</p>
-			<YoutubeConnect disabled={busy !== ''} onChange={(next) => (youtube = next)} />
-			<p class="muted small">Sign in with the Google account that owns your channel.</p>
-		{:else if step === 2}
-			<h2>3. Create your first recipe</h2>
-			<p>
-				A channel recipe is your saved instructions for one kind of video. Start from a ready-made
-				one, describe your idea in a sentence, or fill in the form yourself. New recipes are
-				saved paused, so saving one spends nothing; saving brings you back here to set a budget.
-			</p>
-			{#if pipelines.length > 0}
-				<p>
-					You already have {pipelines.length}
-					{pipelines.length === 1 ? 'recipe' : 'recipes'}:
-					{pipelines.map((pipeline) => pipeline.name).join(', ')}.
-				</p>
-			{/if}
-			<p class="row">
-				<a class="btn" href="/pipelines/new?from=setup">Create a recipe</a>
-				<button class="btn" onclick={load}>I have made one — check again</button>
-			</p>
-		{:else if step === 3}
-			<h2>4. Set a budget</h2>
-			<p>
-				The monthly budget is the most Shortsmith may spend in a month. Before any paid step it
-				checks first, so nothing is spent past your limit.
-			</p>
-			<Field
-				label="Monthly budget (dollars)"
-				help="Thirty dollars makes roughly a dozen half-minute videos. You can change this at any time in Settings, where there is also a most-one-video limit."
-				inputId="setup-budget"
-			>
-				<input id="setup-budget" type="number" min="0" step="1" bind:value={budget} />
-			</Field>
-			<p>
-				<button class="btn" disabled={busy !== ''} onclick={saveBudget}>
-					{busy === 'budget' ? 'Saving…' : 'Save budget and continue'}
-				</button>
-			</p>
-		{:else}
-			<h2>5. Make a practice video</h2>
-			<p>
-				A practice video has a real plan but free coloured test clips, and nothing is uploaded.
-				Writing the plan and checking it cost a few cents. It is the safe way to see the whole
-				journey: planning, making, checking, then your approval.
-			</p>
-			{#if pipelines.length === 0}
-				<p>
-					You need a recipe first. Go back to step 3, or
-					<a href="/pipelines/new?from=setup">create one now</a>.
-				</p>
-			{:else}
-				{#if settings && !settings.practice_mode}
-					<p>
-						Practice mode is off just now. Pressing the button below turns it back on first, so
-						this stays a practice run.
-					</p>
+<div class="container guide">
+	<PageHeader title="Setup guide" lede="Five short steps. Skip anything you like, or jump to any step. This guide can be reopened at any time." />
+	{#if message}<Notice tone="ok">{message}</Notice>{/if}
+	{#if error}<Notice tone="error">{error}</Notice>{/if}
+	<div class="layout">
+		<nav id="setup-steps" aria-label="Setup progress">
+			<Stepper {steps} direction="column" onselect={jump} />
+		</nav>
+		<form class="card step-card" onsubmit={saveBudget}>
+			<p class="small muted step-count">Step {step + 1} of {setupSteps.length}</p>
+			<h2 bind:this={heading} tabindex="-1">{setupSteps[step]} {#if step === 1}<Badge tone="needs">Optional for practice</Badge>{/if}</h2>
+			<div class="content">
+				{#if step === 0}
+					<p>These three are what practice needs. YouTube is the next step and is optional for practice.</p>
+					{#if status}<SystemChecks checks={coreChecks} />
+					{:else if loading}<p class="muted">Loading…</p>
+					{:else}<Notice tone="error">The checks could not be loaded. Make sure the app is still running, then try again.</Notice>{/if}
+					<div><Button disabled={loading} onclick={load}>Check again</Button></div>
+				{:else if step === 1}
+					<p>Connecting lets Shortsmith upload videos you approve and collect their viewer numbers.
+						You can skip this and connect later in Settings. Making and practising with videos works without it.</p>
+					<YoutubeConnect disabled={busy !== ''} onChange={(next) => (youtube = next)} />
+					<p class="muted small">Sign in with the Google account that owns your channel.</p>
+				{:else if step === 2}
+					<p>A channel recipe is your saved instructions for one kind of video. Start from a ready-made one, describe your idea in a sentence, or fill in the steps yourself. New recipes are saved paused, so saving one spends nothing.</p>
+					{#if pipelines.length}
+						<Notice tone="ok">You already have {pipelines.length} {pipelines.length === 1 ? 'recipe' : 'recipes'}:
+							<strong>{pipelines.map(({ name }) => name).join(', ')}</strong>.</Notice>
+					{/if}
+					<div class="row">
+						<Button href="/pipelines/new?from=setup">{pipelines.length ? 'Create another recipe' : 'Create a recipe'}</Button>
+						{#if !pipelines.length}<Button disabled={loading} onclick={load}>I have made one — check again</Button>{/if}
+					</div>
+				{:else if step === 3}
+					<p>The monthly budget is the most Shortsmith may spend in a month. Before any paid step it checks first, so nothing is spent past your limit.</p>
+					<div class="budget">
+						<Field label="Monthly budget" inputId="setup-budget" help="Shortsmith checks this amount before any paid step.">
+							<InputAffix id="setup-budget" prefix="$" type="number" min="0" step="1" required bind:value={budget} />
+						</Field>
+					</div>
+					<p class="muted small">Thirty dollars makes roughly a dozen half-minute videos. You can change this at any time in Settings, where there is also a most-one-video limit.</p>
+				{:else}
+					<p>A practice video has a real plan but free coloured test clips, and nothing is uploaded. Writing the plan and checking it cost a few cents. It is the safe way to see the whole journey: planning, making, checking, then your approval.</p>
+					{#if loading}<p class="muted">Loading…</p>
+					{:else if !pipelines.length}<p>You need a recipe first. Go back to step 3, or <a href="/pipelines/new?from=setup">create one now</a>.</p>
+					{:else}
+						{#if practiceState.known && !practiceState.on}<p>Practice mode is off just now. Pressing the button below turns it back on first.</p>{/if}
+						<div class="recipe"><Field label="Which recipe?" inputId="setup-recipe" help="The video follows this recipe, but uses free test clips.">
+							<select id="setup-recipe" bind:value={selectedRecipe}>
+								{#each pipelines as recipe (recipe.id)}<option value={String(recipe.id)}>{recipe.name}</option>{/each}
+							</select>
+						</Field></div>
+						<div class="row">
+							<Button variant="primary" size="lg" disabled={!!busy || !selectedRecipe} onclick={makePractice}>{busy === 'practice' ? 'Starting…' : 'Make a practice video'}</Button>
+							{#if practiceVideoId}<Button href="/videos/{practiceVideoId}">View your practice video</Button>{/if}
+						</div>
+						{#if practiceVideoId}<p class="muted small">It moves from planning to “Needs you” on its own. Watch it there, then approve, reject or leave a note.</p>{/if}
+					{/if}
 				{/if}
-				<Field
-					label="Which recipe?"
-					help="The practice video follows this recipe, exactly like a real one but with free test clips."
-					inputId="setup-recipe"
-				>
-					<select id="setup-recipe" bind:value={selectedRecipe}>
-						{#each pipelines as pipeline (pipeline.id)}
-							<option value={String(pipeline.id)}>{pipeline.name}</option>
-						{/each}
-					</select>
-				</Field>
-				<p>
-					<button class="btn" disabled={busy !== '' || !selectedRecipe} onclick={makePractice}>
-						{busy === 'practice' ? 'Starting…' : 'Make a practice video'}
-					</button>
-				</p>
-				{#if practiceVideoId}
-					<p>
-						<a class="btn" href="/videos/{practiceVideoId}">View your practice video</a>
-					</p>
-					<p class="muted small">
-						It moves from planning to “Needs you” on its own; watch it there, then approve,
-						reject or leave a note.
-					</p>
-				{:else if dones[4]}
-					<p>
-						Started. Watch its progress on the <a href="/">home page</a>, then approve, reject
-						or leave a note when it reaches “Needs you”.
-					</p>
-				{/if}
-			{/if}
-		{/if}
-	</section>
-
-	<div class="row-between">
-		<p class="row">
-			<button class="btn" disabled={step === 0} onclick={back}>Back</button>
-			{#if step < stepTitles.length - 1}
-				<button class="linklike" onclick={skip}>Skip this step</button>
-			{/if}
-		</p>
-		<p>
-			{#if step < stepTitles.length - 1}
-				<button class="btn btn-primary" onclick={next}>Next</button>
-			{:else}
-				<button class="btn btn-primary" disabled={busy !== ''} onclick={finish}>
-					{busy === 'finish' ? 'Finishing…' : 'Finish and go home'}
-				</button>
-			{/if}
-		</p>
+			</div>
+			<footer class="row-between">
+				<div class="row"><Button size="lg" disabled={step === 0 || !!busy} onclick={() => select(step - 1)}>Back</Button>
+					<Button variant="link" disabled={!!busy} onclick={skip}>Skip this step</Button></div>
+				{#if step === 3}<Button type="submit" variant="primary" size="lg" disabled={!!busy || loading}>{busy === 'budget' ? 'Saving…' : 'Save budget and continue'}</Button>
+				{:else if step === 4}<Button variant="primary" size="lg" disabled={!!busy} onclick={finish}>{busy === 'finish' ? 'Finishing…' : 'Finish and go home'}</Button>
+				{:else}<Button variant="primary" size="lg" onclick={() => select(step + 1)}>Next</Button>{/if}
+			</footer>
+		</form>
 	</div>
-	<p>
-		<button class="linklike" disabled={busy !== ''} onclick={finish}>
-			Skip the whole guide for now
-		</button>
-	</p>
+	<div><Button variant="link" disabled={!!busy} onclick={finish}>Skip the whole guide for now</Button></div>
 </div>
 
 <style>
-	.step-list {
-		list-style: none;
-		margin: 0;
-		padding: 0;
-		display: grid;
-		gap: 0.5rem;
-	}
-
-	.step-list li {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.5rem 1rem;
-		align-items: center;
-		justify-content: space-between;
-		background: var(--paper);
-		border: 1px solid var(--line);
-		border-radius: 10px;
-		padding: 0.6rem 0.9rem;
-	}
-
-	.step-list li.step-current {
-		border-color: var(--primary);
-		border-width: 2px;
-	}
-
-	.step-link {
-		font-size: 1rem;
-		font-weight: 700;
-	}
-
-	.steps-box summary {
-		cursor: pointer;
-		font-weight: 700;
-		margin-bottom: 0.5rem;
-	}
-
-	/* On a phone the current step comes first; the checklist waits below. */
-	@media (max-width: 720px) {
-		.setup-flow {
-			display: flex;
-			flex-direction: column;
-		}
-
-		.steps-box {
-			order: 10;
-		}
+	.guide { max-width: 1040px; display: grid; gap: 24px; }
+	.layout { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: var(--gap-section); align-items: start; }
+	.step-card { display: flex; flex-direction: column; min-height: 440px; padding: 26px; gap: 10px; }
+	.step-count { font-weight: 600; margin-bottom: 8px; }
+	h2 { font-size: var(--text-panel); margin: 0; }
+	.content { display: grid; gap: 14px; color: var(--ink-2); margin-bottom: 10px; }
+	.content p { margin: 0; }
+	.budget { max-width: 320px; }
+	.recipe { max-width: 360px; }
+	footer { margin-top: auto; padding-top: 18px; border-top: 1px solid var(--line-soft); }
+	@media (width < 860px) {
+		.layout { display: flex; flex-direction: column-reverse; align-items: stretch; gap: 16px; }
+		.step-card { min-height: auto; padding: 16px; }
 	}
 </style>

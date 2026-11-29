@@ -2,7 +2,7 @@
 	{
 		"id": "setup-guide",
 		"title": "Getting started, step by step",
-		"body": "The setup guide walks you through everything in order: checking the app works, connecting YouTube, making your first channel recipe, setting a budget and making a practice video. You can skip any step and come back through the Setup guide link at any time.",
+		"body": "The setup guide walks you through checking the app works, connecting YouTube, making your first channel recipe, setting a budget and making a practice video. You can jump to or skip any step and reopen the guide from Settings at any time.",
 		"pages": ["/", "/setup"],
 		"keywords": ["start", "begin", "first", "onboarding", "guide", "new"],
 		"show_me": { "href": "/setup", "highlight": "setup-steps" }
@@ -10,9 +10,9 @@
 	{
 		"id": "practice-mode",
 		"title": "What is practice mode?",
-		"body": "In practice mode the video clips are free coloured test clips and nothing is uploaded to YouTube, so you can try everything safely. Writing the plan still uses the real wording tools and costs a few cents, which makes the practice run true to life. The yellow banner at the top is showing whenever practice mode is on.",
+		"body": "In practice mode the video clips are free coloured test clips and nothing is uploaded to YouTube, so you can try everything safely. Writing the plan still uses the real wording tools and costs a few cents, which makes the practice run true to life. The menu on the left shows “Practice mode is on” in yellow.",
 		"pages": ["/", "/settings", "/setup"],
-		"keywords": ["test", "free", "fake", "safe", "banner", "coloured"],
+		"keywords": ["test", "free", "fake", "safe", "menu", "coloured"],
 		"show_me": { "href": "/settings", "highlight": "setting-practice-mode" }
 	},
 	{
@@ -34,7 +34,7 @@
 	{
 		"id": "app-updates",
 		"title": "Updating or restarting Shortsmith",
-		"body": "Shortsmith checks GitHub every hour. When a new version is ready, go to Settings and choose Update and restart, or turn on Update by itself. An update restarts Shortsmith, usually in a few seconds, and waits if a video is being made or uploaded. If the new version doesn't start, Shortsmith goes back to the version before. Copies downloaded as a ZIP don't update themselves. Use Restart Shortsmith to start the app again without changing versions, as if you had closed and reopened it.",
+		"body": "Shortsmith checks GitHub every hour. In Settings, open the App updates tab to choose Update and restart or turn on Update by itself. An update restarts Shortsmith, usually in a few seconds, and waits if a video is being made or uploaded. If the new version doesn't start, Shortsmith goes back to the version before. Copies downloaded as a ZIP don't update themselves. Use Restart to start the app again without changing versions, as if you had closed and reopened it.",
 		"pages": ["/settings", "/"],
 		"keywords": ["update", "restart", "version", "github", "zip", "automatic"],
 		"show_me": { "href": "/settings", "highlight": "app-updates" }
@@ -306,7 +306,7 @@
 		"id": "lessons",
 		"title": "Lessons: what Shortsmith has learned",
 		"body": "A lesson is one short sentence, such as “openings that ask a question get more views”, read every time a new video is planned. Lessons come from your own words and from studying viewer numbers. You can switch any lesson off, or delete it, on the Lessons page; at most ten are in use per recipe.",
-		"pages": ["/insights", "/videos/[id]"],
+		"pages": ["/insights", "/analytics", "/videos/[id]"],
 		"keywords": ["learned", "lessons", "switch off", "delete lesson", "remember"],
 		"show_me": { "href": "/insights", "highlight": "lessons" }
 	},
@@ -314,9 +314,9 @@
 		"id": "viewer-numbers",
 		"title": "When do viewer numbers appear?",
 		"body": "After a video is published its numbers are collected at set times: after 1 hour, 6 hours, a day, two days, three days, a week and four weeks. Views, likes and comments arrive quickly; figures such as how much of the video people watched take two to three days, because YouTube works them out slowly.",
-		"pages": ["/insights", "/videos/[id]"],
+		"pages": ["/analytics", "/videos/[id]"],
 		"keywords": ["views", "likes", "numbers", "when", "watched", "snapshot"],
-		"show_me": { "href": "/insights", "highlight": "performance" }
+		"show_me": { "href": "/analytics", "highlight": "performance" }
 	},
 	{
 		"id": "connect-youtube",
@@ -369,7 +369,7 @@
 	{
 		"id": "other-providers",
 		"title": "Using OpenRouter, Sunra or OpenAI",
-		"body": "OpenRouter and Sunra can make clips, pictures and voices. OpenAI can make pictures and voices only, and so can another server that works like OpenAI. To use one instead of Google, open Advanced in Settings and change “Clips made by”, “Pictures made by” or “Voices made by”; the box below fills in that company's model name. Keep that model name unless whoever looks after Shortsmith has added the price for a different model: a model name Shortsmith has no price for is refused, so nothing is spent at an unknown price. Paste the company's key under API keys in Settings. If you use another server that works like OpenAI, enter its address there too. In practice mode their clips, pictures and voices are free test ones, and nothing is sent to them. Characters and settings only work while all three come from Google. While voices come from another company, the narrator voice in Settings speaks every narrated line over the clip. OpenAI's voices stop working on 6 January 2027.",
+		"body": "OpenRouter and Sunra can make clips, pictures and voices. OpenAI can make pictures and voices only, and so can another server that works like OpenAI. To use one instead of Google, open the Advanced tab in Settings and choose who makes the clips, pictures or voices. Shortsmith fills in that company's model name. Keep that model name unless whoever looks after Shortsmith has added the price for a different model: a model name Shortsmith has no price for is refused, so nothing is spent at an unknown price. Paste the company's key under API keys in Settings. If you use another server that works like OpenAI, enter its address there too. In practice mode their clips, pictures and voices are free test ones, and nothing is sent to them. Characters and settings only work while all three come from Google. While voices come from another company, the narrator voice in Settings speaks every narrated line over the clip. OpenAI's voices stop working on 6 January 2027.",
 		"pages": ["/settings", "/pipelines/[id]", "/"],
 		"keywords": ["openrouter", "sunra", "openai", "provider", "company", "made by", "key", "narrator", "compatible"],
 		"show_me": { "href": "/settings", "highlight": "media-choices" }
@@ -386,14 +386,14 @@
 		"id": "ask-the-assistant",
 		"title": "Asking the assistant in the help drawer",
 		"body": "If searching these help pages does not find your answer, use “Ask the assistant” at the bottom of the help drawer. It answers only from these help pages plus a short summary of how your app stands right now, in plain words. Each question costs a few cents and is listed on the Money spent page.",
-		"pages": ["/", "/pipelines", "/videos", "/costs", "/insights", "/settings", "/setup"],
+		"pages": ["/", "/pipelines", "/videos", "/analytics", "/costs", "/insights", "/settings", "/setup"],
 		"keywords": ["ask", "assistant", "question", "answer", "drawer", "search"]
 	},
 	{
 		"id": "help-everywhere",
 		"title": "Getting help on any page",
-		"body": "The Help button at the top of every page, or the question-mark key on your keyboard, opens the help drawer. Start typing and matching pages appear straight away, with help for the page you are on first. “Show me” takes you to the right screen and lights up the thing you need. Every box on a form also has its own “What is this?” line.",
-		"pages": ["/", "/pipelines", "/pipelines/new", "/videos", "/costs", "/insights", "/settings", "/setup"],
+		"body": "Help, in the menu on the left, or the question-mark key on your keyboard, opens the help drawer. Start typing and matching pages appear straight away, with help for the page you are on first. “Show me” takes you to the right screen and lights up the thing you need. Form fields have hints or their own “What is this?” line.",
+		"pages": ["/", "/pipelines", "/pipelines/new", "/videos", "/analytics", "/costs", "/insights", "/settings", "/setup"],
 		"keywords": ["help", "question mark", "show me", "what is this", "drawer"]
 	},
 	{

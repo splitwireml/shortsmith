@@ -289,6 +289,10 @@ export interface InsightVideo {
 	comments: number;
 	avg_view_percent: number | null;
 	cost_usd: number;
+	pipeline_id?: number;
+	shares?: number | null;
+	subscribers_gained?: number | null;
+	snapshots?: Pick<Snapshot, 'checkpoint_hours' | 'views' | 'avg_view_percent'>[];
 }
 
 export interface InsightsResponse {

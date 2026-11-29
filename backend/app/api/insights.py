@@ -47,6 +47,7 @@ def insights(pipeline_id: int | None = None, session: Session = Depends(get_sess
             continue
         snaps = session.exec(select(Snapshot).where(Snapshot.video_id == video.id)).all()
         latest = latest_snapshot(snaps)
+        by_checkpoint = {s.checkpoint_hours: s for s in sorted(snaps, key=lambda s: s.id or 0)}
         cost = sum(
             e.cost_usd
             for e in session.exec(select(CostEvent).where(CostEvent.video_id == video.id)).all()
@@ -61,6 +62,14 @@ def insights(pipeline_id: int | None = None, session: Session = Depends(get_sess
                 "comments": latest.comments if latest else 0,
                 "avg_view_percent": latest.avg_view_percent if latest else None,
                 "cost_usd": cost,
+                "pipeline_id": video.pipeline_id,
+                "shares": latest.shares if latest else None,
+                "subscribers_gained": latest.subscribers_gained if latest else None,
+                "snapshots": [
+                    {"checkpoint_hours": s.checkpoint_hours, "views": s.views,
+                     "avg_view_percent": s.avg_view_percent}
+                    for _, s in sorted(by_checkpoint.items())
+                ],
             }
         )
     return {"lessons": [row.model_dump(mode="json") for row in lessons], "videos": rows}

@@ -1,18 +1,22 @@
 <script lang="ts">
 	import { api } from '$lib/api';
-	import Field from '$lib/components/ui/Field.svelte';
+	import Badge from './ui/Badge.svelte';
+	import Button from './ui/Button.svelte';
+	import Notice from './ui/Notice.svelte';
+	import SettingRow from './ui/SettingRow.svelte';
 	import type { KeyStatus } from '$lib/types';
 	import { onMount } from 'svelte';
 
 	const rows = [
-		{ name: 'gemini', label: 'Gemini (Google) — needed to make videos' },
-		{ name: 'openrouter', label: 'OpenRouter' },
-		{ name: 'sunra', label: 'Sunra' },
-		{ name: 'openai', label: 'OpenAI, or a server that works like it' }
+		{ name: 'gemini', label: 'Gemini key' },
+		{ name: 'openrouter', label: 'OpenRouter key' },
+		{ name: 'sunra', label: 'Sunra key' },
+		{ name: 'openai', label: 'OpenAI key' }
 	] as const;
 	let status = $state.raw<KeyStatus | null>(null);
-	let keys = $state({ gemini: '', openrouter: '', sunra: '', openai: '' });
-	let address = $state('');
+	let { keys = $bindable(), address = $bindable() }: {
+		keys: Record<(typeof rows)[number]['name'], string>; address: string | null;
+	} = $props();
 	let loading = $state(true);
 	let saving = $state(false);
 	let error = $state('');
@@ -23,7 +27,7 @@
 		for (const { name } of rows) {
 			if (keys[name] !== '') payload[name] = keys[name];
 		}
-		if (address !== status.openai_base_url) payload.openai_base_url = address;
+		if (address !== null && address !== status.openai_base_url) payload.openai_base_url = address;
 		return payload;
 	});
 	let canSave = $derived(Object.keys(changed).length > 0);
@@ -33,7 +37,6 @@
 		error = '';
 		try {
 			status = await api.get<KeyStatus>('/settings/keys');
-			address = status.openai_base_url;
 		} catch (caught) {
 			error = caught instanceof Error ? caught.message : 'API keys could not be loaded.';
 		} finally {
@@ -47,10 +50,11 @@
 		saving = true;
 		error = '';
 		saved = false;
+		const payload = changed;
 		try {
-			status = await api.put<KeyStatus>('/settings/keys', changed);
+			status = await api.put<KeyStatus>('/settings/keys', payload);
 			for (const { name } of rows) keys[name] = '';
-			address = status.openai_base_url;
+			if (address === payload.openai_base_url) address = null;
 			saved = true;
 		} catch (caught) {
 			error = caught instanceof Error ? caught.message : 'API keys could not be saved.';
@@ -64,68 +68,48 @@
 
 <section class="card" id="api-keys">
 	<h2>API keys</h2>
-	{#if error}
-		<p class="error-box" role="alert">{error}</p>
-	{/if}
+	<p class="muted small">Paste a key to save it on this computer and start using it right away.
+		Shortsmith never shows saved keys again, and you only need keys for the services you use.</p>
+	{#if error}<Notice tone="error">{error}</Notice>{/if}
 	{#if loading}
 		<p class="muted">Loading…</p>
 	{:else if status}
 		<form onsubmit={save} autocomplete="off">
-			<Field
-				label="Keys for making videos"
-				help="Paste a key to save it on this computer and start using it right away. Shortsmith never shows saved keys again, and you only need keys for the services you use."
-			>
-				<div class="stack">
-					{#each rows as { name, label } (name)}
-						<div>
-							<div class="row key-label">
-								<label for="key-{name}">{label}</label>
-								<span id="key-{name}-status" class={['badge', status[name] && 'badge-ok']}>
-									{status[name] ? 'Saved' : 'Not set'}
-								</span>
-							</div>
-							<input
-								id="key-{name}"
-								type="password"
-								autocomplete="off"
-								aria-describedby="key-{name}-status"
-								disabled={saving}
-								bind:value={keys[name]}
-							/>
-						</div>
-					{/each}
-					<div>
-						<label class="key-label" for="openai-server-address">OpenAI server address</label>
-						<input
-							id="openai-server-address"
-							type="text"
-							autocomplete="off"
-							spellcheck={false}
-							disabled={saving}
-							bind:value={address}
-						/>
+			{#each rows as { name, label } (name)}
+				<SettingRow {label} inputId="key-{name}">
+					<div class="key-control">
+						<span id="key-{name}-status"><Badge tone={status[name] ? 'ok' : 'neutral'}
+							mark={status[name] ? 'check' : 'dot'}>{status[name] ? 'Saved' : 'Not set'}</Badge></span>
+						<input id="key-{name}" type="password" autocomplete="off" aria-describedby="key-{name}-status"
+							placeholder={status[name] ? 'Paste a new key to replace it' : 'Paste a key'}
+							disabled={saving} bind:value={keys[name]} />
 					</div>
-				</div>
-			</Field>
-			<div class="row">
-				<button class="btn btn-primary" type="submit" disabled={saving || !canSave}>
+				</SettingRow>
+			{/each}
+			<SettingRow label="OpenAI server address" inputId="openai-server-address">
+				<input id="openai-server-address" type="text" autocomplete="off" spellcheck={false} disabled={saving}
+					bind:value={() => address ?? status?.openai_base_url ?? '', (value) => (address = value === status?.openai_base_url ? null : value)} />
+			</SettingRow>
+			<div class="row footer">
+				<Button variant="primary" size="lg" type="submit" disabled={saving || !canSave}>
 					{saving ? 'Saving…' : 'Save API keys'}
-				</button>
+				</Button>
 				<span role="status">{saved && !canSave ? 'Saved.' : ''}</span>
 			</div>
 		</form>
 	{:else}
-		<button class="btn btn-small" type="button" onclick={load}>Try again</button>
+		<Button onclick={load}>Try again</Button>
 	{/if}
 </section>
 
 <style>
-	.key-label {
-		margin-bottom: 0.3rem;
-		font-weight: 700;
-	}
-
-	label.key-label {
-		display: block;
-	}
+	section { padding: 22px 24px; }
+	form { margin-top: 14px; }
+	form :global(.words) { flex-basis: 170px; }
+	form :global(.control) { flex-basis: 240px; max-width: 420px; min-width: 0; }
+	.key-control { display: flex; align-items: center; gap: 8px; }
+	.key-control span { flex: none; }
+	.key-control input { min-width: 0; }
+	.footer { padding-top: 16px; border-top: 1px solid var(--line-soft); }
+	@media (width < 860px) { section { padding: 16px; } }
 </style>

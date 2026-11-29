@@ -1,17 +1,39 @@
 <script lang="ts">
+	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import { refreshShell } from '$lib/shell.svelte';
 	import { api } from '$lib/api';
 	import ApiKeys from '$lib/components/ApiKeys.svelte';
 	import AppUpdates from '$lib/components/AppUpdates.svelte';
-	import Field from '$lib/components/ui/Field.svelte';
+	import Button from '$lib/components/ui/Button.svelte';
+	import InputAffix from '$lib/components/ui/InputAffix.svelte';
+	import Notice from '$lib/components/ui/Notice.svelte';
+	import PageHeader from '$lib/components/ui/PageHeader.svelte';
+	import SettingRow from '$lib/components/ui/SettingRow.svelte';
+	import Tabs from '$lib/components/ui/Tabs.svelte';
 	import Switch from '$lib/components/ui/Switch.svelte';
 	import MediaChoices from '$lib/components/MediaChoices.svelte';
 	import YoutubeConnect from '$lib/components/YoutubeConnect.svelte';
 	import { practiceState, readPracticeSettings, setPractice } from '$lib/practice.svelte';
+	import { invalidSetting, numberSettings, settingsTabs, tabForHighlight, wordingRows } from '$lib/settingsTabs';
+	import { pickTab } from '$lib/videoTabs';
 	import type { Settings } from '$lib/types';
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
+
+	const efforts = ['low', 'medium', 'high', 'xhigh'];
+	const tab = $derived(pickTab(settingsTabs, page.url.searchParams.get('tab')
+		?? tabForHighlight(page.url.searchParams.get('highlight') ?? '')));
+
+	function select(id: string) {
+		const url = new URL(page.url);
+		url.searchParams.set('tab', id);
+		url.searchParams.delete('highlight');
+		return goto(url, { replaceState: true, noScroll: true, keepFocus: true });
+	}
 
 	let form = $state<Settings | null>(null);
+	let keys = $state({ gemini: '', openrouter: '', sunra: '', openai: '' });
+	let address = $state<string | null>(null);
 	let practiceDraft = $state<boolean | null>(null);
 	const practiceChecked = $derived(practiceDraft ?? practiceState.on);
 	let loading = $state(true);
@@ -36,9 +58,16 @@
 	async function save(event: SubmitEvent) {
 		event.preventDefault();
 		if (!form || saving) return;
+		saveError = notice = '';
+		const invalid = invalidSetting(form);
+		if (invalid) {
+			saveError = invalid.message;
+			await select(invalid.tab);
+			await tick();
+			document.getElementById(invalid.id)?.focus();
+			return;
+		}
 		saving = true;
-		saveError = '';
-		notice = '';
 		try {
 			form = await api.put<Settings>('/settings', {
 				monthly_budget_usd: form.monthly_budget_usd,
@@ -77,211 +106,93 @@
 	onMount(load);
 </script>
 
-<div class="container container-form stack">
-	<div>
-		<h1>Settings</h1>
-		<p class="lede">Money limits, practice mode, API keys and your YouTube connection.</p>
-	</div>
-
-	{#if loading}
-		<p class="muted">Loading…</p>
-	{/if}
-	{#if loadError}
-		<div class="error-box">
-			<p>{loadError}</p>
-			<p><button class="btn btn-small" onclick={load}>Try again</button></p>
-		</div>
-	{/if}
-	{#if notice}
-		<div class="notice"><p>{notice}</p></div>
-	{/if}
-	{#if saveError}
-		<div class="error-box"><p>{saveError}</p></div>
-	{/if}
-
-	<section class="card stack" id="youtube">
-		<h2>Your YouTube channel</h2>
-		<YoutubeConnect showDisconnect />
-	</section>
-
-	<ApiKeys />
-	<AppUpdates />
-
-	{#if form}
-		<form class="card" onsubmit={save}>
-			<h2>Money and everyday choices</h2>
-
-			<Field
-				label="Monthly budget (dollars)"
-				help="The most Shortsmith may spend in a month, across everything. Before any paid step it checks this first; if the step would go over, the video stops and nothing is spent."
-				id="setting-monthly-budget"
-				inputId="input-monthly-budget"
-			>
-				<input
-					id="input-monthly-budget"
-					type="number"
-					min="0"
-					step="0.50"
-					required
-					bind:value={form.monthly_budget_usd}
-				/>
-			</Field>
-
-			<Field
-				label="Most one video may cost (dollars)"
-				help="A safety net for a single video: if making it would cost more than this, it stops before the money is spent and explains why."
-				id="setting-per-video-cap"
-				inputId="input-per-video-cap"
-			>
-				<input
-					id="input-per-video-cap"
-					type="number"
-					min="0"
-					step="0.50"
-					required
-					bind:value={form.per_video_cap_usd}
-				/>
-			</Field>
-
-			<Field
-				label="Practice mode"
-				help="In practice mode the clips are free coloured test clips and nothing is uploaded to YouTube. Writing the plan still costs a few cents, which makes a practice run true to life. The menu on the left shows “Practice mode is on” in yellow."
-				id="setting-practice-mode"
-				inputId="input-practice-mode"
-			>
-				<span class="row">
-					<Switch id="input-practice-mode" label="Practice mode" checked={practiceChecked}
-						disabled={saving} onchange={(next) => (practiceDraft = next)} />
-					<label for="input-practice-mode">{practiceChecked ? 'Practice mode is on' : 'Practice mode is off — real videos'}</label>
-				</span>
-			</Field>
-
-			<Field
-				label="Keep video files for … days"
-				help="After this many days, clean-up removes old video files to free space: unpublished videos become “archived”. Published videos stay on YouTube either way, and notes and money records are always kept."
-				id="setting-retention-days"
-				inputId="input-retention-days"
-			>
-				<input
-					id="input-retention-days"
-					type="number"
-					min="1"
-					step="1"
-					required
-					bind:value={form.retention_days}
-				/>
-			</Field>
-
-			<Field
-				label="Most room videos may take up (GB)"
-				help="If the folder holding video files grows past this size, the oldest files are removed first until there is room again."
-				id="setting-max-storage"
-				inputId="input-max-storage"
-			>
-				<input
-					id="input-max-storage"
-					type="number"
-					min="0.5"
-					step="0.5"
-					required
-					bind:value={form.max_storage_gb}
-				/>
-			</Field>
-
-			<details id="advanced-settings">
-				<summary><strong>Advanced: the names under the hood</strong></summary>
-				<MediaChoices bind:form />
-				<p class="muted">
-					The starting choices work well. Change these only if you know the exact name you want —
-					a name Shortsmith cannot price will be refused, so nothing is spent at an unknown
-					price. “Effort” is how hard a wording step thinks; harder costs a little more.
-				</p>
-
-				<Field
-					label="Planning the video"
-					help="Writes the idea, title and scene-by-scene plan. Starting name: gemini-4-hydrogen."
-					inputId="input-planner-model"
-				>
-					<input id="input-planner-model" bind:value={form.planner_model} required />
-					<select aria-label="Planning effort" bind:value={form.planner_effort}>
-						<option value="low">Effort: low</option>
-						<option value="medium">Effort: medium</option>
-						<option value="high">Effort: high</option>
-						<option value="xhigh">Effort: extra high (only some names)</option>
-					</select>
-				</Field>
-
-				<Field
-					label="Checking the finished video"
-					help="Watches the joined video, scores it and names any bad clip. Starting name: gemini-4-argon."
-					inputId="input-reviewer-model"
-				>
-					<input id="input-reviewer-model" bind:value={form.reviewer_model} required />
-					<select aria-label="Checking effort" bind:value={form.reviewer_effort}>
-						<option value="low">Effort: low</option>
-						<option value="medium">Effort: medium</option>
-						<option value="high">Effort: high</option>
-						<option value="xhigh">Effort: extra high (only some names)</option>
-					</select>
-				</Field>
-
-				<Field
-					label="Learning from results"
-					help="Studies viewer numbers and writes short lessons. Starting name: gemini-4-hydrogen."
-					inputId="input-analyst-model"
-				>
-					<input id="input-analyst-model" bind:value={form.analyst_model} required />
-					<select aria-label="Learning effort" bind:value={form.analyst_effort}>
-						<option value="low">Effort: low</option>
-						<option value="medium">Effort: medium</option>
-						<option value="high">Effort: high</option>
-						<option value="xhigh">Effort: extra high (only some names)</option>
-					</select>
-				</Field>
-
-				<Field
-					label="Help answers and filling in recipes"
-					help="Answers “Ask the assistant” questions and fills in a recipe from one sentence. Starting name: gemini-4-hydrogen."
-					inputId="input-helper-model"
-				>
-					<input id="input-helper-model" bind:value={form.helper_model} required />
-					<select aria-label="Help effort" bind:value={form.helper_effort}>
-						<option value="low">Effort: low</option>
-						<option value="medium">Effort: medium</option>
-						<option value="high">Effort: high</option>
-						<option value="xhigh">Effort: extra high (only some names)</option>
-					</select>
-				</Field>
-
-			</details>
-
-			<p class="submit-row">
-				<button class="btn btn-primary" type="submit" disabled={saving}>
-					{saving ? 'Saving…' : 'Save settings'}
-				</button>
-			</p>
-			<p class="muted small"><a href="/setup">Reopen the setup guide</a></p>
-		</form>
-	{/if}
+<div class="container container-form settings">
+	<PageHeader title="Settings" lede="Money limits, practice mode, API keys and your YouTube connection." />
+	<Tabs id="settings" label="Settings" items={settingsTabs} selected={tab} onselect={select}>
+		{#snippet children(active)}
+			{#if notice}<div class="message"><Notice tone="ok">{notice}</Notice></div>{/if}
+			{#if saveError}<div class="message"><Notice tone="error">{saveError}</Notice></div>{/if}
+			{#if active === 'youtube'}
+				<section class="card" id="youtube">
+					<h2>Your YouTube channel</h2>
+					<YoutubeConnect showDisconnect />
+					<p class="muted small connection-note">While your Google consent screen is in “Testing”, Google ends the sign-in after 7 days and you connect again here. Nothing is lost when that happens.</p>
+				</section>
+			{:else if active === 'api-keys'}
+				<ApiKeys bind:keys bind:address />
+			{:else if active === 'app-updates'}
+				<AppUpdates />
+			{:else if form}
+				<form class="card" onsubmit={save}>
+					<fieldset disabled={saving}>
+						{#if active === 'advanced'}
+							<section id="advanced-settings">
+								<h2>Advanced: the names under the hood</h2>
+								<p class="muted small">The starting choices work well. Change these only if you know the exact name you want.
+									A name Shortsmith cannot price will be refused, so nothing is spent at an unknown price.</p>
+								<MediaChoices bind:form />
+								<div class="wording">
+									<h3>The wording steps, and how hard each one thinks</h3>
+									{#each wordingRows as { role, label, hint } (role)}
+										<SettingRow {label} {hint} inputId="input-{role}-model">
+											<div class="model">
+												<input id="input-{role}-model" bind:value={form[`${role}_model`]} required />
+												<select aria-label={`${label} effort`} bind:value={form[`${role}_effort`]}>
+													{#each efforts as effort (effort)}
+														<option value={effort}>Effort: {effort === 'xhigh' ? 'extra high' : effort}</option>
+													{/each}
+												</select>
+											</div>
+										</SettingRow>
+									{/each}
+								</div>
+							</section>
+						{:else}
+							<h2>{active === 'money' ? 'Money and practice' : 'Storage'}</h2>
+							{#each numberSettings.filter((row) => row.tab === active) as row (row.id)}
+								<SettingRow label={row.label} hint={row.hint} id="setting-{row.id}" inputId="input-{row.id}">
+									<InputAffix id="input-{row.id}" type="number" min={row.min} step={row.step} required
+										prefix={'prefix' in row ? row.prefix : undefined} suffix={'suffix' in row ? row.suffix : undefined}
+										bind:value={form[row.name]} />
+								</SettingRow>
+							{/each}
+							{#if active === 'money'}
+								<SettingRow label="Practice mode" id="setting-practice-mode" inputId="input-practice-mode"
+									hint="Clips are free coloured test clips and nothing is uploaded to YouTube. Writing the plan still costs a few cents. The menu on the left shows “Practice mode is on” in yellow.">
+									<div class="row small">
+										<Switch id="input-practice-mode" label="Practice mode" checked={practiceChecked}
+											disabled={saving} onchange={(next) => (practiceDraft = next)} />
+										<span>{practiceChecked ? 'On' : 'Off — real videos'}</span>
+									</div>
+								</SettingRow>
+							{/if}
+						{/if}
+						<footer><Button type="submit" variant="primary" size="lg" disabled={saving}>{saving ? 'Saving…' : 'Save settings'}</Button></footer>
+					</fieldset>
+				</form>
+			{:else if loading}<p class="muted">Loading…</p>
+			{:else if loadError}<Notice tone="error"><p>{loadError}</p><Button size="sm" onclick={load}>Try again</Button></Notice>{/if}
+		{/snippet}
+	</Tabs>
+	<p class="muted small reopen"><a href="/setup">Reopen the setup guide</a></p>
 </div>
 
 <style>
-	details {
-		margin-top: 1.2rem;
-		border-top: 1px solid var(--line);
-		padding-top: 1rem;
-	}
-
-	summary {
-		cursor: pointer;
-		margin-bottom: 0.6rem;
-	}
-
-	.submit-row {
-		margin-top: 1rem;
-	}
-
-	select {
-		margin-top: 0.4rem;
-	}
+	.settings { display: grid; gap: 18px; }
+	.card { padding: 22px 24px; }
+	fieldset { margin: 0; padding: 0; border: 0; min-inline-size: 0; }
+	h2 { margin: 0 0 14px; }
+	.connection-note { margin: 14px 0 0; }
+	.reopen a { color: inherit; }
+	.message { margin-bottom: var(--gap-cards); }
+	.wording { padding-block: 14px; border-top: 1px solid var(--line-soft); }
+	.wording h3 { color: var(--ink-muted); font: 600 var(--text-xs)/1.5 var(--font-text); }
+	.wording :global(.setting) { padding: 8px 0; border-top: 0; }
+	.wording :global(.words) { flex-basis: 220px; }
+	.wording :global(.control) { flex: 2 1 280px; max-width: 535px; min-width: 0; }
+	.model { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 12px; }
+	.model input { font: var(--text-compact) var(--font-mono); }
+	footer { border-top: 1px solid var(--line-soft); padding-top: 16px; }
+	@media (width < 860px) { .card { padding: 16px; } }
+	@media (width < 500px) { .model { grid-template-columns: minmax(0, 1fr); gap: 6px; } }
 </style>

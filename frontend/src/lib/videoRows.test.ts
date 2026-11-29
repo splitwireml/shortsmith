@@ -11,8 +11,8 @@ import type { CostsSummary, InsightVideo, Pipeline, Video, VideoStatus } from '.
 //     video: Video; group: VideoGroup;
 //     recipe: string | null;   // the recipe's name
 //     cost: number | null;     // usd from /costs/summary by_video
-//     views: number | null;    // from /insights videos
-//     watched: number | null;  // avg_view_percent from /insights videos
+//     views: number | null;    // from /insights videos; null while its snapshots is [] (R4)
+//     watched: number | null;  // avg_view_percent from /insights videos; same rule
 //     note: string | null;     // 'stopped while <statusLabel(failed_status), lower case>' for a failed video
 //   }
 //   videoRows(videos: Video[], pipelines: Pipeline[], costs: CostsSummary['by_video'],
@@ -173,6 +173,18 @@ describe('videoRows', () => {
 		);
 		expect(fresh).toMatchObject({ recipe: null, cost: null, views: null, watched: null });
 		expect(published).toMatchObject({ views: 0, watched: null });
+	});
+
+	// Decision 17: /insights says views 0 before the first check; an empty `snapshots` tells
+	// it from a real 0. A row without the field (old server, decision 12) keeps today's values.
+	it('shows a dash for views and watched until the first viewer check', () => {
+		const unchecked = { ...insight(2, 0, null), snapshots: [] };
+		const checked = { ...insight(3, 0, null), snapshots: [{ checkpoint_hours: 1, views: 0, avg_view_percent: null }] };
+		const old = insight(4, 120, 55);
+		const [first, second, third] = videoRows([video(2), video(3), video(4)], recipes, [], [unchecked, checked, old]);
+		expect(first).toMatchObject({ views: null, watched: null });
+		expect(second).toMatchObject({ views: 0, watched: null });
+		expect(third).toMatchObject({ views: 120, watched: 55 });
 	});
 
 	it('says where a stopped video stopped, in plain words', () => {

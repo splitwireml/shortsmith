@@ -1,243 +1,137 @@
 <script lang="ts">
-	import ConfirmDialog from '$lib/components/ui/ConfirmDialog.svelte';
+	import { insightsPath } from '$lib/analytics';
 	import { api } from '$lib/api';
-	import Field from '$lib/components/ui/Field.svelte';
-	import Money from '$lib/components/ui/Money.svelte';
-	import { plainDate, timeAgo } from '$lib/format';
+	import LessonRow from '$lib/components/LessonRow.svelte';
+	import Button from '$lib/components/ui/Button.svelte';
+	import ConfirmDialog from '$lib/components/ui/ConfirmDialog.svelte';
+	import Notice from '$lib/components/ui/Notice.svelte';
+	import PageHeader from '$lib/components/ui/PageHeader.svelte';
+	import PillGroup from '$lib/components/ui/PillGroup.svelte';
+	import { lessonGroups } from '$lib/lessons';
 	import type { InsightsResponse, Lesson, Pipeline } from '$lib/types';
 	import { onMount } from 'svelte';
 
-	let pipelines = $state<Pipeline[]>([]);
+	let pipelines = $state.raw<Pipeline[]>([]);
+	let recipeLoad = $state<'loading' | 'ready' | 'error'>('loading');
 	let selectedRecipe = $state('');
-	let insights = $state<InsightsResponse | null>(null);
+	let insights = $state.raw<InsightsResponse | null>(null);
 	let loading = $state(true);
 	let unavailable = $state('');
 	let notice = $state('');
-	let actionError = $state('');
-	let busyLessonId = $state<number | null>(null);
+	let actionError = $state<{ id: number; message: string } | null>(null);
+	let busy = $state(false);
 	let deleteId = $state<number | null>(null);
+	let request = 0;
 
-	function recipeName(pipelineId: number): string {
-		return pipelines.find((pipeline) => pipeline.id === pipelineId)?.name ?? 'A recipe';
+	const recipes = $derived([{ id: '', label: 'All recipes' }, ...pipelines.map(({ id, name }) => ({ id: String(id), label: name }))]);
+	const groups = $derived(lessonGroups(insights?.lessons ?? [], pipelines));
+	const titles = $derived(new Map((insights?.videos ?? []).map(({ id, title }) => [id, title])));
+
+	async function loadRecipes() {
+		recipeLoad = 'loading';
+		try {
+			pipelines = await api.get<Pipeline[]>('/pipelines');
+			recipeLoad = 'ready';
+		} catch { recipeLoad = 'error'; }
 	}
 
 	async function loadInsights() {
+		const latest = ++request;
 		loading = true;
-		const path = selectedRecipe
-			? `/insights?pipeline_id=${encodeURIComponent(selectedRecipe)}`
-			: '/insights';
+		unavailable = '';
 		try {
-			const data = await api.get<InsightsResponse>(path);
-			insights = { lessons: data.lessons ?? [], videos: data.videos ?? [] };
-			unavailable = '';
+			const data = await api.get<InsightsResponse>(insightsPath(selectedRecipe));
+			if (latest === request) insights = data;
 		} catch {
+			if (latest !== request) return;
 			insights = null;
-			unavailable =
-				'Lessons could not be loaded just now. They appear here once videos have been published and their viewer numbers studied, and from notes you leave on videos.';
+			unavailable = 'Lessons could not be loaded just now. They appear here once videos have been published and their viewer numbers studied, and from notes you leave on videos.';
 		} finally {
-			loading = false;
+			if (latest === request) loading = false;
 		}
+	}
+
+	function select(id: string) {
+		if (selectedRecipe === id) return;
+		selectedRecipe = id;
+		insights = null;
+		notice = '';
+		actionError = null;
+		void loadInsights();
 	}
 
 	async function setActive(lesson: Lesson, active: boolean) {
-		if (busyLessonId !== null) return;
-		busyLessonId = lesson.id;
-		actionError = '';
+		if (busy) return;
+		busy = true;
 		notice = '';
+		actionError = null;
 		try {
 			await api.put(`/lessons/${lesson.id}`, { active });
-			notice = active
-				? 'That lesson is in use again.'
-				: 'That lesson is switched off and will not be read when planning.';
+			notice = active ? 'That lesson is in use again.' : 'That lesson is switched off and will not be read when planning.';
 			await loadInsights();
 		} catch (caught) {
-			actionError =
-				caught instanceof Error
-					? caught.message
-					: 'That lesson could not be changed just now. Try again in a moment.';
-		} finally {
-			busyLessonId = null;
-		}
+			actionError = { id: lesson.id, message: caught instanceof Error ? caught.message : 'That lesson could not be changed just now. Try again in a moment.' };
+		} finally { busy = false; }
 	}
 
 	async function deleteLesson(id: number | null) {
-		if (busyLessonId !== null || id === null) return;
-		busyLessonId = id;
-		actionError = '';
+		if (busy || id === null) return;
+		busy = true;
 		notice = '';
+		actionError = null;
 		try {
 			await api.del(`/lessons/${id}`);
 			notice = 'That lesson has been deleted.';
 			await loadInsights();
 		} catch (caught) {
-			actionError =
-				caught instanceof Error
-					? caught.message
-					: 'That lesson could not be deleted just now. Try again in a moment.';
-		} finally {
-			busyLessonId = null;
-		}
+			actionError = { id, message: caught instanceof Error ? caught.message : 'That lesson could not be deleted just now. Try again in a moment.' };
+		} finally { busy = false; }
 	}
 
-	$effect(() => {
-		void selectedRecipe;
-		void loadInsights();
-	});
-
 	onMount(() => {
-		void api
-			.get<Pipeline[]>('/pipelines')
-			.then((loaded) => (pipelines = loaded))
-			.catch(() => {});
+		void loadInsights();
+		void loadRecipes();
 	});
 </script>
 
-<div class="container container-form stack">
-	<div>
-		<h1>Lessons</h1>
-		<p class="lede">
-			Short sentences Shortsmith has learned — from your words and from viewer numbers. They are
-			read every time a new video is planned.
-		</p>
-	</div>
-
-	<section class="card">
-		<Field
-			label="Show one recipe"
-			help="Lessons belong to a recipe and shape its future videos. Choose “All recipes” to see everything together."
-			inputId="insights-recipe"
-		>
-			<select id="insights-recipe" bind:value={selectedRecipe}>
-				<option value="">All recipes</option>
-				{#each pipelines as pipeline (pipeline.id)}
-					<option value={String(pipeline.id)}>{pipeline.name}</option>
-				{/each}
-			</select>
-		</Field>
+<div class="container container-form lessons">
+	<PageHeader title="Lessons" lede="Short sentences Shortsmith has learned, from your words and from viewer numbers. They are read every time a new video is planned." />
+	<PillGroup id="insights-recipe" label="Show one recipe" items={recipes} selected={selectedRecipe} onselect={select} />
+	{#if recipeLoad === 'error'}<Notice tone="error"><p>Recipes could not be loaded.</p><Button size="sm" onclick={loadRecipes}>Try again</Button></Notice>{/if}
+	{#if notice}<Notice tone="ok">{notice}</Notice>{/if}
+	{#if unavailable}<Notice tone="error">{unavailable}</Notice>{/if}
+	<section id="lessons" aria-label="What has been learned">
+		{#if loading}<p class="muted">Loading…</p>{/if}
+		{#if insights && recipeLoad === 'ready' && !groups.length}
+			<Notice>No lessons yet. Leave a note on a video — your exact words become a lesson straight away.
+				Lessons from viewer numbers appear once published videos are a few days old.</Notice>
+		{/if}
+		{#each groups as group (group.id)}
+			<section>
+				<div class="row-between heading"><h2>{group.name}</h2><span class="muted small">{group.inUse} of 10 in use</span></div>
+				<div class="card">
+					{#each group.lessons as lesson (lesson.id)}
+						<LessonRow {lesson} {busy} videoTitle={lesson.video_id !== null ? titles.get(lesson.video_id) : undefined}
+							error={actionError?.id === lesson.id ? actionError.message : undefined}
+							ontoggle={(next) => setActive(lesson, next)} ondelete={() => (deleteId = lesson.id)} />
+					{/each}
+				</div>
+			</section>
+		{/each}
 	</section>
-
-	{#if notice}
-		<div class="notice"><p>{notice}</p></div>
-	{/if}
-	{#if actionError}
-		<div class="error-box"><p>{actionError}</p></div>
-	{/if}
-	{#if loading}
-		<p class="muted">Loading…</p>
-	{/if}
-	{#if unavailable}
-		<div class="card"><p>{unavailable}</p></div>
-	{/if}
-
-	{#if insights}
-		<section id="lessons" class="stack">
-			<h2>What has been learned</h2>
-			{#if insights.lessons.length === 0}
-				<div class="card">
-					<p>
-						No lessons yet. Leave a note on a video — your exact words become a lesson straight
-						away. Lessons from viewer numbers appear once published videos are a few days old.
-					</p>
-				</div>
-			{:else}
-				{#each insights.lessons as lesson (lesson.id)}
-					<article class="card stack">
-						<p class="lesson-text">“{lesson.text}”</p>
-						<p class="muted small">
-							{lesson.source === 'you' ? 'From your words' : 'From viewer numbers'} ·
-							{recipeName(lesson.pipeline_id)} · learned {timeAgo(lesson.created_at)} ·
-							{lesson.active ? 'in use' : 'switched off'}
-						</p>
-						<p class="row">
-							{#if lesson.active}
-								<button
-									class="btn btn-small"
-									disabled={busyLessonId !== null}
-									onclick={() => setActive(lesson, false)}
-								>
-									Switch off
-								</button>
-							{:else}
-								<button
-									class="btn btn-small"
-									disabled={busyLessonId !== null}
-									onclick={() => setActive(lesson, true)}
-								>
-									Switch on
-								</button>
-							{/if}
-							<button
-								class="btn btn-small btn-danger"
-								disabled={busyLessonId !== null}
-								onclick={() => (deleteId = lesson.id)}
-							>
-								Delete
-							</button>
-						</p>
-					</article>
-				{/each}
-				<p class="muted small">At most ten lessons are in use for each recipe at a time.</p>
-			{/if}
-		</section>
-
-		<section id="performance" class="stack">
-			<h2>How published videos did</h2>
-			{#if insights.videos.length === 0}
-				<div class="card">
-					<p>
-						No published videos to measure yet. Numbers are collected after 1 hour, 6 hours, a
-						day, two days, three days, a week and four weeks.
-					</p>
-				</div>
-			{:else}
-				<div class="table-scroll card">
-					<table class="data">
-						<thead>
-							<tr>
-								<th>Video</th>
-								<th>Published</th>
-								<th>Views</th>
-								<th>Likes</th>
-								<th>Comments</th>
-								<th>How much watched</th>
-								<th>Cost</th>
-							</tr>
-						</thead>
-						<tbody>
-							{#each insights.videos as row (row.id)}
-								<tr>
-									<td><a href="/videos/{row.id}">{row.title || `Video ${row.id}`}</a></td>
-									<td>{row.published_at ? plainDate(row.published_at) : '—'}</td>
-									<td>{row.views}</td>
-									<td>{row.likes}</td>
-									<td>{row.comments}</td>
-									<td>
-										{row.avg_view_percent !== null
-											? `${Math.round(row.avg_view_percent)}% on average`
-											: 'Not yet known'}
-									</td>
-									<td><Money usd={row.cost_usd} /></td>
-								</tr>
-							{/each}
-						</tbody>
-					</table>
-				</div>
-				<p class="muted small">
-					“How much watched” takes two to three days to appear, because YouTube works it out
-					slowly.
-				</p>
-			{/if}
-		</section>
-	{/if}
+	<p class="muted small footnote">At most ten lessons are in use for each recipe at a time. Leave a note on any video and your exact words become a lesson straight away.
+		<a href="/analytics">See how published videos did</a></p>
 </div>
 
 <ConfirmDialog open={deleteId !== null} title="Delete lesson?" message="Delete this lesson for good?"
 	confirmLabel="Delete lesson" danger onclose={() => (deleteId = null)} onconfirm={() => void deleteLesson(deleteId)} />
 
 <style>
-	.lesson-text {
-		font-size: 1.1rem;
-		font-weight: 600;
-		margin: 0;
-	}
+	.lessons, #lessons { display: grid; gap: 22px; }
+	.heading { align-items: baseline; margin-bottom: 8px; }
+	h2 { font-size: var(--text-h3); margin: 0; }
+	.card { padding: 0 20px; }
+	.card :global(article + article) { border-top: 1px solid var(--line-soft); }
+	.footnote a { color: var(--ink); font-weight: 600; }
+	@media (width < 860px) { .card { padding-inline: 14px; } }
 </style>

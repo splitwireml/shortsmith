@@ -32,7 +32,8 @@ export interface VideoRow {
 export function videoRows(videos: Video[], pipelines: Pipeline[], costs: CostsSummary['by_video'], insights: InsightVideo[]): VideoRow[] {
 	const recipes = new Map(pipelines.map(({ id, name }) => [id, name]));
 	const spending = new Map(costs.map(({ video_id, usd }) => [video_id, usd]));
-	const numbers = new Map(insights.map((insight) => [insight.id, insight]));
+	const numbers = new Map(insights.filter((insight) => insight.snapshots?.length !== 0)
+		.map((insight) => [insight.id, insight]));
 	return videos.map((video) => ({
 		video,
 		group: groupOf(video.status),

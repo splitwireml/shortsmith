@@ -23,6 +23,7 @@
 		{ href: '/', label: 'Home', icon: 'home' },
 		{ href: '/pipelines', label: 'Recipes', icon: 'recipes' },
 		{ href: '/videos', label: 'Videos', icon: 'videos' },
+		{ href: '/analytics', label: 'Analytics', icon: 'analytics' },
 		{ href: '/costs', label: 'Money spent', icon: 'money' },
 		{ href: '/insights', label: 'Lessons', icon: 'lessons' }
 	];

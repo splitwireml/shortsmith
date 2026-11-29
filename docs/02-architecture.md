@@ -16,7 +16,7 @@ a local folder for media. Requirement IDs (P1, V2, C3…) refer to `docs/01-prod
 | Stitching | `ffmpeg` via `subprocess` | Already on the machine. |
 | YouTube | `google-api-python-client`, `google-auth-oauthlib`, only inside `youtube.py` | — |
 | Background work | A video worker and an update watcher started in FastAPI's lifespan | No Celery, no APScheduler. Video state lives in the database, so a laptop that sleeps simply resumes. |
-| Frontend | SvelteKit (Svelte 5 runes, TypeScript), `adapter-static` SPA, plain CSS | No UI kit, no chart library — bars are CSS. |
+| Frontend | SvelteKit (Svelte 5 runes, TypeScript), `adapter-static` SPA, plain CSS | No UI kit, no chart library — charts are hand-written SVG. |
 
 The rule on SDKs: `agents/` is the only place that imports `pydantic_ai`; `media.py` and
 `voice.py` the only places that import `google.genai`; `providers/` owns the other media HTTP
@@ -283,7 +283,7 @@ POST /videos/{id}/approve | /reject {reason?} | /retry | /feedback {rating, note
 DELETE /videos/{id}
 GET  /media/{key}                    file from storage (FileResponse)
 GET  /costs/summary?start=&end=      GET /costs/events?video_id=
-GET  /insights?pipeline_id=          {lessons:[…], videos:[{id,title,published_at,views,likes,comments,avg_view_percent,cost_usd}]}
+GET  /insights?pipeline_id=          {lessons:[…], videos:[{id,title,published_at,views,likes,comments,avg_view_percent,cost_usd,pipeline_id,shares,subscribers_gained,snapshots:[{checkpoint_hours,views,avg_view_percent}]}]}
 PUT|DELETE /lessons/{id}
 GET  /youtube/status                 {connected, channel_title, needs_reconnect}
 POST /youtube/connect | /youtube/disconnect
@@ -299,17 +299,23 @@ the shared `Config` in place. The SQLite Settings row never holds keys.
 ## Frontend
 
 Routes: `/` home (system check, "Needs you" inbox, what is in progress, this month's spend) ·
-`/pipelines`, `/pipelines/new`, `/pipelines/[id]` · `/videos`, `/videos/[id]` (player, plan,
-review notes, approve/reject, feedback, cost) · `/costs` · `/insights` · `/settings` ·
+`/pipelines`, `/pipelines/new`, `/pipelines/[id]`, `/pipelines/[id]/edit` · `/videos`,
+`/videos/[id]` (player, plan, review notes, approve/reject, feedback, cost, viewer numbers) ·
+`/analytics` (published video performance) · `/costs` · `/insights` (lessons) · `/settings` ·
 `/setup` (the guide). The help drawer lives in the root layout.
 
 - `src/lib/api.ts` — one typed `fetch` wrapper; all server access goes through it.
 - `src/lib/help/search.ts` — plain token-overlap ranking over the articles; no library.
-- A handful of shared components: `Field` (label + "What is this?"), `StatusBadge`, `Money`,
-  `BarList`, `HelpDrawer`. Do not build a component library.
+- Components have three layers under `src/lib/components/`. `ui/` holds reusable atoms and
+  molecules with plain props and snippets. It imports only other `ui/` components and pure
+  helpers with no app types or API calls. `shell/` frames every page with the sidebar,
+  Make a video dialog and Help drawer. Feature organisms in `components/` may use app types
+  and the API. Lower layers do not import higher ones. Pages load data, choose organisms
+  and hold page state. Testable logic lives in `lib/*.ts`.
+- `src/lib/shell.svelte.ts` shares the Needs-you count, this month's spend and setup state.
 - Pages with work in flight poll every 5 s. No websockets.
-- Laptop first, usable at 375 px. Large readable type, generous spacing, one obvious primary
-  action per screen, plain words. Dev: Vite proxies `/api` to the backend. Production: `pnpm
+- Laptop first, usable at 375 px. Body type is 15 px (`--text-base`), with generous spacing,
+  one obvious primary action per screen and plain words. Dev: Vite proxies `/api` to the backend. Production: `pnpm
   build` → FastAPI serves `frontend/build` with SPA fallback.
 
 Help article shape: `{id, title, body, pages:[route…], keywords:[…], show_me?:{href, highlight}}`.

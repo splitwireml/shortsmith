@@ -1,6 +1,9 @@
 <script lang="ts">
 	import { api } from '$lib/api';
-	import Field from '$lib/components/ui/Field.svelte';
+	import Button from './ui/Button.svelte';
+	import Notice from './ui/Notice.svelte';
+	import SettingRow from './ui/SettingRow.svelte';
+	import Switch from './ui/Switch.svelte';
 	import type { Settings, UpdateInfo } from '$lib/types';
 	import { onMount } from 'svelte';
 
@@ -102,68 +105,58 @@
 	const time = new Intl.DateTimeFormat('en-GB', { timeStyle: 'short' });
 </script>
 
-<section class="card stack" id="app-updates">
+<section class="card" id="app-updates">
 	<h2>Shortsmith itself</h2>
 	{#if info?.version || info?.checked_at}
-		<p>
+		<p class="muted small">
 			{#if info.version}
 				You have version {info.version}{info.version_date ? ` from ${date.format(new Date(info.version_date))}` : ''}.
 			{/if}
 			{#if info.checked_at}Last checked {time.format(new Date(info.checked_at))}.{/if}
 		</p>
 	{/if}
-	{#if info?.problem}
-		<p>{info.problem}</p>
-	{/if}
-	{#if info?.can_update !== false}
-		<div><button class="btn" disabled={working || restarting} onclick={checkNow}>Check now</button></div>
-	{/if}
-	{#if info && info.behind > 0}
-		<div>
-			<p>{info.behind} {info.behind === 1 ? 'change is' : 'changes are'} waiting:</p>
-			<ul>
-				{#each info.changes as subject, index (`${index}-${subject}`)}
-					<li>{subject}</li>
-				{/each}
-			</ul>
-			{#if !info.problem}
-				<button class="btn btn-primary" disabled={working || restarting} onclick={() => restart('/updates/apply')}>
-					Update and restart
-				</button>
+	{#if info?.problem}<p class="muted small">{info.problem}</p>{/if}
+	{#if info?.can_update !== false || (info?.behind ?? 0) > 0}
+		<div class="update-box row-between">
+			{#if info && info.behind > 0}
+				<div>
+					<strong>{info.behind} {info.behind === 1 ? 'change is' : 'changes are'} waiting</strong>
+					<ul class="muted small">
+						{#each info.changes as subject, index (`${index}-${subject}`)}<li>{subject}</li>{/each}
+					</ul>
+				</div>
 			{/if}
+			<div class="row">
+				{#if info?.can_update !== false}
+					<Button disabled={working || restarting} onclick={checkNow}>Check now</Button>
+				{/if}
+				{#if info && info.behind > 0 && !info.problem}
+					<Button variant="primary" disabled={working || restarting} onclick={() => restart('/updates/apply')}>
+						Update and restart
+					</Button>
+				{/if}
+			</div>
 		</div>
 	{/if}
-	<Field
-		label="Update by itself when nothing is being made"
-		help="Shortsmith checks GitHub every hour. Turn this on to install updates automatically when no video is being made or uploaded. It restarts and goes back to the version before if the update doesn't start. Copies downloaded as a ZIP can't update themselves."
-		inputId="input-auto-update"
-	>
-		<input
-			id="input-auto-update"
-			type="checkbox"
-			role="switch"
-			checked={autoUpdate === true}
-			disabled={working || restarting || autoUpdate === null || !info || info.can_update === false}
-			onchange={(event) => void saveAutoUpdate(event.currentTarget.checked)}
-		/>
-	</Field>
-	<div class="row">
-		<button class="btn" disabled={working || restarting || !info} onclick={() => restart('/restart')}>
-			Restart Shortsmith
-		</button>
-		<p class="muted">Starts the app again, as if you had closed and reopened it.</p>
-	</div>
-	<div aria-live="polite">
-		{#if restarting}
-			<p class="notice">Restarting Shortsmith… this page reloads by itself.</p>
-		{:else if error}
-			<p class="error-box">{error}</p>
-		{/if}
-	</div>
+	<SettingRow label="Update by itself when nothing is being made" inputId="input-auto-update"
+		hint="Shortsmith checks every hour and installs updates when no video is being made or uploaded. It goes back to the version before if the update does not start. Copies downloaded as a ZIP can't update themselves.">
+		<div class="row small">
+			<Switch id="input-auto-update" label="Update by itself when nothing is being made"
+				checked={autoUpdate === true} disabled={working || restarting || autoUpdate === null || !info || info.can_update === false}
+				onchange={saveAutoUpdate} />
+			<span>{autoUpdate === null ? 'Not yet known' : autoUpdate ? 'On' : 'Off'}</span>
+		</div>
+	</SettingRow>
+	<SettingRow label="Restart Shortsmith" hint="Starts the app again, as if you had closed and reopened it.">
+		<Button disabled={working || restarting || !info} onclick={() => restart('/restart')}>Restart</Button>
+	</SettingRow>
+	{#if restarting}<Notice>Restarting Shortsmith… this page reloads by itself.</Notice>
+	{:else if error}<Notice tone="error">{error}</Notice>{/if}
 </section>
 
 <style>
-	li {
-		overflow-wrap: anywhere;
-	}
+	section { padding: 22px 24px; }
+	.update-box { align-items: center; margin-bottom: 8px; padding: 16px; background: var(--bg); border-radius: var(--radius-tile); }
+	ul { margin: 0; padding-left: 16px; overflow-wrap: anywhere; }
+	@media (width < 860px) { section { padding: 16px; } }
 </style>
