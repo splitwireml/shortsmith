@@ -1,139 +1,4 @@
-@font-face { font-family: 'Inter'; font-style: normal; font-weight: 400; font-display: swap; src: url('/fonts/inter-latin-400-normal.woff2') format('woff2'); }
-@font-face { font-family: 'Inter'; font-style: normal; font-weight: 500; font-display: swap; src: url('/fonts/inter-latin-500-normal.woff2') format('woff2'); }
-@font-face { font-family: 'Inter'; font-style: normal; font-weight: 600; font-display: swap; src: url('/fonts/inter-latin-600-normal.woff2') format('woff2'); }
-@font-face { font-family: 'Inter'; font-style: normal; font-weight: 700; font-display: swap; src: url('/fonts/inter-latin-700-normal.woff2') format('woff2'); }
-@font-face { font-family: 'Space Grotesk'; font-style: normal; font-weight: 500; font-display: swap; src: url('/fonts/space-grotesk-latin-500-normal.woff2') format('woff2'); }
-@font-face { font-family: 'Space Grotesk'; font-style: normal; font-weight: 600; font-display: swap; src: url('/fonts/space-grotesk-latin-600-normal.woff2') format('woff2'); }
-@font-face { font-family: 'Space Grotesk'; font-style: normal; font-weight: 700; font-display: swap; src: url('/fonts/space-grotesk-latin-700-normal.woff2') format('woff2'); }
-
-:root {
-	/* Type */
-	--font-text: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
-	--font-display: 'Space Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif;
-	--font-mono: ui-monospace, 'SF Mono', Menlo, monospace; /* model names in Advanced settings only */
-	--text-base: 15px; /* body; line-height 1.5 */
-	--text-sm: 14px; /* tables, dense rows, buttons */
-	--text-xs: 13px; /* hints, meta lines, card labels */
-	--text-2xs: 12.5px; /* badges, table headers */
-	--text-h1: 30px; /* page title; display font, 600, line-height 1.15, letter-spacing -0.02em */
-	--text-h2: 20px; /* card title; display font, 600 */
-	--text-h3: 18px; /* section title outside a card; display font, 600 */
-	--text-stat: 32px; /* stat tile value; display font, 600 (26px in the six-tile row) */
-	--text-hero: 52px; /* the one big money figure on Money spent; 36px on Home and the estimate card */
-
-	/* Surfaces and ink */
-	--bg: #f3f4f1; /* page ground; also the sunken note inside a card */
-	--surface: #ffffff; /* cards, inputs, secondary buttons */
-	--ink: #141817; /* text, primary buttons, meter fill, selected pills */
-	--ink-2: #3f4744; /* body copy on a card that is not the main line */
-	--ink-muted: #59625f; /* hints, meta, table headers, labels (5.7:1 on --bg) */
-	--ink-faint: #8a938f; /* off switch knob and border, unselected radio ring */
-	--line: #e2e5e0; /* card border */
-	--line-soft: #edefeb; /* dividers between rows inside a card */
-	--line-control: #c9cec7; /* input, select and textarea border */
-	--line-button: #d5d9d3; /* secondary button and unselected pill border */
-	--track: #e7eae5; /* meter track */
-	--track-step: #d9ddd7; /* a step that has not happened yet */
-
-	/* Sidebar (dark) */
-	--side-bg: #121614;
-	--side-ink: #c9d1cc;
-	--side-ink-strong: #ffffff;
-	--side-muted: #8e9893;
-	--side-active: #252c29; /* current page item */
-	--side-line: #262d2a;
-	--side-control: #3a433f; /* key hint border, off switch border */
-	--side-track: #2a322f; /* budget meter track */
-
-	/* Accent: only in the sidebar (brand mark, Make a video, budget meter) */
-	--accent: #c8f169;
-	--accent-ink: #121614;
-
-	/* Status tones. Never colour alone: each ships with a dot or icon and a word. */
-	--needs-bg: #fff1c7; --needs-ink: #6b4e00; --needs-mark: #b07c00; --needs-strong: #e0a100;
-	--needs-count-bg: #ffe9a8; --needs-count-ink: #5c4300; /* count pill beside a heading */
-	--needs-side-bg: #ffd98a; --needs-side-ink: #3d2c00; /* count pill and practice-on row in the sidebar */
-	--busy-bg: #e3eefb; --busy-ink: #1d4e89; --busy-mark: #2f6fbf;
-	--ok-bg: #ddf3e4; --ok-ink: #1e6b3a; --ok-mark: #2e9b57;
-	--bad-bg: #fbe4e1; --bad-ink: #9c2b22; --bad-line: #e3b9b4;
-	--neutral-bg: #eceeea; --neutral-ink: #4a5350;
-	--row-note: #f1f6fc; /* a scene row that was made again */
-
-	/* Charts (validated for colour-blind separation as a set of three; never add a fourth) */
-	--series-1: #257de0;
-	--series-2: #f47230;
-	--series-3: #00b894;
-	--chart-grid: #e7eae5;
-	--chart-axis: #c2c7c0;
-
-	/* Shape */
-	--radius-card: 14px;
-	--radius-tile: 12px; /* stat tiles, step cards, choice chips, sunken notes */
-	--radius-control: 10px; /* buttons, inputs, selects */
-	--radius-nav: 8px;
-	--radius-pill: 999px;
-
-	/* Control heights */
-	--h-lg: 44px; /* the one primary action on a card, wizard and dialog buttons, tabs */
-	--h-md: 40px; /* default buttons and inputs */
-	--h-sm: 36px; /* filter pills, compact toolbar controls */
-	--h-xs: 34px; /* action inside a table row */
-
-	/* Layout */
-	--sidebar-w: 232px;
-	--page-pad: 28px 36px 48px; /* 16px all round below 860px */
-	--page-max: 1240px; /* dashboards and tables */
-	--page-max-form: 920px; /* settings, lessons */
-	--gap-cards: 16px;
-	--gap-section: 28px;
-
-	--focus: 3px solid #2f6fbf; /* outline, offset 2px, on every focusable thing */
-}
-
-:root {
-	/* Shared measurements not in the reference's core tokens. */
-	--page-pad-small: 16px;
-	--panel-w: 440px;
-	--panel-pad: 22px;
-	--text-panel: 22px;
-	--text-compact: 12px;
-	--text-duration: 11px;
-	--brand-mark: 28px;
-	--nav-count: 20px;
-	--key-hint: 22px;
-	--radius-key: 6px;
-	--side-switch-off: #1b211e;
-	--scrim: rgb(18 22 20 / 40%);
-	--media-overlay: rgb(18 22 20 / 85%);
-	--meter-sm: 6px;
-	--meter-md: 8px;
-	--meter-lg: 10px;
-	--switch-sm-w: 36px;
-	--switch-sm-h: 22px;
-	--switch-md-w: 44px;
-	--switch-md-h: 26px;
-	--radio-card-h: 64px;
-	--step-card-h: 56px;
-	--step-mark: 26px;
-
-	/* Legacy page styles use these names until their redesign sprint. */
-	--paper: var(--surface);
-	--wash: var(--bg);
-	--ink-soft: var(--ink-muted);
-	--primary: var(--ink);
-	--primary-dark: var(--ink-2);
-	--amber-bg: var(--needs-bg);
-	--amber-ink: var(--needs-ink);
-	--amber-line: var(--needs-mark);
-	--red: var(--bad-ink);
-	--red-bg: var(--bad-bg);
-	--green-bg: var(--ok-bg);
-	--green-ink: var(--ok-ink);
-	--blue-bg: var(--busy-bg);
-	--blue-ink: var(--busy-ink);
-	--grey-bg: var(--neutral-bg);
-	--grey-ink: var(--neutral-ink);
-}
+@import './tokens.css';
 
 *, *::before, *::after { box-sizing: border-box; }
 
@@ -168,7 +33,7 @@ img, video { max-width: 100%; }
 }
 .row-between { align-items: flex-start; justify-content: space-between; }
 .grid-2 { display: grid; gap: var(--gap-cards); grid-template-columns: minmax(0, 1fr); }
-@media (min-width: 860px) {
+@media (width > 860px) {
 	.grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
@@ -213,12 +78,6 @@ img, video { max-width: 100%; }
 	padding-inline: 18px;
 }
 .btn-danger { --btn-ink: var(--bad-ink); --btn-hover: var(--bad-bg); }
-.btn-danger-solid {
-	--btn-bg: var(--bad-ink);
-	--btn-border: var(--bad-ink);
-	--btn-ink: var(--surface);
-}
-.btn-danger-solid:hover:not(:disabled) { border-color: var(--ink); background: var(--bad-ink); }
 .btn-small { min-height: var(--h-sm); padding-inline: 12px; }
 .btn-xs { min-height: var(--h-xs); padding-inline: 12px; }
 .btn-md { min-height: var(--h-md); }
@@ -231,16 +90,6 @@ img, video { max-width: 100%; }
 	text-decoration: underline;
 }
 .linklike:hover:not(:disabled) { color: var(--ink-muted); }
-
-.notice, .error-box {
-	color: var(--ok-ink);
-	background: var(--ok-bg);
-	border: 1px solid var(--line);
-	border-radius: var(--radius-tile);
-	padding: 12px 16px;
-}
-.error-box { color: var(--bad-ink); background: var(--bad-bg); border-color: var(--bad-line); }
-.notice > :last-child, .error-box > :last-child { margin-bottom: 0; }
 
 input, select, textarea {
 	color: var(--ink);
@@ -259,7 +108,7 @@ input[type='checkbox'], input[type='radio'] {
 	accent-color: var(--ink);
 }
 textarea { min-height: 4.5rem; resize: vertical; }
-:focus-visible { outline: var(--focus); outline-offset: 2px; }
+:focus-visible, :is(audio, video):focus-within { outline: var(--focus); outline-offset: 2px; }
 
 table.data { border-collapse: collapse; width: 100%; background: var(--surface); font-size: var(--text-sm); }
 table.data th, table.data td {
@@ -271,10 +120,7 @@ table.data th, table.data td {
 table.data th { font-size: var(--text-2xs); font-weight: 600; color: var(--ink-muted); }
 table.data tbody tr:last-child td { border-bottom: 0; }
 .table-scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius-card); }
-
-.bar-track, .bar-fill { height: var(--meter-md); border-radius: var(--radius-pill); }
-.bar-track { background: var(--track); overflow: hidden; }
-.bar-fill { background: var(--ink); }
+.table-scroll:focus-visible { outline-offset: -4px; }
 
 .badge {
 	--badge-bg: var(--neutral-bg);
@@ -304,7 +150,7 @@ table.data tbody tr:last-child td { border-bottom: 0; }
 	.highlight-pulse { animation: none; box-shadow: 0 0 0 4px color-mix(in srgb, var(--busy-mark) 45%, transparent); }
 }
 @media (pointer: coarse) {
-	.btn, .linklike, input:not([type='checkbox'], [type='radio']), select, textarea { min-height: var(--h-lg); }
+	.btn, .linklike, button, input:not([type='checkbox'], [type='radio']), select, textarea, summary { min-height: var(--h-lg); }
 }
 
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

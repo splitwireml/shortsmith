@@ -744,3 +744,8 @@ and the calls made:
     Change buttons do, so every answer that feeds the saved sentence is asked again (jumping
     straight to "When" rebuilt the setting from that one answer and dropped place and mood).
     "Show me" keeps today's `lib/highlight.ts` (scroll and pulse, no focus move).
+19. R5 lists no tests, so it has no tester: coder, then the final walk by a fresh reviewer,
+    one fix round. All five coders ran as Codex `sol62-xhigh` (each sprint started before
+    Muse's reset); no worker hit a usage limit.
+20. R5 moved the token block into `frontend/src/tokens.css`, imported on the first line of
+    `app.css`, so both stay under 250 lines; raw colours and sizes live only in those two.

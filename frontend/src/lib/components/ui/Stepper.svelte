@@ -60,6 +60,6 @@
 	}
 	.current .number { border-color: var(--ink); color: var(--ink); }
 	.done .number { border-color: var(--ink); background: var(--ink); color: var(--surface); }
-	@media (width < 860px) { .row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+	@media (width <= 860px) { .row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 	@media (width < 420px) { .row { grid-template-columns: minmax(0, 1fr); } }
 </style>

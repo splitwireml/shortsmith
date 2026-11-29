@@ -31,6 +31,13 @@
 	const results = $derived(searchArticles(articles, query, currentPage));
 	const shown = $derived(showAll ? results : results.slice(0, FEW));
 
+	async function showMore(event: MouseEvent) {
+		const articleList = (event.currentTarget as HTMLButtonElement).closest('.articles');
+		const firstNew = shown.length;
+		showAll = true;
+		await tick();
+		articleList?.querySelectorAll<HTMLButtonElement>('h3 button')[firstNew]?.focus();
+	}
 
 	function preview(article: Article): string {
 		const end = article.body.indexOf('. ');
@@ -139,7 +146,7 @@
 					</article>
 				{/each}
 				{#if !showAll && results.length > shown.length}
-					<Button variant="link" onclick={() => (showAll = true)}>Show more ({results.length - shown.length} more)</Button>
+					<Button variant="link" onclick={showMore}>Show more ({results.length - shown.length} more)</Button>
 				{/if}
 			</div>
 		{/if}

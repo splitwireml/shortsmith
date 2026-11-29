@@ -92,13 +92,12 @@
 		url.searchParams.delete('saved');
 		await goto(url, { replaceState: true, noScroll: true, keepFocus: true });
 		remembered = index;
-	}
-	async function jump(id: string) {
-		if (busy) return;
-		await select(Number(id) - 1);
 		await tick();
 		heading?.focus({ preventScroll: true });
 		heading?.scrollIntoView({ block: 'start' });
+	}
+	function jump(id: string) {
+		if (!busy) void select(Number(id) - 1);
 	}
 	async function skip() {
 		if (busy) return;
@@ -158,7 +157,6 @@
 		} finally { busy = ''; }
 	}
 </script>
-
 <div class="container guide">
 	<PageHeader title="Setup guide" lede="Five short steps. Skip anything you like, or jump to any step. This guide can be reopened at any time." />
 	{#if message}<Notice tone="ok">{message}</Notice>{/if}
@@ -242,8 +240,8 @@
 	.budget { max-width: 320px; }
 	.recipe { max-width: 360px; }
 	footer { margin-top: auto; padding-top: 18px; border-top: 1px solid var(--line-soft); }
-	@media (width < 860px) {
-		.layout { display: flex; flex-direction: column-reverse; align-items: stretch; gap: 16px; }
+	@media (width <= 860px) {
+		.layout { grid-template-columns: minmax(0, 1fr); gap: 16px; }
 		.step-card { min-height: auto; padding: 16px; }
 	}
 </style>

@@ -162,7 +162,6 @@
 	form { display: flex; flex-direction: column; min-height: 560px; padding: 26px; }
 	.panel { flex: 1; }
 	.panel h2 { margin: 0 0 22px; }
-	.panel :global(h2:focus) { outline: none; }
 	.invalid { margin-bottom: 16px; }
 	fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
 	.panel :global(.recipe-fields) { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); column-gap: 20px; }
@@ -173,7 +172,7 @@
 	.panel :global(.switch-help summary) { cursor: pointer; text-decoration: underline; }
 	.panel :global(.switch-help p) { margin: 6px 0 0; }
 	footer { padding-top: 18px; margin-top: 22px; border-top: 1px solid var(--line-soft); align-items: center; }
-	@media (width < 860px) { .layout { grid-template-columns: minmax(0, 1fr); gap: var(--gap-cards); } }
+	@media (width <= 860px) { .layout { grid-template-columns: minmax(0, 1fr); gap: var(--gap-cards); } }
 	@media (width < 580px) {
 		form { min-height: 0; padding: 18px; }
 		footer { gap: 12px; }

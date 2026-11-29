@@ -158,7 +158,7 @@
 							{/each}
 							{#if active === 'money'}
 								<SettingRow label="Practice mode" id="setting-practice-mode" inputId="input-practice-mode"
-									hint="Clips are free coloured test clips and nothing is uploaded to YouTube. Writing the plan still costs a few cents. The menu on the left shows “Practice mode is on” in yellow.">
+									hint="Clips are free coloured test clips and nothing is uploaded to YouTube. Writing the plan still costs a few cents. The menu on the left shows “Practice mode is on” in yellow. On a small screen, open Menu to see it.">
 									<div class="row small">
 										<Switch id="input-practice-mode" label="Practice mode" checked={practiceChecked}
 											disabled={saving} onchange={(next) => (practiceDraft = next)} />

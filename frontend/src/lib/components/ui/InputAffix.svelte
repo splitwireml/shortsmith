@@ -17,6 +17,7 @@
 <style>
 	.affix { display: flex; align-items: center; max-width: 34rem; border: 1px solid var(--line-control); border-radius: var(--radius-control); background: var(--surface); color: var(--ink-muted); }
 	.affix:has(input:focus-visible) { outline: var(--focus); outline-offset: 2px; }
+	.prefix, .suffix { flex: none; white-space: nowrap; }
 	.prefix { padding-left: 12px; }
 	.suffix { padding-right: 12px; }
 	input { min-width: 0; border: 0; background: transparent; }

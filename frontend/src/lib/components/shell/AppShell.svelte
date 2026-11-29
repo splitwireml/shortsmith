@@ -6,7 +6,6 @@
 	import type { Settings, UpdateInfo } from '$lib/types';
 	import { onMount, tick, type Snippet } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
-	import Button from '../ui/Button.svelte';
 	import ConfirmDialog from '../ui/ConfirmDialog.svelte';
 	import Dialog from '../ui/Dialog.svelte';
 	import Icon from '../ui/Icon.svelte';
@@ -121,7 +120,9 @@
 			<a class="shell-brand" href="/"><span class="shell-mark"><Icon name="play" size={13} /></span>Shortsmith</a>
 			<div class="quick">
 				{#if shellState.needsYou > 0}
-					<a class="shell-count" href="/videos" aria-label={`Videos needing approval: ${shellState.needsYou}`}>{shellState.needsYou}</a>
+					<a class="needs-link" href="/videos" aria-label={`Videos needing approval: ${shellState.needsYou}`}>
+						<span class="shell-count" aria-hidden="true">{shellState.needsYou}</span>
+					</a>
 				{/if}
 				{#if practiceState.on}
 					<span class="shell-count"><Icon name="play" size={11} /><span>Practice</span></span>
@@ -166,12 +167,14 @@
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: 6px 10px;
+		gap: 6px 8px;
 		padding: 8px var(--page-pad-small);
 		background: var(--side-bg);
 		color: var(--side-ink-strong);
 	}
 	.quick { display: flex; gap: 6px; align-items: center; margin-inline-start: auto; }
+	.needs-link { display: grid; place-items: center; text-decoration: none; }
+	.needs-link .shell-count { padding-inline: 0; }
 	.quick:empty { display: none; }
 	.menu {
 		margin-inline-start: auto;
@@ -181,8 +184,10 @@
 		--btn-hover: var(--side-control);
 	}
 	.quick:not(:empty) + .menu { margin-inline-start: 0; }
-	@media (width < 860px) {
-		.app { display: block; }
-		main { padding: var(--page-pad-small); }
+	@media (pointer: coarse) {
+		.topbar .shell-brand, .needs-link { min-height: var(--h-lg); }
+		.needs-link { min-width: var(--h-lg); }
 	}
+	@media (width < 860px) { .app { display: block; } }
+	@media (width <= 860px) { main { padding: var(--page-pad-small); } }
 </style>

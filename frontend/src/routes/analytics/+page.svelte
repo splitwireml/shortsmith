@@ -118,7 +118,8 @@
 	<section class="card" id="performance">
 		<h2>How published videos did</h2>
 		{#if loaded && rows.length}
-			<div class="table-scroll">
+			<!-- svelte-ignore a11y_no_noninteractive_tabindex (Scrollable table needs keyboard access.) -->
+			<div class="table-scroll" tabindex="0" role="region" aria-label="Published video performance">
 				<table class="data">
 					<thead><tr><th scope="col">Video</th><th scope="col">Published</th><th scope="col">Views</th>
 						<th scope="col">Likes</th><th scope="col">Comments</th><th scope="col">Shares</th>

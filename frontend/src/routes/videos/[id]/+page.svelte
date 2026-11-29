@@ -160,7 +160,7 @@
 			{#if onYoutube} · <a href="https://www.youtube.com/shorts/{video.youtube_id}" target="_blank" rel="noreferrer">Watch it on YouTube</a>{/if}
 			{#if video.is_test} <Badge tone="needs">Test video</Badge>{/if}
 		</p>
-		{#if track}<StepTrack steps={track} />{/if}
+		{#if track}<StepTrack steps={track} currentTone={video.status === 'awaiting_approval' ? 'needs' : undefined} />{/if}
 		{#if video.practice}
 			<Notice tone="warn"><strong>This is a practice video.</strong> Its clips and its start and end pictures are plain coloured stand-ins, not real footage, and it will never be uploaded to YouTube. To make real videos, turn practice mode off in <a href="/settings">Settings</a>.</Notice>
 		{/if}
@@ -244,5 +244,5 @@
 	.finished { position: absolute; z-index: 1; top: 12px; left: 12px; pointer-events: none; padding: 2px 8px; border-radius: var(--radius-key); color: var(--surface); background: var(--media-overlay); font-size: var(--text-compact); font-weight: 600; }
 	.thumb { display: flex; align-items: center; gap: 12px; padding: 10px; font-size: var(--text-sm); }
 	.facts { padding: 8px 14px; }
-	@media (width >= 860px) { .columns { grid-template-columns: minmax(0, 25%) minmax(0, 1fr); gap: var(--gap-section); align-items: start; } }
+	@media (width > 860px) { .columns { grid-template-columns: minmax(0, 25%) minmax(0, 1fr); gap: var(--gap-section); align-items: start; } }
 </style>

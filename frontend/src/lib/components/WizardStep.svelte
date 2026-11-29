@@ -145,7 +145,6 @@
 <style>
 	.wizard-card { display: flex; flex-direction: column; gap: 18px; min-height: 460px; padding: 26px; }
 	h1 { margin: 4px 0 0; }
-	h1:focus { outline: none; }
 	p { margin-bottom: 0; }
 	.step { font-weight: 600; }
 	.wizard-card :global(.field) { margin-bottom: 0; }

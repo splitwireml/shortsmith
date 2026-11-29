@@ -193,7 +193,6 @@
 
 <style>
 	h1 { margin: 4px 0 0; overflow-wrap: anywhere; }
-	h1:focus { outline: none; }
 	p { margin-bottom: 0; }
 	.done-intro { padding: 26px; }
 	.step { font-weight: 600; }

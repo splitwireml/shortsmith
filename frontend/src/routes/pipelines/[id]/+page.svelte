@@ -239,7 +239,7 @@
 	#make-test-batch :global(.field) { margin: 0; }
 	.test-row { display: flex; flex-wrap: wrap; gap: 8px; }
 	select { flex: 1 1 150px; min-width: 0; }
-	@media (width < 860px) { .columns { grid-template-columns: minmax(0, 1fr); gap: var(--gap-cards); } }
+	@media (width <= 860px) { .columns { grid-template-columns: minmax(0, 1fr); gap: var(--gap-cards); } }
 	@media (width < 540px) {
 		li { grid-template-columns: auto 1fr; gap: 6px 10px; }
 		.video-title { grid-column: 1 / -1; }

@@ -32,6 +32,10 @@
 	const rows = $derived(videoRows(videos, pipelines, summary?.by_video ?? [], []));
 	const needsYou = $derived(rows.filter((row) => row.group === 'needs-you'));
 	const inProgress = $derived(rows.filter((row) => row.group === 'being-made'));
+	const homeLede = $derived([
+		needsYou.length && `${needsYou.length} video${needsYou.length === 1 ? ' is' : 's are'} waiting for your OK.`,
+		inProgress.length && `${inProgress.length}${needsYou.length ? ' more' : inProgress.length === 1 ? ' video' : ' videos'} ${inProgress.length === 1 ? 'is' : 'are'} being made.`
+	].filter(Boolean).join(' '));
 	const problems = $derived(status?.checks.filter((check) => !check.ok).length);
 
 	async function loadHealth() {
@@ -124,8 +128,7 @@
 </script>
 
 <div class="container home">
-	<PageHeader title="Home" lede={loading ? 'Check what needs your attention.' :
-		`${needsYou.length} video${needsYou.length === 1 ? ' is' : 's are'} waiting for your OK. ${inProgress.length} more ${inProgress.length === 1 ? 'is' : 'are'} being made.`}>
+	<PageHeader title="Home" lede={!loading && homeLede ? homeLede : 'Check what needs your attention.'}>
 		{#snippet actions()}
 			{#if checked}
 				<a class="health" href="#system-check">
@@ -215,6 +218,6 @@
 	.health .bad { background: var(--bad-ink); }
 	#system-check h2 { font: 600 var(--text-xs) var(--font-text); color: var(--ink-muted); margin-bottom: 14px; }
 	#system-check p, .home > p { margin: 0; }
-	@media (width >= 860px) { .columns { grid-template-columns: minmax(0, 1fr) minmax(245px, 26%); } }
+	@media (width > 860px) { .columns { grid-template-columns: minmax(0, 1fr) minmax(245px, 26%); } }
 	@media (pointer: coarse) { .health { min-height: var(--h-lg); } }
 </style>

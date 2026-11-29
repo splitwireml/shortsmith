@@ -2,7 +2,7 @@
 	{
 		"id": "setup-guide",
 		"title": "Getting started, step by step",
-		"body": "The setup guide walks you through checking the app works, connecting YouTube, making your first channel recipe, setting a budget and making a practice video. You can jump to or skip any step and reopen the guide from Settings at any time.",
+		"body": "The setup guide walks you through checking the app works, connecting YouTube, making your first channel recipe, setting a budget and making a practice video. You can jump to or skip any step and reopen the guide from Settings using “Reopen the setup guide” at any time.",
 		"pages": ["/", "/setup"],
 		"keywords": ["start", "begin", "first", "onboarding", "guide", "new"],
 		"show_me": { "href": "/setup", "highlight": "setup-steps" }
@@ -10,7 +10,7 @@
 	{
 		"id": "practice-mode",
 		"title": "What is practice mode?",
-		"body": "In practice mode the video clips are free coloured test clips and nothing is uploaded to YouTube, so you can try everything safely. Writing the plan still uses the real wording tools and costs a few cents, which makes the practice run true to life. The menu on the left shows “Practice mode is on” in yellow.",
+		"body": "In practice mode the video clips are free coloured test clips and nothing is uploaded to YouTube, so you can try everything safely. Writing the plan still uses the real wording tools and costs a few cents, which makes the practice run true to life. The menu on the left shows “Practice mode is on” in yellow. On a small screen, the top bar shows a yellow Practice marker and Menu opens the full controls.",
 		"pages": ["/", "/settings", "/setup"],
 		"keywords": ["test", "free", "fake", "safe", "menu", "coloured"],
 		"show_me": { "href": "/settings", "highlight": "setting-practice-mode" }
@@ -42,7 +42,7 @@
 	{
 		"id": "needs-you",
 		"title": "The “Needs you” list",
-		"body": "When a finished video is waiting for your decision, it appears in the Needs you list on the home page. Open it, watch it, then approve it to publish or reject it to throw it away. Nothing is published until you say so.",
+		"body": "When a finished video is waiting for your decision, it appears in the Needs you list on the home page. Use Approve or Reject right there, or open the video to watch it and use the Decide tab. Nothing is published until you say so.",
 		"pages": ["/", "/videos/[id]"],
 		"keywords": ["inbox", "waiting", "approve", "decision", "watch"],
 		"show_me": { "href": "/", "highlight": "needs-you" }
@@ -58,7 +58,7 @@
 	{
 		"id": "presets",
 		"title": "Starting from a ready-made recipe",
-		"body": "Presets such as Educational, Animals and Comedy fill in every box of the recipe form with sensible starting values. Pick the closest one, change anything you like, then save. Choosing Blank starts with empty boxes instead.",
+		"body": "Presets such as Educational, Animals and Comedy on the Start step fill in the recipe form with sensible starting values. Pick the closest one, change anything you like, then save. Choosing Blank starts with empty boxes instead.",
 		"pages": ["/pipelines/new"],
 		"keywords": ["preset", "educational", "animals", "comedy", "motivation", "facts", "blank", "template"],
 		"show_me": { "href": "/pipelines/new", "highlight": "field-presets" }
@@ -66,7 +66,7 @@
 	{
 		"id": "describe-in-a-sentence",
 		"title": "Describe it in a sentence",
-		"body": "Type one sentence about the videos you want, such as “short jokes about cats for children”, and Shortsmith fills in the recipe form for you. Read through what it wrote and fix anything that is not quite right before saving. The form works just as well filled in by hand.",
+		"body": "On the Start step, type one sentence about the videos you want, such as “short jokes about cats for children”, and Shortsmith fills in the recipe form for you. Read through what it wrote and fix anything that is not quite right before saving. The form works just as well filled in by hand.",
 		"pages": ["/pipelines/new"],
 		"keywords": ["sentence", "describe", "fill", "automatic", "shortcut"],
 		"show_me": { "href": "/pipelines/new", "highlight": "field-describe" }
@@ -75,7 +75,7 @@
 		"id": "recipe-name",
 		"title": "Recipe name",
 		"body": "A short name so you can tell your recipes apart, such as “Cat facts”. Viewers never see it. It is only for you, so use words that make sense to you.",
-		"pages": ["/pipelines/new", "/pipelines/[id]"],
+		"pages": ["/pipelines/new", "/pipelines/[id]/edit", "/pipelines/[id]"],
 		"keywords": ["name", "title", "call"],
 		"show_me": { "href": "/pipelines/new", "highlight": "field-name" }
 	},
@@ -83,7 +83,7 @@
 		"id": "recipe-niche",
 		"title": "What are the videos about?",
 		"body": "The subject in a few words, such as “cute animal moments” or “little-known world facts”. Every idea for this recipe stays on this subject. One clear subject works better than several mixed together.",
-		"pages": ["/pipelines/new", "/pipelines/[id]"],
+		"pages": ["/pipelines/new", "/pipelines/[id]/edit", "/pipelines/[id]"],
 		"keywords": ["niche", "subject", "topic", "about"],
 		"show_me": { "href": "/pipelines/new", "highlight": "field-niche" }
 	},
@@ -91,7 +91,7 @@
 		"id": "recipe-objective",
 		"title": "What should this achieve?",
 		"body": "The aim in one sentence, such as “teach one surprising idea per video” or “make people laugh and share it”. It helps Shortsmith choose ideas that pull in the same direction instead of drifting.",
-		"pages": ["/pipelines/new", "/pipelines/[id]"],
+		"pages": ["/pipelines/new", "/pipelines/[id]/edit", "/pipelines/[id]"],
 		"keywords": ["objective", "aim", "goal", "achieve", "purpose"],
 		"show_me": { "href": "/pipelines/new", "highlight": "field-objective" }
 	},
@@ -99,7 +99,7 @@
 		"id": "recipe-audience",
 		"title": "Who is it for?",
 		"body": "The people you hope will watch, such as “families with young children” or “busy adults”. Wording, jokes and pace are all shaped to suit them. If you are unsure, picture one real person and describe them.",
-		"pages": ["/pipelines/new", "/pipelines/[id]"],
+		"pages": ["/pipelines/new", "/pipelines/[id]/edit", "/pipelines/[id]"],
 		"keywords": ["audience", "who", "viewers", "people", "children"],
 		"show_me": { "href": "/pipelines/new", "highlight": "field-audience" }
 	},
@@ -107,7 +107,7 @@
 		"id": "recipe-region-language",
 		"title": "Region and language notes",
 		"body": "Anything about place or wording that matters, such as “plain international English”, “give sizes in metric and imperial” or “avoid slang only one country uses”. Leave it empty if nothing special applies.",
-		"pages": ["/pipelines/new", "/pipelines/[id]"],
+		"pages": ["/pipelines/new", "/pipelines/[id]/edit", "/pipelines/[id]"],
 		"keywords": ["region", "language", "country", "words", "slang", "metric"],
 		"show_me": { "href": "/pipelines/new", "highlight": "field-region-notes" }
 	},
@@ -115,7 +115,7 @@
 		"id": "recipe-genre",
 		"title": "Kind of video and tone",
 		"body": "The style of telling, such as “gentle explainer”, “silly comedy sketch” or “fast-paced trivia”, and how it should feel: warm, calm, cheeky. This steers the words and the pacing of every video from the recipe.",
-		"pages": ["/pipelines/new", "/pipelines/[id]"],
+		"pages": ["/pipelines/new", "/pipelines/[id]/edit", "/pipelines/[id]"],
 		"keywords": ["genre", "tone", "style", "kind", "feel"],
 		"show_me": { "href": "/pipelines/new", "highlight": "field-genre" }
 	},
@@ -123,15 +123,15 @@
 		"id": "recipe-art-style",
 		"title": "How should it look?",
 		"body": "A few words about the pictures, such as “soft friendly cartoon animals in bright colours”. The same look is used for every clip and the thumbnail, so the channel feels joined up. Keep it short and concrete.",
-		"pages": ["/pipelines/new", "/pipelines/[id]"],
+		"pages": ["/pipelines/new", "/pipelines/[id]/edit", "/pipelines/[id]"],
 		"keywords": ["look", "pictures", "art", "cartoon", "colours", "draw"],
 		"show_me": { "href": "/pipelines/new", "highlight": "field-art-style" }
 	},
 	{
 		"id": "narrator-or-characters",
 		"title": "Narrator or characters",
-		"body": "“Choose who speaks” on the recipe form decides who talks in this recipe's videos. Left off, videos speak just as they always have. Turn it on and pick one of two. With “A narrator”, the narration plays over the pictures. Your named narrator speaks it by default: give them a name, such as Nova, and describe how they sound, such as “a warm, clear female voice, friendly and calm, at a steady pace”. One of the recipe's characters whose voice has been made may still narrate a scene. The same name and words go with every clip the narrator speaks, so the voice is likely to stay the same from clip to clip, though nothing can promise it. While voices come from OpenRouter, Sunra or OpenAI, the narrator voice in Settings speaks instead. “The characters, like a scene from a show” means several people talk on screen, each in their own voice, with no narrator. If the recipe has characters of its own, their looks and voice words are used; anyone else is made up by each video, with a name, a look and a voice. A recipe's own characters only work while clips, pictures and voices all come from Google, as before; otherwise each video makes up its whole cast. Choosing who speaks adds nothing to the cost. In practice mode the clips are free test clips with no voices, but the video's page still lists who speaks and what each person says, so you can see the plan before paying for real clips. A change applies from the next video planned; for a recipe you have already saved, the same switch is under “Change this recipe”.",
-		"pages": ["/pipelines/new", "/pipelines/[id]", "/videos/[id]"],
+		"body": "“Choose who speaks” in Look and sound decides who talks in this recipe's videos. Left off, videos speak just as they always have. Turn it on and pick one of two. With “A narrator”, the narration plays over the pictures. Your named narrator speaks it by default: give them a name, such as Nova, and describe how they sound, such as “a warm, clear female voice, friendly and calm, at a steady pace”. One of the recipe's characters whose voice has been made may still narrate a scene. The same name and words go with every clip the narrator speaks, so the voice is likely to stay the same from clip to clip, though nothing can promise it. While voices come from OpenRouter, Sunra or OpenAI, the narrator voice in Advanced settings speaks instead. “The characters, like a scene from a show” means several people talk on screen, each in their own voice, with no narrator. If the recipe has characters of its own, their looks and voice words are used; anyone else is made up by each video, with a name, a look and a voice. A recipe's own characters only work while clips, pictures and voices all come from Google, as before; otherwise each video makes up its whole cast. Choosing who speaks adds nothing to the cost. In practice mode the clips are free test clips with no voices, but the video's Plan and scenes tab still lists who speaks and what each person says, so you can see the plan before paying for real clips. A change applies from the next video planned; for a recipe you have already saved, open it and choose “Change this recipe” to find the switch.",
+		"pages": ["/pipelines/new", "/pipelines/[id]/edit", "/pipelines/[id]", "/videos/[id]"],
 		"keywords": ["narrator", "narration", "characters", "dialogue", "who speaks", "speak", "talk", "voice", "cast", "lines"],
 		"show_me": { "href": "/pipelines/new", "highlight": "field-voice-style" }
 	},
@@ -139,7 +139,7 @@
 		"id": "recipe-length",
 		"title": "How long should each video be?",
 		"body": "Between 15 and 60 seconds. Shorter videos are cheaper and quicker to make; longer ones can fit a fuller story. The cost grows with every second, and the estimate on the form updates as you change this number.",
-		"pages": ["/pipelines/new", "/pipelines/[id]"],
+		"pages": ["/pipelines/new", "/pipelines/[id]/edit", "/pipelines/[id]"],
 		"keywords": ["length", "seconds", "long", "short", "duration"],
 		"show_me": { "href": "/pipelines/new", "highlight": "field-target-seconds" }
 	},
@@ -147,7 +147,7 @@
 		"id": "recipe-how-often",
 		"title": "How often should videos be made?",
 		"body": "“Every N days” says how often Shortsmith starts a new batch for this recipe on its own, and “videos each time” says how many it makes then. For example, every 2 days with 1 video each time makes about 15 videos a month. You can also make one at any moment with the Make a video now button.",
-		"pages": ["/pipelines/new", "/pipelines/[id]"],
+		"pages": ["/pipelines/new", "/pipelines/[id]/edit", "/pipelines/[id]"],
 		"keywords": ["often", "days", "schedule", "automatic", "batch", "each time"],
 		"show_me": { "href": "/pipelines/new", "highlight": "field-every-days" }
 	},
@@ -155,7 +155,7 @@
 		"id": "recipe-approval",
 		"title": "Who says yes before publishing?",
 		"body": "With “I check every video”, nothing is published until you approve it. With “Publish on its own above a score”, a video that scores at least your chosen mark out of 10 is published without waiting for you, and anything below it still waits. Test videos always wait for you either way.",
-		"pages": ["/pipelines/new", "/pipelines/[id]"],
+		"pages": ["/pipelines/new", "/pipelines/[id]/edit", "/pipelines/[id]"],
 		"keywords": ["approval", "automatic", "score", "publish", "check", "manual", "auto"],
 		"show_me": { "href": "/pipelines/new", "highlight": "field-approval-mode" }
 	},
@@ -163,7 +163,7 @@
 		"id": "recipe-visibility",
 		"title": "Who can see the video on YouTube?",
 		"body": "Private means only you can see it. Unlisted means anyone with the link can watch, but it does not show up in searches. Public means anyone can find and watch it. Starting with Private is a safe way to check things first.",
-		"pages": ["/pipelines/new", "/pipelines/[id]"],
+		"pages": ["/pipelines/new", "/pipelines/[id]/edit", "/pipelines/[id]"],
 		"keywords": ["visibility", "private", "unlisted", "public", "see"],
 		"show_me": { "href": "/pipelines/new", "highlight": "field-visibility" }
 	},
@@ -171,15 +171,15 @@
 		"id": "recipe-extra-notes",
 		"title": "Anything else Shortsmith should know",
 		"body": "Free words for anything the other boxes did not cover: “always end with a question”, “no scary endings”, “never mention prices”. These notes are read every time a video is planned.",
-		"pages": ["/pipelines/new", "/pipelines/[id]"],
+		"pages": ["/pipelines/new", "/pipelines/[id]/edit", "/pipelines/[id]"],
 		"keywords": ["notes", "else", "extra", "always", "never", "rules"],
 		"show_me": { "href": "/pipelines/new", "highlight": "field-extra-notes" }
 	},
 	{
 		"id": "recipe-estimate",
 		"title": "The cost estimate on the recipe form",
-		"body": "The estimate shows roughly what one video from this recipe will cost, and roughly what a month of them adds up to at the pace you chose. Making the moving clips is nearly all of the cost: clips are charged per second, at the picture size chosen in Settings. Planning, the thumbnail picture and the quality check add a few cents more.",
-		"pages": ["/pipelines/new", "/pipelines/[id]", "/costs"],
+		"body": "The estimate shows roughly what one video from this recipe will cost, and roughly what a month of them adds up to at the pace you chose. Making the moving clips is nearly all of the cost: clips are charged per second, at the Video size chosen in the recipe’s Length and quality step. Planning, the thumbnail picture and the quality check add a few cents more.",
+		"pages": ["/pipelines/new", "/pipelines/[id]/edit", "/pipelines/[id]", "/costs"],
 		"keywords": ["estimate", "cost", "price", "month", "much"],
 		"show_me": { "href": "/pipelines/new", "highlight": "field-estimate" }
 	},
@@ -194,7 +194,7 @@
 	{
 		"id": "make-a-video-now",
 		"title": "Making a video right now",
-		"body": "“Make a video now” starts one video from that recipe straight away, without waiting for its usual schedule. “Make a test batch” starts one to three test videos. Test videos are never published until you approve them yourself, even on recipes that normally publish on their own.",
+		"body": "“Make a video now” starts one video from that recipe straight away, without waiting for its usual schedule. Open a recipe to find “Make a test batch”, which starts one to three test videos. The menu’s “Make a video” button also lets you choose a recipe and start one video. Test videos are never published until you approve them yourself, even on recipes that normally publish on their own.",
 		"pages": ["/pipelines", "/pipelines/[id]", "/setup"],
 		"keywords": ["now", "test batch", "start", "button", "make"],
 		"show_me": { "href": "/pipelines", "highlight": "recipes-list" }
@@ -210,7 +210,7 @@
 	{
 		"id": "approve-reject",
 		"title": "Approving or rejecting a video",
-		"body": "Watch the video through, then press Approve to publish it or Reject to throw it away. If you write a reason for rejecting, your exact words are kept as a lesson and read when the next video from that recipe is planned, so the same mistake is less likely twice.",
+		"body": "Watch the video through, then open Decide and press Approve to publish it or Reject to throw it away. If you write a reason for rejecting, your exact words are kept as a lesson and read when the next video from that recipe is planned, so the same mistake is less likely twice.",
 		"pages": ["/videos/[id]", "/"],
 		"keywords": ["approve", "reject", "publish", "reason", "throw away"],
 		"show_me": { "href": "/", "highlight": "needs-you" }
@@ -218,7 +218,7 @@
 	{
 		"id": "thumbs-and-notes",
 		"title": "Thumbs up, thumbs down and notes",
-		"body": "You can mark any video thumbs up or thumbs down and add a note, before or after it is published. Anything you write becomes a lesson in your own words and is read when future videos from that recipe are planned. Short, plain notes like “the opening was too slow” work best.",
+		"body": "In the video’s Your feedback tab you can mark it thumbs up or thumbs down and add a note, before or after it is published. Anything you write becomes a lesson in your own words and is read when future videos from that recipe are planned. Short, plain notes like “the opening was too slow” work best.",
 		"pages": ["/videos/[id]", "/insights"],
 		"keywords": ["thumbs", "note", "rating", "like", "feedback", "lesson"],
 		"show_me": { "href": "/videos", "highlight": "videos-list" }
@@ -226,7 +226,7 @@
 	{
 		"id": "review-score",
 		"title": "The quality score out of 10",
-		"body": "When a video is finished it is watched once and scored out of 10, and any clip that looks wrong is named and made again once before a final check. The score and the notes are on the video's page. On recipes set to publish on their own, this score decides whether the video still waits for you.",
+		"body": "When a video is finished it is watched once and scored out of 10, and any clip that looks wrong is named and made again once before a final check. Read the score and notes in Decide while a video is waiting for you, or in Plan and scenes otherwise. On recipes set to publish on their own, this score decides whether the video still waits for you.",
 		"pages": ["/videos/[id]"],
 		"keywords": ["score", "quality", "review", "bad clip", "watch"],
 		"show_me": { "href": "/videos", "highlight": "videos-list" }
@@ -234,7 +234,7 @@
 	{
 		"id": "retry-failed",
 		"title": "When a video stops and says why",
-		"body": "If something goes wrong, the video stops and its page explains why in plain words. Press Retry to carry on from where it stopped. Work that was already paid for, such as finished clips, is kept and is not paid for again.",
+		"body": "If something goes wrong, the video stops and its Why it stopped tab explains why in plain words. Press Retry there to carry on from where it stopped. Work that was already paid for, such as finished clips, is kept and is not paid for again.",
 		"pages": ["/videos/[id]", "/videos"],
 		"keywords": ["failed", "stopped", "retry", "wrong", "error", "again"],
 		"show_me": { "href": "/videos", "highlight": "videos-list" }
@@ -242,14 +242,14 @@
 	{
 		"id": "publish-as-it-is",
 		"title": "Publishing a stopped video as it is",
-		"body": "If a video stopped while its clips were being made or checked, and at least one clip has been made, Publish as it is joins the clips already made, skips the missing ones and the quality check, and publishes the video. A clip the quality check asked to have made again is included as the version already made. You can watch each clip on the video's page first. Nothing new is made, so nothing more is spent. In practice mode nothing is uploaded to YouTube.",
+		"body": "If a video stopped while its clips were being made or checked, and at least one clip has been made, Publish as it is in the Why it stopped tab joins the clips already made, skips the missing ones and the quality check, and publishes the video. A clip the quality check asked to have made again is included as the version already made. You can watch each clip in Plan and scenes first. Nothing new is made, so nothing more is spent. In practice mode nothing is uploaded to YouTube.",
 		"pages": ["/videos/[id]", "/videos"],
 		"keywords": ["stopped", "publish anyway", "as it is", "clips"]
 	},
 	{
 		"id": "video-plan",
 		"title": "The plan on a video's page",
-		"body": "Each video's page shows the plan it was made from: the opening hook, the words for YouTube, and the scene-by-scene list. This is the easiest place to see why a video turned out the way it did, and to spot what to ask for differently next time. When the characters speak, “Who speaks” lists the cast (each person's voice words, their look when the video made them up, and “your character” for one of the recipe's own characters), and each scene shows its spoken lines in order. In a narrated video, “Narrated by” under a scene names who speaks its narration: one of your characters, or the recipe's named narrator while voices come from Google.",
+		"body": "Each video's Plan and scenes tab shows the plan it was made from: the opening hook, the words for YouTube, and the scene-by-scene list. This is the easiest place to see why a video turned out the way it did, and to spot what to ask for differently next time. When the characters speak, “Who speaks” lists the cast (each person's voice words, their look when the video made them up, and “your character” for one of the recipe's own characters), and each scene shows its spoken lines in order. In a narrated video, “Narrated by” under a scene names who speaks its narration: one of your characters, or the recipe's named narrator while voices come from Google.",
 		"pages": ["/videos/[id]"],
 		"keywords": ["plan", "hook", "scenes", "title", "description", "cast", "lines", "who speaks", "narrated by"],
 		"show_me": { "href": "/videos", "highlight": "videos-list" }
@@ -257,7 +257,7 @@
 	{
 		"id": "video-cost",
 		"title": "What one video cost",
-		"body": "Every payment for a video is written down: planning, each clip, the thumbnail picture and the quality check. The video's page adds them up and shows the reason for each line, so the total is never a mystery. In practice mode the clips and thumbnail cost nothing and say so.",
+		"body": "Every payment for a video is written down: planning, each clip, the thumbnail picture and the quality check. The video's Cost tab adds them up and shows the reason for each line, so the total is never a mystery. In practice mode the clips and thumbnail cost nothing and say so.",
 		"pages": ["/videos/[id]", "/costs"],
 		"keywords": ["cost", "paid", "lines", "total", "each video"],
 		"show_me": { "href": "/videos", "highlight": "videos-list" }
@@ -265,7 +265,7 @@
 	{
 		"id": "costs-page",
 		"title": "Reading the Money spent page",
-		"body": "This page shows this month against your budget, a guess at the month-end total if spending carries on at the same pace, and where the money went: by step, by recipe, by day and per video. “Cost per view” appears once published videos have viewer numbers, and says what each view cost you.",
+		"body": "This page shows this month against your budget, a guess at the month-end total if spending carries on at the same pace, and where the money went: by step, by recipe, by day and per video. “Cost per view” says what each view cost you once published videos have viewer numbers. Open Analytics for viewer trends and comparisons by recipe.",
 		"pages": ["/costs"],
 		"keywords": ["money", "spend", "dollars", "budget", "view", "month"],
 		"show_me": { "href": "/costs", "highlight": "costs-month" }
@@ -273,7 +273,7 @@
 	{
 		"id": "why-video-costs-most",
 		"title": "Why the clips cost nearly everything",
-		"body": "Making moving pictures is charged per second, at the picture size chosen in Settings, so every extra second of a video adds to its cost and the clips are nearly all of it. Planning, the thumbnail and the quality check are a few cents each. Shortening a recipe's videos is the surest way to spend less.",
+		"body": "Making moving pictures is charged per second, at the Video size chosen in the recipe’s Length and quality step, so every extra second of a video adds to its cost and the clips are nearly all of it. Planning, the thumbnail and the quality check are a few cents each. Shortening a recipe's videos is the surest way to spend less.",
 		"pages": ["/costs", "/pipelines/new"],
 		"keywords": ["expensive", "second", "cheaper", "nearly all"],
 		"show_me": { "href": "/costs", "highlight": "costs-by-stage" }
@@ -281,7 +281,7 @@
 	{
 		"id": "monthly-budget",
 		"title": "Setting a monthly budget",
-		"body": "The monthly budget is the most Shortsmith may spend in a month, across everything. Before any paid step it checks the budget first; if the step would go over, the video stops with a clear message and nothing is spent. You can change the budget at any time in Settings.",
+		"body": "The monthly budget is the most Shortsmith may spend in a month, across everything. Before any paid step it checks the budget first; if the step would go over, the video stops with a clear message and nothing is spent. You can change the budget at any time in the Money and practice tab in Settings.",
 		"pages": ["/settings", "/costs", "/setup"],
 		"keywords": ["budget", "money", "limit", "spend", "month", "cap"],
 		"show_me": { "href": "/settings", "highlight": "setting-monthly-budget" }
@@ -289,7 +289,7 @@
 	{
 		"id": "per-video-cap",
 		"title": "The most one video may cost",
-		"body": "This limit guards a single video: if making it would cost more than this, it stops before the money is spent and explains why. It is a safety net against one long or unlucky video eating the whole month's budget.",
+		"body": "This limit in Settings, under Money and practice, guards a single video: if making it would cost more than this, it stops before the money is spent and explains why. It is a safety net against one long or unlucky video eating the whole month's budget.",
 		"pages": ["/settings"],
 		"keywords": ["cap", "limit", "one video", "safety"],
 		"show_me": { "href": "/settings", "highlight": "setting-per-video-cap" }
@@ -297,7 +297,7 @@
 	{
 		"id": "budget-stopped",
 		"title": "My video stopped and mentions money",
-		"body": "That means carrying on would have gone over your monthly budget or the most-one-video limit, so nothing was spent. Raise the limit in Settings if you are happy to spend more, then press Retry on the video. Keeping videos shorter also helps.",
+		"body": "That means carrying on would have gone over your monthly budget or the most-one-video limit, so nothing was spent. Raise the limit in Settings under Money and practice if you are happy to spend more, then open the video’s Why it stopped tab and press Retry. Keeping videos shorter also helps.",
 		"pages": ["/videos/[id]", "/settings", "/costs"],
 		"keywords": ["over", "stopped", "budget", "nothing spent", "limit"],
 		"show_me": { "href": "/settings", "highlight": "setting-monthly-budget" }
@@ -305,7 +305,7 @@
 	{
 		"id": "lessons",
 		"title": "Lessons: what Shortsmith has learned",
-		"body": "A lesson is one short sentence, such as “openings that ask a question get more views”, read every time a new video is planned. Lessons come from your own words and from studying viewer numbers. You can switch any lesson off, or delete it, on the Lessons page; at most ten are in use per recipe.",
+		"body": "A lesson is one short sentence, such as “openings that ask a question get more views”, read every time a new video is planned. Lessons come from your own words and from studying viewer numbers. On a video published to YouTube, the Viewer numbers tab shows lessons Shortsmith learned from that video. You can switch any lesson off, or delete it, on the Lessons page; at most ten are in use per recipe.",
 		"pages": ["/insights", "/analytics", "/videos/[id]"],
 		"keywords": ["learned", "lessons", "switch off", "delete lesson", "remember"],
 		"show_me": { "href": "/insights", "highlight": "lessons" }
@@ -313,7 +313,7 @@
 	{
 		"id": "viewer-numbers",
 		"title": "When do viewer numbers appear?",
-		"body": "After a video is published its numbers are collected at set times: after 1 hour, 6 hours, a day, two days, three days, a week and four weeks. Views, likes and comments arrive quickly; figures such as how much of the video people watched take two to three days, because YouTube works them out slowly.",
+		"body": "Open Analytics for videos published to YouTube across recipes, or open one of those videos and choose Viewer numbers to see its checks. Practice videos have no viewer numbers. After a video is published to YouTube, its numbers are collected at set times: after 1 hour, 6 hours, a day, two days, three days, a week and four weeks. Views, likes and comments arrive quickly; figures such as how much of the video people watched take two to three days, because YouTube works them out slowly.",
 		"pages": ["/analytics", "/videos/[id]"],
 		"keywords": ["views", "likes", "numbers", "when", "watched", "snapshot"],
 		"show_me": { "href": "/analytics", "highlight": "performance" }
@@ -321,7 +321,7 @@
 	{
 		"id": "connect-youtube",
 		"title": "Connecting your YouTube channel",
-		"body": "Press the connect button and sign in with Google in the page that opens, choosing the account that owns your channel. Shortsmith can then upload videos you approve and collect their viewer numbers. You can disconnect at any time in Settings.",
+		"body": "In the setup guide or the YouTube tab in Settings, press the connect button and sign in with Google in the page that opens, choosing the account that owns your channel. Shortsmith can then upload videos you approve and collect their viewer numbers. You can disconnect at any time in the same Settings tab.",
 		"pages": ["/setup", "/settings"],
 		"keywords": ["google", "channel", "login", "sign in", "connect"],
 		"show_me": { "href": "/settings", "highlight": "youtube-connect" }
@@ -329,7 +329,7 @@
 	{
 		"id": "youtube-expired",
 		"title": "When the YouTube connection expires",
-		"body": "Google sign-ins for apps like this can run out after a while. When that happens Shortsmith says the connection needs renewing instead of failing quietly. Press Reconnect in Settings and sign in again; nothing is lost and videos waiting to publish carry on afterwards.",
+		"body": "Google sign-ins for apps like this can run out after a while. When that happens Shortsmith says the connection needs renewing instead of failing quietly. Press Reconnect in the YouTube tab in Settings and sign in again; nothing is lost and videos waiting to publish carry on afterwards.",
 		"pages": ["/settings", "/setup"],
 		"keywords": ["expired", "reconnect", "sign in again", "ran out", "renew"],
 		"show_me": { "href": "/settings", "highlight": "youtube-connect" }
@@ -337,7 +337,7 @@
 	{
 		"id": "storage-cleanup",
 		"title": "Keeping, cleaning up and archived videos",
-		"body": "Video files take up room, so old ones are cleaned up automatically: files of unpublished videos are removed after the number of days you choose (the video is then marked archived), and if the folder grows past your size limit the oldest files go first. The written record and money spent are always kept.",
+		"body": "Video files take up room, so old ones are cleaned up automatically: files of unpublished videos are removed after the number of days you choose under Storage in Settings (the video is then marked archived), and if the folder grows past your size limit the oldest files go first. The written record and money spent are always kept.",
 		"pages": ["/settings", "/videos/[id]"],
 		"keywords": ["archived", "clean", "space", "old", "files", "kept"],
 		"show_me": { "href": "/settings", "highlight": "setting-retention-days" }
@@ -345,7 +345,7 @@
 	{
 		"id": "retention-days",
 		"title": "How long to keep video files",
-		"body": "The number of days video files are kept before clean-up removes them to free space. Published videos stay on YouTube either way; this only affects the copies on this laptop. Notes, scores and money spent are kept for good.",
+		"body": "In Settings under Storage, choose how many days to keep video files before clean-up removes them to free space. Published videos stay on YouTube either way; this only affects the copies on this laptop. Notes, scores and money spent are kept for good.",
 		"pages": ["/settings"],
 		"keywords": ["retention", "days", "keep", "delete files"],
 		"show_me": { "href": "/settings", "highlight": "setting-retention-days" }
@@ -353,7 +353,7 @@
 	{
 		"id": "storage-cap",
 		"title": "The most room videos may take up",
-		"body": "If the folder holding video files grows past this size, the oldest files are removed first until there is room again. Raise it if you have plenty of space and like keeping local copies; lower it if the laptop is nearly full.",
+		"body": "Set the limit under Storage in Settings. If the video folder grows past that size, the oldest files are removed first until there is room again. Raise the limit to keep more local copies, or lower it if the laptop is nearly full.",
 		"pages": ["/settings"],
 		"keywords": ["storage", "gigabytes", "room", "size", "full"],
 		"show_me": { "href": "/settings", "highlight": "setting-max-storage" }
@@ -361,7 +361,7 @@
 	{
 		"id": "advanced-settings",
 		"title": "Advanced settings: the names under the hood",
-		"body": "The Advanced section in Settings holds the exact names of the outside services used for wording, clips and thumbnail pictures, plus how hard each wording step thinks. The starting choices work well; change them only if you know the name you want. A name Shortsmith cannot price is refused, so nothing is ever spent at an unknown price. It also says who makes the clips, pictures and voices: Google, OpenRouter, Sunra or OpenAI (see “Using OpenRouter, Sunra or OpenAI”).",
+		"body": "The Advanced tab in Settings holds the exact names of the outside services used for wording, clips and thumbnail pictures, plus how hard each wording step thinks. The starting choices work well; change them only if you know the name you want. A name Shortsmith cannot price is refused, so nothing is ever spent at an unknown price. It also says who makes the clips, pictures and voices: Google, OpenRouter, Sunra or OpenAI (see “Using OpenRouter, Sunra or OpenAI”).",
 		"pages": ["/settings"],
 		"keywords": ["advanced", "model", "names", "effort", "think", "size"],
 		"show_me": { "href": "/settings", "highlight": "advanced-settings" }
@@ -369,7 +369,7 @@
 	{
 		"id": "other-providers",
 		"title": "Using OpenRouter, Sunra or OpenAI",
-		"body": "OpenRouter and Sunra can make clips, pictures and voices. OpenAI can make pictures and voices only, and so can another server that works like OpenAI. To use one instead of Google, open the Advanced tab in Settings and choose who makes the clips, pictures or voices. Shortsmith fills in that company's model name. Keep that model name unless whoever looks after Shortsmith has added the price for a different model: a model name Shortsmith has no price for is refused, so nothing is spent at an unknown price. Paste the company's key under API keys in Settings. If you use another server that works like OpenAI, enter its address there too. In practice mode their clips, pictures and voices are free test ones, and nothing is sent to them. Characters and settings only work while all three come from Google. While voices come from another company, the narrator voice in Settings speaks every narrated line over the clip. OpenAI's voices stop working on 6 January 2027.",
+		"body": "OpenRouter and Sunra can make clips, pictures and voices. OpenAI can make pictures and voices only, and so can another server that works like OpenAI. To use one instead of Google, open the Advanced tab in Settings and choose who makes the clips, pictures or voices. Shortsmith fills in that company's model name. Keep that model name unless whoever looks after Shortsmith has added the price for a different model: a model name Shortsmith has no price for is refused, so nothing is spent at an unknown price. Paste the company's key under API keys in Settings. If you use another server that works like OpenAI, enter its address there too. In practice mode their clips, pictures and voices are free test ones, and nothing is sent to them. Characters and settings only work while all three come from Google. While voices come from another company, the narrator voice in Advanced settings speaks every narrated line over the clip. OpenAI's voices stop working on 6 January 2027.",
 		"pages": ["/settings", "/pipelines/[id]", "/"],
 		"keywords": ["openrouter", "sunra", "openai", "provider", "company", "made by", "key", "narrator", "compatible"],
 		"show_me": { "href": "/settings", "highlight": "media-choices" }
@@ -377,7 +377,7 @@
 	{
 		"id": "delete-video",
 		"title": "Deleting a video",
-		"body": "Deleting a video removes it, its clips and its files from Shortsmith. The record of money spent on it stays, because that money was spent whether or not the video is kept. Deleting here does not remove anything already published on YouTube.",
+		"body": "Use Delete this video in Your feedback to remove the video, its clips and its files from Shortsmith. The record of money spent on it stays, because that money was spent whether or not the video is kept. Deleting here does not remove anything already published on YouTube.",
 		"pages": ["/videos/[id]", "/videos"],
 		"keywords": ["delete", "remove", "throw away", "gone"],
 		"show_me": { "href": "/videos", "highlight": "videos-list" }
@@ -392,14 +392,14 @@
 	{
 		"id": "help-everywhere",
 		"title": "Getting help on any page",
-		"body": "Help, in the menu on the left, or the question-mark key on your keyboard, opens the help drawer. Start typing and matching pages appear straight away, with help for the page you are on first. “Show me” takes you to the right screen and lights up the thing you need. Form fields have hints or their own “What is this?” line.",
-		"pages": ["/", "/pipelines", "/pipelines/new", "/videos", "/analytics", "/costs", "/insights", "/settings", "/setup"],
+		"body": "Choose Help in the menu on the left, or press the question-mark key on your keyboard. On a small screen, open Menu first. Start typing and matching pages appear straight away, with help for the page you are on first. “Show me” takes you to the right screen and lights up the thing you need. Form fields have hints or their own “What is this?” line.",
+		"pages": ["/", "/pipelines", "/pipelines/new", "/pipelines/[id]/edit", "/videos", "/analytics", "/costs", "/insights", "/settings", "/setup"],
 		"keywords": ["help", "question mark", "show me", "what is this", "drawer"]
 	},
 	{
 		"id": "first-practice-video",
 		"title": "Your first practice video",
-		"body": "The last step of the setup guide makes a test video: a real plan, free coloured clips, no upload. Watch it in the Needs you list and try approving, rejecting and leaving a note. When it all makes sense, turn practice mode off in Settings and make a real one.",
+		"body": "The last step of the setup guide makes a test video: a real plan, free coloured clips, no upload. Watch it in the Needs you list and try approving, rejecting and leaving a note. When it all makes sense, turn practice mode off in Settings under Money and practice and make a real one.",
 		"pages": ["/setup", "/"],
 		"keywords": ["first", "practice video", "try", "test video", "coloured"],
 		"show_me": { "href": "/setup", "highlight": "setup-steps" }
@@ -420,7 +420,7 @@
 	{
 		"id": "character-voices",
 		"title": "Character voices",
-		"body": "A character can have their own voice for speaking the narration, heard over the pictures like a storyteller rather than speaking on screen. The voice step is the last part of making a character — and opening a finished character and pressing Change beside Voice walks through it again on its own. Four quick questions ask whether it is a female or male voice, how old they sound, how they sound and how fast they speak. A single choice moves on by itself; for how they sound you may pick up to two and then press Next (picking the second moves on too). On the other voice questions, “Something else…” lets you type your own words, then press Enter or Next — the female-or-male question is just those choices. Then choose the language on the make-the-voice screen, press “Make the voice”, and press play on the short sample to hear it. “Looks good” keeps it; “Make again” replaces it with a new voice from the same words. “Fine-tune the words” underneath shows the exact sentence that will be sent to make the voice, which you can change before making it again. Each Make costs a few cents with practice mode off, and a practice voice must be made again with practice mode off before real videos can use it. When a new video is planned, a character whose voice is ready may be chosen to narrate a scene, and the plan on the video's page then says “Narrated by” and their name. While voices come from OpenRouter, Sunra or OpenAI, characters are switched off and the narrator voice chosen in Settings speaks every narrated line instead. In a recipe where the characters speak (see “Narrator or characters”), the clip makes a character's voice on screen from their voice words, the ones under “Fine-tune the words”, and the made voice is used only for narration.",
+		"body": "A character can have their own voice for speaking the narration, heard over the pictures like a storyteller rather than speaking on screen. The voice step is the last part of making a character — and opening a finished character and pressing Change beside Voice walks through it again on its own. Four quick questions ask whether it is a female or male voice, how old they sound, how they sound and how fast they speak. A single choice moves on by itself; for how they sound you may pick up to two and then press Next (picking the second moves on too). On the other voice questions, “Something else…” lets you type your own words, then press Enter or Next — the female-or-male question is just those choices. Then choose the language on the make-the-voice screen, press “Make the voice”, and press play on the short sample to hear it. “Looks good” keeps it; “Make again” replaces it with a new voice from the same words. “Fine-tune the words” underneath shows the exact sentence that will be sent to make the voice, which you can change before making it again. Each Make costs a few cents with practice mode off, and a practice voice must be made again with practice mode off before real videos can use it. When a new video is planned, a character whose voice is ready may be chosen to narrate a scene, and the video's Plan and scenes tab then says “Narrated by” and their name. While voices come from OpenRouter, Sunra or OpenAI, characters are switched off and the narrator voice chosen in Advanced settings speaks every narrated line instead. In a recipe where the characters speak (see “Narrator or characters”), the clip makes a character's voice on screen from their voice words, the ones under “Fine-tune the words”, and the made voice is used only for narration.",
 		"pages": [
 			"/pipelines/[id]",
 			"/pipelines/[id]/assets/[assetId]",
@@ -433,8 +433,8 @@
 	{
 		"id": "smooth-scenes",
 		"title": "Smooth scenes (start and end frames)",
-		"body": "Turn Smooth scenes on or off at “Smooth scenes” on the recipe form. For a recipe you have already saved, the same switch is under “Change this recipe”. In practice mode the start and end pictures are free coloured test pictures. With practice mode off they add about 7 cents per clip. When Smooth scenes is on, Shortsmith draws a start picture and an end picture for every clip first. Each clip then moves from its start picture to its end picture. If a scene carries straight on from the one before, it starts from the same picture the last scene ended with. There is then no jump between the scenes. Your characters and setting also stay looking the same, because the pictures are drawn from them. Clips are at most 10 seconds while Smooth scenes is on. A video simply has more, shorter clips. You can see the start and end pictures beside each clip in Scenes on the video page. Turn Smooth scenes off for longer clips of up to 15 seconds with no extra pictures. Money for these pictures is listed as “Start and end frames”.",
-		"pages": ["/pipelines/new", "/pipelines/[id]", "/videos/[id]", "/costs"],
+		"body": "Turn Smooth scenes on or off in the Length and quality step. For a saved recipe, open it and choose “Change this recipe” first. In practice mode the start and end pictures are free coloured test pictures. With practice mode off they add about 7 cents per clip. When Smooth scenes is on, Shortsmith draws a start picture and an end picture for every clip first. Each clip then moves from its start picture to its end picture. If a scene carries straight on from the one before, it starts from the same picture the last scene ended with. There is then no jump between the scenes. Your characters and setting also stay looking the same, because the pictures are drawn from them. Clips are at most 10 seconds while Smooth scenes is on. A video simply has more, shorter clips. You can see the start and end pictures beside each clip in the Plan and scenes tab on the video page. Turn Smooth scenes off for longer clips of up to 15 seconds with no extra pictures. Money for these pictures is listed as “Start and end frames”.",
+		"pages": ["/pipelines/new", "/pipelines/[id]/edit", "/pipelines/[id]", "/videos/[id]", "/costs"],
 		"keywords": ["frame", "first frame", "last frame", "smooth", "transition", "jump", "keyframe"],
 		"show_me": { "href": "/pipelines/new", "highlight": "field-keyframes" }
 	}

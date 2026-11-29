@@ -73,7 +73,8 @@
 		<section class="card video-costs">
 			<div class="row-between table-heading"><h2>Cost per video</h2><p class="muted small">Open a video to see every line that made up its total.</p></div>
 			{#if rows.videos.length}
-				<div class="table-scroll">
+				<!-- svelte-ignore a11y_no_noninteractive_tabindex (Scrollable table needs keyboard access.) -->
+				<div class="table-scroll" tabindex="0" role="region" aria-label="Spending per video">
 					<table class="data">
 						<thead><tr><th scope="col">Video</th><th scope="col">Recipe</th><th scope="col">Started</th><th scope="col" class="cost">Cost</th></tr></thead>
 						<tbody>
@@ -111,5 +112,5 @@
 	.cost { text-align: right; }
 	.cost-cell { display: grid; grid-template-columns: minmax(60px, 140px) auto; gap: 12px; align-items: center; justify-content: end; white-space: nowrap; }
 	table { min-width: 600px; }
-	@media (width < 860px) { .top { display: grid; grid-template-columns: minmax(0, 1fr); } }
+	@media (width <= 860px) { .top { display: grid; grid-template-columns: minmax(0, 1fr); } }
 </style>

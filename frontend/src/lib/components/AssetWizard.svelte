@@ -243,5 +243,5 @@
 	nav { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--ink-muted); font-size: var(--text-xs); overflow-wrap: anywhere; }
 	nav a { color: inherit; }
 	.maker-columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(245px, 26%); gap: 28px; align-items: start; margin-top: 28px; }
-	@media (width < 860px) { .maker-columns { grid-template-columns: minmax(0, 1fr); gap: var(--gap-cards); margin-top: 16px; } }
+	@media (width <= 860px) { .maker-columns { grid-template-columns: minmax(0, 1fr); gap: var(--gap-cards); margin-top: 16px; } }
 </style>

@@ -1,7 +1,9 @@
 <script lang="ts">
 	type Step = { label: string; state: 'done' | 'current' | 'stopped' | 'todo'; fill?: number; disabled?: boolean };
 
-	let { steps, onselect }: { steps: Step[]; onselect?: (index: number) => void } = $props();
+	let { steps, onselect, currentTone }: {
+		steps: Step[]; onselect?: (index: number) => void; currentTone?: 'needs';
+	} = $props();
 </script>
 
 {#snippet segment(step: Step)}
@@ -9,7 +11,7 @@
 	<span class="label" aria-hidden="true">{step.label}</span>
 {/snippet}
 
-<ol aria-label="Progress">
+<ol aria-label="Progress" class:needs={currentTone === 'needs'}>
 	{#each steps as step, index (step.label)}
 		{@const current = step.state === 'current' || step.state === 'stopped'}
 		{@const clickable = onselect && !step.disabled}
@@ -47,11 +49,13 @@
 	.rail { height: var(--meter-sm); border-radius: var(--radius-pill); background: var(--track-step); overflow: hidden; }
 	.rail::before { content: ''; display: block; width: var(--fill); height: 100%; background: var(--ink); border-radius: inherit; }
 	.current .rail::before { background: var(--busy-mark); }
+	.needs .current .rail::before { background: var(--needs-strong); }
 	.stopped .rail::before { background: var(--bad-ink); }
 	.current .label, .stopped .label { font-weight: 700; color: var(--ink); }
-	@media (width < 860px) { button, .segment { font-size: var(--text-compact); } }
+	@media (width <= 860px) { button, .segment { font-size: var(--text-compact); } }
 	@media (width < 420px) {
 		li:not(.current, .stopped) .label { display: none; }
+		button:focus-visible .label { display: block; }
 		.label { width: max-content; }
 		li:last-child .label { justify-self: end; }
 	}

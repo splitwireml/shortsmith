@@ -55,7 +55,7 @@
 							<tr>
 								<td>{checkpointWords(row.checkpoint_hours)}</td>
 								<td>{number(row.views)}</td>
-								<td>{percent(row.avg_view_percent)}</td>
+								<td>{row.avg_view_percent === null ? '—' : percent(row.avg_view_percent)}</td>
 							</tr>
 						{/each}
 						{#if next !== null}
