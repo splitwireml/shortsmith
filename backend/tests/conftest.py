@@ -91,6 +91,11 @@ def make_config(data_dir: Path, gemini_api_key: str = FAKE_GEMINI_KEY, **fields)
         "openrouter_api_key": "",
         "sunra_api_key": "",
         "openai_api_key": "",
+        # M1/M2 decision 4: your own server starts with no address and no key, and a shell
+        # OPENAI_BASE_URL never becomes its address in a test.
+        "openai_base_url": "https://api.openai.com/v1",
+        "openai_compatible_base_url": "",
+        "openai_compatible_api_key": "",
         "google_client_id": "",
         "google_client_secret": "",
         **fields,

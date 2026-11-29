@@ -38,7 +38,8 @@ from test_assets import two_second_wav
 
 OPENROUTER = "https://openrouter.ai/api/v1"
 SUNRA = "https://api.sunra.ai"
-OPENAI_BASE = "https://compat.example.test/v1"  # any OpenAI-compatible server
+OPENAI = "https://api.openai.com/v1"  # OpenAI itself, whatever OPENAI_BASE_URL says (M1)
+OPENAI_BASE = "https://compat.example.test/v1"  # your own server, from the old OPENAI_BASE_URL
 KEYS = {
     "openrouter_api_key": "sk-or-test-key-must-never-be-sent",
     "sunra_api_key": "sunra-test-key-must-never-be-sent",
@@ -323,11 +324,14 @@ def test_sunra_in_practice_uploads_every_picture_first_then_queues_and_polls_eac
     assert_only_the_fake(sent, "sunra", auth=None)
 
 
-def test_openai_in_practice_uses_the_configured_server_for_pictures_and_speech(
-    config, monkeypatch
+# M1 (docs/15): OpenAI is always OpenAI; the config's custom OPENAI_BASE_URL is your own server.
+@pytest.mark.parametrize(("provider", "base"), [
+    ("openai", OPENAI), ("openai_compatible", OPENAI_BASE)])
+def test_openai_and_your_own_server_in_practice_each_use_their_own_address(
+    config, monkeypatch, provider, base
 ):
     sent = record_dry_runs(monkeypatch)
-    settings = Settings(practice_mode=True, image_provider="openai", voice_provider="openai",
+    settings = Settings(practice_mode=True, image_provider=provider, voice_provider=provider,
                         **OPENAI_IDS)
     face = png(30)
 
@@ -335,19 +339,40 @@ def test_openai_in_practice_uses_the_configured_server_for_pictures_and_speech(
     edited = run(media.generate_image("PIC-B", references=[face], settings=settings,
                                       config=config))
     assert is_png(picture.data) and is_png(edited.data)
-    [plain] = posts(sent, f"{OPENAI_BASE}/images/generations")
+    [plain] = posts(sent, f"{base}/images/generations")
     assert (plain.json["model"], plain.json["prompt"], plain.json["size"]) == (
         "gpt-image-2.6-sunburst", "PIC-A", "1152x2048")
-    [editing] = posts(sent, f"{OPENAI_BASE}/images/edits")
+    [editing] = posts(sent, f"{base}/images/edits")
     assert (editing.json["model"], editing.json["prompt"]) == ("gpt-image-2.6-sunburst", "PIC-B")
     assert editing.json["images"] == [{"image_url": data_url(face)}]
 
     said = run(voice.speak(LINE, "alloy", settings=settings, config=config))
     assert is_wav(said.data) and said.units == approx(2.0, abs=0.1)
-    [speech] = posts(sent, f"{OPENAI_BASE}/audio/speech")
+    [speech] = posts(sent, f"{base}/audio/speech")
     assert {k: speech.json.get(k) for k in ("model", "input", "voice", "response_format")} == {
         "model": "gpt-4o-mini-tts", "input": LINE, "voice": "alloy", "response_format": "wav"}
-    assert_only_the_fake(sent, "openai", "Bearer dry-run")
+    assert all(s.url.startswith(f"{base}/") for s in sent), [s.url for s in sent]
+    assert_only_the_fake(sent, sent[0].provider, "Bearer dry-run")  # whichever fake answers it
+
+
+@pytest.mark.parametrize("server_key", ["", "own-server-test-key"])
+def test_your_own_server_speaks_without_ever_seeing_the_openai_key(
+    tmp_path, monkeypatch, server_key
+):
+    config = make_config(tmp_path, openai_compatible_base_url=OPENAI_BASE,
+                         openai_compatible_api_key=server_key, **KEYS)
+    sent = fake_network(monkeypatch, lambda request: httpx.Response(
+        200, content=two_second_wav(), headers={"content-type": "audio/wav"}))
+    settings = Settings(practice_mode=False, voice_provider="openai_compatible",
+                        voice_model="kokoro")  # many local servers need no key at all
+
+    said = run(voice.speak(LINE, "alloy", settings=settings, config=config))
+    assert is_wav(said.data)
+    [request] = sent
+    assert str(request.url) == f"{OPENAI_BASE}/audio/speech"
+    assert all(KEYS["openai_api_key"] not in value for value in request.headers.values())
+    if server_key:
+        assert request.headers["authorization"] == f"Bearer {server_key}"
 
 
 def test_without_practice_mode_a_missing_key_stops_before_any_request(tmp_path, monkeypatch):

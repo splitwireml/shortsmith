@@ -12,7 +12,7 @@ from sqlmodel import Session, col, select
 
 from app import costs
 from app.agents import helper
-from app.agents.base import NoOpenRouterKey
+from app.agents.base import NotSetUp
 from app.assets import recipe_assets
 from app.db import get_session
 from app.models import Pipeline, PipelineBase, Video, VideoStatus
@@ -79,7 +79,7 @@ async def suggest_pipeline(
         return await helper.suggest(session, request.app.state.config, body.description)
     except costs.BudgetExceeded as exc:
         raise HTTPException(402, str(exc)) from None
-    except NoOpenRouterKey as exc:
+    except NotSetUp as exc:
         raise HTTPException(409, str(exc)) from None
     except HTTPException:
         raise

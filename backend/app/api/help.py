@@ -18,7 +18,7 @@ from sqlmodel import Session, col, select
 
 from app import costs, youtube
 from app.agents import helper
-from app.agents.base import NoOpenRouterKey
+from app.agents.base import NotSetUp
 from app.db import get_session, get_settings
 from app.models import Pipeline, Video, VideoStatus
 
@@ -119,6 +119,6 @@ async def help_ask(
         )
     except costs.BudgetExceeded as exc:
         raise HTTPException(402, str(exc)) from None
-    except NoOpenRouterKey as exc:
+    except NotSetUp as exc:
         raise HTTPException(409, str(exc)) from None
     return {"answer": answer}

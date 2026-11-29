@@ -1,22 +1,41 @@
 import { describe, expect, it } from 'vitest';
 import {
+	PROVIDER_LABELS,
 	agentProviderChoices,
 	charactersAllowed,
 	providerChoices,
+	serverSetsEffort,
 	switchAgentProvider,
 	switchProvider
 } from './providers';
 
-// Contract: docs/08-providers.md, "Manager decisions > P2"; the wording steps: docs/14.
+// Contract: docs/08-providers.md, docs/14, docs/15.
 
 describe('providerChoices', () => {
-	it('offers Google first, then OpenRouter, Sunra and OpenAI for pictures and voice', () => {
-		expect(providerChoices('image')).toEqual(['google', 'openrouter', 'sunra', 'openai']);
-		expect(providerChoices('voice')).toEqual(['google', 'openrouter', 'sunra', 'openai']);
+	it('offers Google, OpenRouter, Sunra, OpenAI and Your own server for pictures and voice', () => {
+		expect(providerChoices('image')).toEqual([
+			'google',
+			'openrouter',
+			'sunra',
+			'openai',
+			'openai_compatible'
+		]);
+		expect(providerChoices('voice')).toEqual([
+			'google',
+			'openrouter',
+			'sunra',
+			'openai',
+			'openai_compatible'
+		]);
 	});
 
-	it('offers no OpenAI for clips, since OpenAI makes no videos', () => {
+	it('offers no OpenAI or Your own server for clips', () => {
 		expect(providerChoices('video')).toEqual(['google', 'openrouter', 'sunra']);
+	});
+
+	it('uses distinct labels for OpenAI and Your own server', () => {
+		expect(PROVIDER_LABELS.openai).toBe('OpenAI');
+		expect(PROVIDER_LABELS.openai_compatible).toBe('Your own server');
 	});
 });
 
@@ -38,6 +57,7 @@ describe('switchProvider', () => {
 		],
 		['image', 'sunra', { image_provider: 'sunra', image_model: 'google/gemini-nano-banana-2.1' }],
 		['image', 'openai', { image_provider: 'openai', image_model: 'gpt-image-2.6-sunburst' }],
+		['image', 'openai_compatible', { image_provider: 'openai_compatible', image_model: '' }],
 		[
 			'voice',
 			'google',
@@ -65,6 +85,11 @@ describe('switchProvider', () => {
 			'voice',
 			'openai',
 			{ voice_provider: 'openai', voice_model: 'gpt-4o-mini-tts', narrator_voice: 'alloy' }
+		],
+		[
+			'voice',
+			'openai_compatible',
+			{ voice_provider: 'openai_compatible', voice_model: '', narrator_voice: 'alloy' }
 		]
 	] as const)('%s from %s fills the provider default', (kind, provider, expected) => {
 		expect(switchProvider(kind, provider)).toEqual(expected);
@@ -84,27 +109,44 @@ describe('charactersAllowed', () => {
 		['image_provider', 'openrouter'],
 		['image_provider', 'sunra'],
 		['image_provider', 'openai'],
+		['image_provider', 'openai_compatible'],
 		['voice_provider', 'openrouter'],
 		['voice_provider', 'sunra'],
-		['voice_provider', 'openai']
+		['voice_provider', 'openai'],
+		['voice_provider', 'openai_compatible']
 	] as const)('blocks characters when %s is %s', (field, provider) => {
 		expect(charactersAllowed({ ...allGoogle, [field]: provider })).toBe(false);
 	});
 });
 
-describe('wording steps on Google or OpenRouter (docs/14)', () => {
-	it('offers Google, then OpenRouter', () => {
-		expect(agentProviderChoices()).toEqual(['google', 'openrouter']);
+describe('wording steps on all five providers (docs/15)', () => {
+	it('offers all five for planner, analyst and helper, and only Google and OpenRouter for reviewer', () => {
+		for (const role of ['planner', 'analyst', 'helper'] as const) {
+			expect(agentProviderChoices(role)).toEqual([
+				'google',
+				'openrouter',
+				'sunra',
+				'openai',
+				'openai_compatible'
+			]);
+		}
+		expect(agentProviderChoices('reviewer')).toEqual(['google', 'openrouter']);
 	});
 
-	// The table in docs/14, "Frontend". Only that role's two fields, so a switch
-	// never touches another wording step or a media kind.
+	// Only that role's two fields, so a switch never touches another wording step or a media kind.
 	it.each([
 		['planner', 'google', { planner_provider: 'google', planner_model: 'gemini-4-hydrogen' }],
 		[
 			'planner',
 			'openrouter',
 			{ planner_provider: 'openrouter', planner_model: 'google/gemini-4-hydrogen' }
+		],
+		['planner', 'sunra', { planner_provider: 'sunra', planner_model: 'google/gemini-4-argon' }],
+		['planner', 'openai', { planner_provider: 'openai', planner_model: 'gpt-6.2-sol' }],
+		[
+			'planner',
+			'openai_compatible',
+			{ planner_provider: 'openai_compatible', planner_model: '' }
 		],
 		['reviewer', 'google', { reviewer_provider: 'google', reviewer_model: 'gemini-4-argon' }],
 		[
@@ -126,5 +168,10 @@ describe('wording steps on Google or OpenRouter (docs/14)', () => {
 		]
 	] as const)('%s on %s fills only its own provider and default model', (role, provider, expected) => {
 		expect(switchAgentProvider(role, provider)).toEqual(expected);
+	});
+
+	it('leaves the effort to the server on Sunra and your own server only', () => {
+		expect(['google', 'openrouter', 'sunra', 'openai', 'openai_compatible', undefined]
+			.filter(serverSetsEffort)).toEqual(['sunra', 'openai_compatible']);
 	});
 });

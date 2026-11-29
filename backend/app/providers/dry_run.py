@@ -369,3 +369,4 @@ _FAKES = {
         "error": {"message": message, "type": "invalid_request_error", "param": None,
                   "code": None}}),
 }
+_FAKES["openai_compatible"] = _FAKES["openai"]  # your own server speaks OpenAI's API

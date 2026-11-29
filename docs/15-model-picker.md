@@ -435,3 +435,49 @@ Other:
 17. Declined (O1 reviewer, passed on by the planner): "model names are never shown in the video's
     Cost tab". That is the video page, which is in neither M1 nor M3. It is a candidate for a later
     plan.
+
+Coders (02:31): both agy coders ran out of quota about 8 minutes in ("Individual quota reached …
+resets in 167h", and "AI credits balance is too low"). Muse showed 99% of its week used, with the
+reset 1.5 h away, so the rule for both coders out applied: `opus-max` took over agy's uncommitted
+work in both trees. M3 uses Muse (`wonder-full-max`) if it has reset by then, else `opus-max`.
+
+Found by the assessor in agy's code, sent to the coders and testers:
+18. A `model_prices` entry needs at least one allowed rate. An entry whose `rates` is empty is a 422.
+19. Restating the plan: any OpenRouter `pricing_skus` key outside the two patterns makes the whole
+    clip row a confirm row, even when other keys on it are known.
+
+M1 tester's questions:
+20. Your own server with no address is not ok when a wording step uses it, even in practice mode.
+    When only pictures or voices use it, practice mode keeps today's rule (ok), because practice
+    media never leaves the computer.
+21. The keys API names the new fields `openai_compatible` (the optional key) and
+    `openai_compatible_base_url` (the address). `make_config` also pins `openai_base_url` to OpenAI's
+    address, so a shell `OPENAI_BASE_URL` never reaches a test through the fallback.
+
+M2 tester's questions:
+22. `abilities` is a list of the ability names that apply, as the plan's row shows.
+23. An OpenRouter price below 0 (router rows such as `-1`) means the price varies, so that row is
+    a confirm row.
+24. `provider` and `kind` are both required; a missing one is a 422. A failed refresh leaves a good
+    cached list in place (only good lists are written to the cache).
+
+Reviews:
+25. M1 review finding 5 is fixed another way. When the app saves your server's address, whatever
+    the value (empty too), it also saves `OPENAI_BASE_URL` as OpenAI's address. Then the old
+    fallback never brings back an address the user changed, and nobody has to edit `.env`.
+26. For M3: Sunra lists no aspect ratios, so no Sunra clip row has `vertical`. On Clips, the
+    "Vertical 9:16" chip starts on only when some row in the list has `vertical`. That keeps
+    Google and OpenRouter as the plan says, and Sunra's clips stay visible.
+27. `app/catalog/` is a package rather than the one file decision 5 named. agy's version was 862
+    lines. The package mirrors `app/providers/`: `__init__` (the entry point and the cache),
+    `rows`, and one small file per provider. The M2 reviewer's finding 7, to fold it back into one
+    file, is declined.
+
+## Done
+
+- **M1** (2026-11-30, commit "M1: OpenAI on its own, your own server, a price for every model"):
+  OpenAI always at `api.openai.com`; "Your own server" (`openai_compatible`) for wording steps,
+  pictures and voices; wording steps on all five providers (the checker on Google or OpenRouter
+  only); `Settings.model_prices` with the save rule; estimates by resolution. Coder agy (quota out
+  after 8 min), then `opus-max`. Gate: 269 passed, `pnpm check` 0 errors, vitest 198. Restart the
+  app: new column and config.

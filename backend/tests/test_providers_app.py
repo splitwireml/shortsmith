@@ -32,7 +32,8 @@ from test_assets import (
 from test_engine import advance_until_rest, events_for, make_pipeline, queue_video
 from test_keyframes import smooth_plan
 from test_providers import (
-    GOOGLE_IDS, KEYS, OPENAI_BASE, OPENAI_IDS, OPENROUTER, SUNRA, data_url, fake_network, png,
+    GOOGLE_IDS, KEYS, OPENAI, OPENAI_BASE, OPENAI_IDS, OPENROUTER, SUNRA, data_url, fake_network,
+    png,
     posts, record_dry_runs, sunra_uploads)
 from test_voiceover import NO_TALK, loudest_db, stream_seconds
 
@@ -101,11 +102,11 @@ def test_providers_are_chosen_per_kind_in_settings_and_old_databases_gain_them(c
     SQLModel.metadata.create_all(engine)
     with Session(engine) as session:
         get_settings(session)
-    # The settings table as it was before providers, and before the wording steps' providers
-    # (docs/14-agents-on-openrouter.md).
+    # The settings table as it was before providers, before the wording steps' providers
+    # (docs/14-agents-on-openrouter.md) and before the price store (docs/15-model-picker.md).
     added = {"video_provider": "google", "image_provider": "google", "voice_provider": "google",
              "narrator_voice": "Kore", "planner_provider": "google", "reviewer_provider": "google",
-             "analyst_provider": "google", "helper_provider": "google"}
+             "analyst_provider": "google", "helper_provider": "google", "model_prices": "{}"}
     with engine.begin() as conn:
         have = {row[1] for row in conn.execute(text("PRAGMA table_info(settings)"))}
         for column in set(added) & have:
@@ -224,7 +225,7 @@ def test_a_practice_video_through_sunra_openrouter_and_openai_end_to_end(session
         assert "In this picture" not in body["prompt"]
 
     # The narrator speaks each line on OpenAI, then Sunra animates the clip between its frames.
-    speeches = posts(sent, f"{OPENAI_BASE}/audio/speech")
+    speeches = posts(sent, f"{OPENAI}/audio/speech")  # OpenAI itself, never OPENAI_BASE_URL (M1)
     assert [(s.json["input"], s.json["voice"], s.json["model"]) for s in speeches] == [
         (scene["narration"], "alloy", "gpt-4o-mini-tts") for scene in PLAN["scenes"]]
     submits = posts(sent, f"{SUNRA}/v1/queue/google/gemini-omni-1.2-flash/image-to-video")

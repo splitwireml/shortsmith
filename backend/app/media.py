@@ -37,9 +37,14 @@ from app.providers import (
 )
 from app.stitch import run_ffmpeg
 
-# The media providers other than Google, by their Settings name. OpenAI makes no
-# clips, so the settings API never lets it be the video provider.
-PROVIDERS = {"openrouter": openrouter, "sunra": sunra, "openai": openai_compat}
+# The media providers other than Google, by their Settings name. OpenAI and your
+# own server make no clips, so the settings API never lets them be the video provider.
+PROVIDERS = {
+    "openrouter": openrouter,
+    "sunra": sunra,
+    "openai": openai_compat,
+    "openai_compatible": openai_compat,
+}
 
 
 def _client(config: Config) -> genai.Client:

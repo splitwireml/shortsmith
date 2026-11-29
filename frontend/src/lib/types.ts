@@ -116,8 +116,8 @@ export interface Settings {
 	voice_provider: string;
 	// The preset voice that speaks narration while voices are not Google's.
 	narrator_voice: string;
-	// Where each wording step runs, 'google' or 'openrouter' (lib/providers.ts);
-	// its model above is that provider's name.
+	// Where each wording step runs (lib/providers.ts); its model above is
+	// that provider's name.
 	planner_provider: string;
 	reviewer_provider: string;
 	analyst_provider: string;
@@ -146,7 +146,8 @@ export interface KeyStatus {
 	openrouter: boolean;
 	sunra: boolean;
 	openai: boolean;
-	openai_base_url: string;
+	openai_compatible: boolean;
+	openai_compatible_base_url: string;
 }
 
 export interface StatusResponse {

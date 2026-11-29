@@ -4,7 +4,7 @@
 
 	let { checks }: { checks: SystemCheck[] } = $props();
 
-	const keyChecks = ['gemini', 'openrouter', 'sunra', 'openai'];
+	const keyChecks = ['gemini', 'openrouter', 'sunra', 'openai', 'openai_compatible'];
 	const labels: Record<string, string> = {
 		gemini: 'Key for making videos',
 		youtube: 'YouTube connection',
@@ -12,7 +12,8 @@
 		disk: 'Space on this laptop',
 		openrouter: 'OpenRouter key',
 		sunra: 'Sunra key',
-		openai: 'OpenAI key'
+		openai: 'OpenAI key',
+		openai_compatible: 'Your own server'
 	};
 </script>
 

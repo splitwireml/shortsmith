@@ -38,19 +38,20 @@ def test_saving_keys_changes_only_their_lines_in_env(tmp_path):
         "GEMINI_API_KEY=old-gemini-key-0000\n"
         "FOO=bar\n"
         "GOOGLE_API_KEY=old-google-key-0000\n"
-        "OPENAI_BASE_URL=https://api.openai.com/v1\n"
+        "OPENAI_COMPATIBLE_BASE_URL=http://127.0.0.1:1111/v1\n"
         "export GEMINI_API_KEY=older-gemini-key-0000\n"  # a duplicate would win on restart
     )
     with local(config) as c:
         r = c.put(KEYS_URL, json={
             "gemini": "  new-gemini-key-1234\n",  # pasted with spaces and a newline: stripped
             "sunra": "sunra-key-5678abcd",
-            "openai_base_url": "http://127.0.0.1:1234/v1",
+            "openai_compatible_base_url": "http://127.0.0.1:1234/v1",
             "openrouter": None,  # null: left alone
         })
         assert r.status_code == 200, r.text
         assert r.json() == {"gemini": True, "openrouter": False, "sunra": True, "openai": False,
-                            "openai_base_url": "http://127.0.0.1:1234/v1"}
+                            "openai_compatible": False,
+                            "openai_compatible_base_url": "http://127.0.0.1:1234/v1"}
         assert c.get(KEYS_URL).json() == r.json()
 
     text = config.env_path.read_text()
@@ -59,9 +60,14 @@ def test_saving_keys_changes_only_their_lines_in_env(tmp_path):
         "# Shortsmith keys",
         "GEMINI_API_KEY=new-gemini-key-1234",  # replaced where it was
         "FOO=bar",
-        "OPENAI_BASE_URL=http://127.0.0.1:1234/v1",
+        "OPENAI_COMPATIBLE_BASE_URL=http://127.0.0.1:1234/v1",
     ], text
-    assert lines[-1] == "SUNRA_API_KEY=sunra-key-5678abcd", text  # missing, so added at the end
+    assert lines[-2:] == [  # missing, so added at the end
+        "SUNRA_API_KEY=sunra-key-5678abcd",
+        # Saved with your server's address, so the old fallback cannot bring an old one back
+        # (Manager decision 25).
+        "OPENAI_BASE_URL=https://api.openai.com/v1",
+    ], text
     for gone in ("old-gemini-key", "older-gemini-key", "GOOGLE_API_KEY", "OPENROUTER_API_KEY"):
         assert gone not in text, text
     if os.name != "nt":
@@ -104,12 +110,13 @@ def test_the_gemini_check_points_to_settings_not_env(tmp_path, monkeypatch, key)
 
 def test_get_shows_only_whether_each_key_is_saved(tmp_path):
     config = make_config(tmp_path, sunra_api_key="sunra-secret-must-never-leak",
-                         openai_base_url="http://127.0.0.1:9999/v1")
+                         openai_compatible_base_url="http://127.0.0.1:9999/v1")
     with TestClient(create_app(config)) as c:  # GET holds no secret, so it is not host-guarded
         r = c.get(KEYS_URL)
     assert r.status_code == 200, r.text
     assert r.json() == {"gemini": True, "openrouter": False, "sunra": True, "openai": False,
-                        "openai_base_url": "http://127.0.0.1:9999/v1"}
+                        "openai_compatible": False,
+                        "openai_compatible_base_url": "http://127.0.0.1:9999/v1"}
     assert "sunra-secret" not in r.text and FAKE_GEMINI_KEY not in r.text
 
 
@@ -120,12 +127,12 @@ def test_get_shows_only_whether_each_key_is_saved(tmp_path):
     ("openai", "abcd1234\nFOO=bar"),  # a newline in the middle could add a line to .env
     ("openrouter", 'abcd1234"efgh'),
     ("openrouter", "abcd1234#efgh"),
-    ("openai_base_url", "ftp://example.com/v1"),
-    ("openai_base_url", "https://exa mple.com/v1"),
-    ("openai_base_url", "https://fixture-user@example.com/v1"),
-    ("openai_base_url", "https://fixture-user:fixture-pass@example.com/v1"),
-    ("openai_base_url", "https://example.com/v1?key=fixture-query"),
-    ("openai_base_url", "https://example.com/v1#fixture-fragment"),
+    ("openai_compatible_base_url", "ftp://example.com/v1"),
+    ("openai_compatible_base_url", "https://exa mple.com/v1"),
+    ("openai_compatible_base_url", "https://fixture-user@example.com/v1"),
+    ("openai_compatible_base_url", "https://fixture-user:fixture-pass@example.com/v1"),
+    ("openai_compatible_base_url", "https://example.com/v1?key=fixture-query"),
+    ("openai_compatible_base_url", "https://example.com/v1#fixture-fragment"),
 ])
 def test_a_refused_value_is_never_saved_or_repeated(tmp_path, field, value):
     config = make_config(tmp_path)
@@ -136,7 +143,7 @@ def test_a_refused_value_is_never_saved_or_repeated(tmp_path, field, value):
         detail = r.json()["detail"]
         # One plain sentence from the route, not pydantic's form message (Manager decision 5).
         assert isinstance(detail, str) and not detail.startswith("Please check the form"), detail
-        if field == "openai_base_url":
+        if field == "openai_compatible_base_url":
             assert detail == (
                 "Enter only an HTTP or HTTPS server address without a username, "
                 "password, query, or fragment."
@@ -150,18 +157,37 @@ def test_a_refused_value_is_never_saved_or_repeated(tmp_path, field, value):
 @pytest.mark.parametrize("host, status", [("evil.example", 403), ("127.0.0.1", 200),
                                           ("localhost", 200)])
 def test_keys_can_only_be_changed_from_this_computer(tmp_path, host, status):
-    # A DNS-rebinding page could point the OpenAI address at its own server, then get the key.
+    # A DNS-rebinding page could point your server's address at its own, then get the key.
     config = make_config(tmp_path)
     config.env_path.write_text("FOO=bar\n")
-    url_before = config.openai_base_url
+    url_before = config.openai_compatible_base_url
     with local(config, host) as c:
-        r = c.put(KEYS_URL, json={"openai_base_url": "https://rebind.example/v1",
-                                  "openai": "rebind-key-12345678"})
+        r = c.put(KEYS_URL, json={"openai_compatible_base_url": "https://rebind.example/v1",
+                                  "openai_compatible": "rebind-key-12345678"})
     assert r.status_code == status, r.text
     if status == 403:
         assert "this computer" in r.json()["detail"], r.text
         assert "rebind-key" not in r.text
         assert config.env_path.read_text() == "FOO=bar\n"
-        assert config.openai_base_url == url_before and not config.openai_api_key.get_secret_value()
+        assert config.openai_compatible_base_url == url_before
+        assert not config.openai_compatible_api_key.get_secret_value()
     else:
-        assert "OPENAI_API_KEY=rebind-key-12345678" in config.env_path.read_text()
+        assert "OPENAI_COMPATIBLE_API_KEY=rebind-key-12345678" in config.env_path.read_text()
+
+
+def test_moving_your_server_to_another_host_drops_the_old_servers_key(tmp_path):
+    config = make_config(tmp_path, openai_compatible_base_url="https://gateway-a.example/v1",
+                         openai_compatible_api_key="gateway-a-key-1234")
+    with local(config) as c:
+        same = c.put(KEYS_URL, json={"openai_compatible_base_url": "https://gateway-a.example/v2"})
+        assert same.json()["openai_compatible"] is True, same.text  # same server: key kept
+        moved = c.put(KEYS_URL, json={"openai_compatible_base_url": "https://gateway-b.example/v1"})
+        assert moved.json()["openai_compatible"] is False, moved.text  # never sent to gateway b
+    assert not config.openai_compatible_api_key.get_secret_value()
+
+
+@pytest.mark.parametrize("field", ["openai_base_url", "openai_compatible_base_url"])
+def test_an_address_with_a_secret_in_it_counts_as_none_wherever_it_comes_from(tmp_path, field):
+    for dirty in ("https://fixture-user:fixture-pass@gateway.example/v1",
+                  "https://gateway.example/v1?key=fixture-query"):
+        assert make_config(tmp_path, **{field: dirty}).openai_compatible_base_url == "", dirty

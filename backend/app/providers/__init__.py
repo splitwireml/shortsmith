@@ -1,8 +1,8 @@
 """What every media provider shares, plus the HTTP plumbing of those other than Google.
 
 `MediaResult` and `PaidButNotDelivered` are the answer and the paid-but-lost error of
-every media call, Google's included (`media` re-exports both). OpenRouter, Sunra and any
-OpenAI-compatible server are plain `httpx` calls in the files beside this one
+every media call, Google's included (`media` re-exports both). OpenRouter, Sunra, OpenAI
+and your own OpenAI-compatible server are plain `httpx` calls in the files beside this one
 (docs/08-providers.md, API facts in docs/research-providers.md); each gets a client
 built by `client()`: in practice mode always the dry-run fake (dry_run.py), whatever
 .env holds, so practice never reaches the network or spends money.
@@ -25,8 +25,21 @@ TIMEOUT_SECONDS = 600
 POLL_SECONDS = 5
 MAX_POLLS = 120
 
-NAMES = {"openrouter": "OpenRouter", "sunra": "Sunra", "openai": "OpenAI"}
-_BASE_URLS = {"openrouter": "https://openrouter.ai/api/v1", "sunra": "https://api.sunra.ai"}
+OPENAI_URL = "https://api.openai.com/v1"
+NAMES = {
+    "openrouter": "OpenRouter",
+    "sunra": "Sunra",
+    "openai": "OpenAI",
+    "openai_compatible": "Your own server",
+}
+_BASE_URLS = {
+    "openrouter": "https://openrouter.ai/api/v1",
+    "sunra": "https://api.sunra.ai",
+    "openai": OPENAI_URL,
+}
+# Your own server (any OpenAI-compatible one) needs only its address: many local
+# servers take no key.
+NO_SERVER_ADDRESS = "Add your server's address under API keys."
 
 
 @dataclass(frozen=True)
@@ -60,6 +73,7 @@ def api_key(provider: str, config: Config) -> str:
         "openrouter": config.openrouter_api_key,
         "sunra": config.sunra_api_key,
         "openai": config.openai_api_key,
+        "openai_compatible": config.openai_compatible_api_key,
     }[provider]
     return secret.get_secret_value()
 
@@ -75,21 +89,27 @@ def client(provider: str, *, practice: bool, config: Config) -> httpx.AsyncClien
     """A client for one provider with its base URL and key already set.
 
     Practice mode always gets the dry-run fake and the placeholder key. Practice
-    off without a key fails here, before any request. The fake is looked up on
-    its module at call time, so a test can wrap it.
+    off without a key fails here, before any request; your own server needs only
+    its address. The fake is looked up on its module at call time, so a test can
+    wrap it.
     """
-    base_url = config.openai_base_url if provider == "openai" else _BASE_URLS[provider]
+    own_server = provider == "openai_compatible"
+    base_url = config.openai_compatible_base_url if own_server else _BASE_URLS[provider]
     if practice:
         key, transport = dry_run.KEY, dry_run.transport(provider)
+        # The fake answers any address; .invalid can never reach a real host.
+        base_url = base_url or "https://your-server.invalid/v1"
     else:
         key, transport = api_key(provider, config), None
-        if not key:
+        if own_server and not base_url:
+            raise RuntimeError(NO_SERVER_ADDRESS)
+        if not key and not own_server:
             raise RuntimeError(no_key_message(provider))
     scheme = "Key" if provider == "sunra" else "Bearer"  # Sunra documents `Key …`
     return httpx.AsyncClient(
         base_url=base_url,
         transport=transport,
-        headers={"Authorization": f"{scheme} {key}"},
+        headers={"Authorization": f"{scheme} {key}"} if key else {},
         timeout=TIMEOUT_SECONDS,
     )
 
@@ -152,17 +172,18 @@ def said(error: object) -> str:
 
 
 def ok(provider: str, response: httpx.Response) -> httpx.Response:
-    """The response when it succeeded; otherwise a RuntimeError of one plain sentence."""
+    """The response when it succeeded; otherwise a RuntimeError of one plain sentence.
+    `provider` is a provider's key, or a name for calls two providers share."""
     if response.is_success:
         return response
-    name, status = NAMES[provider], response.status_code
+    name, status = NAMES.get(provider, provider), response.status_code
     if status in (401, 403):
         raise RuntimeError(
             f"{name} did not accept the key. Check it in Settings, under API keys."
         )
     if status in (402, 412):
         raise RuntimeError(
-            f"Your {name} account is out of credit. Add credit with {name}, then press Retry."
+            f"{name} says the account is out of credit. Add credit there, then press Retry."
         )
     if status == 429:
         raise RuntimeError(f"{name} is busy right now. Wait a minute, then press Retry.")

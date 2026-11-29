@@ -13,7 +13,7 @@
 	import Tabs from '$lib/components/ui/Tabs.svelte';
 	import Switch from '$lib/components/ui/Switch.svelte';
 	import MediaChoices from '$lib/components/MediaChoices.svelte';
-	import { PROVIDER_LABELS, agentProviderChoices, switchAgentProvider, type AgentProvider, type AgentRole } from '$lib/providers';
+	import { PROVIDER_LABELS, agentProviderChoices, serverSetsEffort, switchAgentProvider, type AgentRole, type Provider } from '$lib/providers';
 	import YoutubeConnect from '$lib/components/YoutubeConnect.svelte';
 	import { practiceState, readPracticeSettings, setPractice } from '$lib/practice.svelte';
 	import { invalidSetting, numberSettings, settingsTabs, tabForHighlight, wordingRows } from '$lib/settingsTabs';
@@ -33,7 +33,7 @@
 	}
 
 	let form = $state<Settings | null>(null);
-	let keys = $state({ gemini: '', openrouter: '', sunra: '', openai: '' });
+	let keys = $state({ gemini: '', openrouter: '', sunra: '', openai: '', openai_compatible: '' });
 	let address = $state<string | null>(null);
 	let practiceDraft = $state<boolean | null>(null);
 	const practiceChecked = $derived(practiceDraft ?? practiceState.on);
@@ -46,7 +46,7 @@
 	const onOpenRouter = $derived(wordingRows.some(({ role }) => form?.[`${role}_provider`] === 'openrouter'));
 
 	function chooseAgentProvider(role: AgentRole, provider: string) {
-		if (form) Object.assign(form, switchAgentProvider(role, provider as AgentProvider));
+		if (form) Object.assign(form, switchAgentProvider(role, provider as Provider));
 	}
 
 	async function load() {
@@ -151,16 +151,22 @@
 											<div class="model">
 												<select aria-label={`${label} runs on`} value={form[`${role}_provider`] ?? 'google'}
 													onchange={(event) => chooseAgentProvider(role, event.currentTarget.value)}>
-													{#each agentProviderChoices() as provider (provider)}
+													{#each agentProviderChoices(role) as provider (provider)}
 														<option value={provider}>{PROVIDER_LABELS[provider]}</option>
 													{/each}
 												</select>
 												<input id="input-{role}-model" bind:value={form[`${role}_model`]} required />
-												<select aria-label={`${label} effort`} bind:value={form[`${role}_effort`]}>
-													{#each efforts as effort (effort)}
-														<option value={effort}>Effort: {effort === 'xhigh' ? 'extra high' : effort}</option>
-													{/each}
-												</select>
+												{#if serverSetsEffort(form[`${role}_provider`])}
+													<select aria-label={`${label} effort`} disabled value="server">
+														<option value="server">Effort: set by the server</option>
+													</select>
+												{:else}
+													<select aria-label={`${label} effort`} bind:value={form[`${role}_effort`]}>
+														{#each efforts as effort (effort)}
+															<option value={effort}>Effort: {effort === 'xhigh' ? 'extra high' : effort}</option>
+														{/each}
+													</select>
+												{/if}
 											</div>
 											{#if role === 'reviewer' && form.reviewer_provider === 'openrouter'}
 												<p class="muted small video-note">This step sends the whole video to OpenRouter. Pick a model that can watch video.</p>

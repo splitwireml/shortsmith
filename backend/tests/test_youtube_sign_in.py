@@ -92,7 +92,8 @@ def test_saving_the_google_sign_in_details_writes_env_and_works_at_once(tmp_path
                                   "google_client_secret": CLIENT_SECRET})
         assert r.status_code == 200, r.text
         # KeyStatus is unchanged: the YouTube card reads can_connect instead.
-        assert set(r.json()) == {"gemini", "openrouter", "sunra", "openai", "openai_base_url"}
+        assert set(r.json()) == {"gemini", "openrouter", "sunra", "openai", "openai_compatible",
+                                 "openai_compatible_base_url"}
         assert CLIENT_ID not in r.text and CLIENT_SECRET not in r.text
         status = c.get("/api/youtube/status")
         assert status.json()["can_connect"] is True  # no restart needed

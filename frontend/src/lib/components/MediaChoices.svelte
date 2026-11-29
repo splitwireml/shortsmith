@@ -44,7 +44,7 @@
 <div id="media-choices">
 	<h3>Who makes the clips, pictures and voices</h3>
 	<p class="muted small">
-		Add keys for OpenRouter, Sunra or OpenAI under <a href="/settings?highlight=api-keys">API keys</a>.
+		Add keys for OpenRouter, Sunra, OpenAI or your own server under <a href="/settings?highlight=api-keys">API keys</a>.
 		Practice mode can try their clips, pictures and voices for free without keys.
 	</p>
 	{#each ROWS as row (row.kind)}
@@ -63,7 +63,7 @@
 
 	{#if form.voice_provider !== 'google'}
 		<SettingRow label="Narrator voice" inputId="input-narrator-voice"
-			hint="The ready-made voice that speaks every narrated line while voices come from OpenRouter, Sunra or OpenAI. Changing who makes voices fills it in: Kore for OpenRouter and Sunra, alloy for OpenAI.">
+			hint="The ready-made voice that speaks every narrated line while voices come from another provider. Changing who makes voices fills it in: Kore for OpenRouter and Sunra, alloy for OpenAI or your own server.">
 			<input id="input-narrator-voice" bind:value={form.narrator_voice} required />
 		</SettingRow>
 	{/if}

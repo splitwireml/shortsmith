@@ -1,8 +1,10 @@
 """Money: the price table, recording a paid call, budget checks, summaries.
 
 Prices are copied from docs/research.md (verified 2026-11-22) and OpenAI's
-pricing pages (read 2026-11-27), and live nowhere else. Days and months are UTC, matching how CostEvent.created_at
-is stored.
+pricing pages (read 2026-11-27 and 2026-11-30) into PRICES. Any other model is
+priced from the price store, Settings.model_prices, filled when it is picked
+from a provider's list (docs/15-model-picker.md). Days and months are UTC,
+matching how CostEvent.created_at is stored.
 """
 
 import calendar
@@ -42,6 +44,17 @@ PRICES: dict[str, dict[str, float]] = {
     # Speech (research section 8): the 2027-01-01 rates from day one,
     # like Argon, so the ledger never understates.
     "gemini-3.8-flash-tts": {"input_per_1m": 1.00, "audio_output_per_1m": 18.00},
+    # OpenAI text models (docs/research-model-discovery.md C2, read 2026-11-30), at the
+    # short-context rates: our prompts are far below the 272K tokens where they rise.
+    "gpt-6.2-astra": {"input_per_1m": 8.00, "output_per_1m": 40.00},
+    "gpt-6.2-sol": {"input_per_1m": 2.00, "output_per_1m": 10.00},
+    "gpt-6.1-terra": {"input_per_1m": 1.00, "output_per_1m": 5.00},
+    "gpt-6-luna": {"input_per_1m": 0.10, "output_per_1m": 0.50},
+    "gpt-6-sol": {"input_per_1m": 2.00, "output_per_1m": 10.00},
+    "gpt-6-astra": {"input_per_1m": 10.00, "output_per_1m": 50.00},
+    "gpt-5.4-mini": {"input_per_1m": 0.75, "output_per_1m": 4.50},
+    "gpt-5-nano": {"input_per_1m": 0.05, "output_per_1m": 0.40},
+    "gpt-4o-mini": {"input_per_1m": 0.15, "output_per_1m": 0.60},
     # OpenAI, read 2026-11-27 off developers.openai.com/api/docs/pricing ($30/1M image
     # output tokens) and the cost calculator in developers.openai.com/api/docs/guides/
     # image-generation: one 1152x2048 picture at quality high, as we ask, is 1,413 output
@@ -53,6 +66,13 @@ PRICES: dict[str, dict[str, float]] = {
     # quarter, which covers the text input no answer reports.
     "gpt-4o-mini-tts": {"input_per_1m": 0.60, "audio_output_per_1m": 12.00},
 }
+# Flare and the 2.5 pair cost what 2.6 sunburst does, token for token (research C2).
+PRICES.update(
+    {
+        model: PRICES["gpt-image-2.6-sunburst"]
+        for model in ("gpt-image-2.6-flare", "gpt-image-2.5-sunburst", "gpt-image-2.5-flare")
+    }
+)
 # The same Gemini models through OpenRouter or Sunra, priced as their Google twins: for
 # the up-front budget check, and for answers that carry no cost of their own (OpenRouter
 # speech, Sunra pictures, a wording step's answer without one). Every other answer's own
@@ -97,6 +117,45 @@ def _as_utc(moment: datetime) -> datetime:
     return moment.astimezone(UTC)
 
 
+def rates_for(model: str, model_prices: dict[str, dict]) -> dict | None:
+    """The hand-checked table first (it never understates), then the price store."""
+    if model in PRICES:
+        return PRICES[model]
+    return model_prices.get(model, {}).get("rates") or None
+
+
+def can_price(slot: str, rates: dict) -> bool:
+    """Whether these rates price what a slot makes, as _price reads them: a clip by
+    the second or by video token, a picture each, speech by the second or by audio
+    token, and a wording step's tokens both ways."""
+    if slot == "video":
+        return any(key in rates for key in ("per_second", "per_second_by_resolution",
+                                            "video_output_per_1m"))
+    if slot == "image":
+        return "per_image" in rates
+    if slot == "voice":
+        return "per_second" in rates or "audio_output_per_1m" in rates
+    return "input_per_1m" in rates and "output_per_1m" in rates
+
+
+def _per_second(model: str, rates: dict, resolution: str | None) -> float:
+    """Dollars a second of clip at this size. A size the store does not list costs
+    `per_second`, else the dearest size listed, so it never understates."""
+    by_size = rates.get("per_second_by_resolution") or {}
+    if resolution in by_size:
+        return by_size[resolution]
+    if "per_second" in rates:
+        return rates["per_second"]
+    if by_size:
+        return max(by_size.values())
+    tokens_per_second = VIDEO_TOKENS_PER_SECOND.get((resolution or "").lower())
+    if tokens_per_second is None or "video_output_per_1m" not in rates:
+        raise ValueError(
+            f"Video cannot be priced for model {model!r} at resolution {resolution!r}."
+        )
+    return tokens_per_second * rates["video_output_per_1m"] / 1_000_000
+
+
 def _price(
     model: str,
     *,
@@ -105,28 +164,26 @@ def _price(
     output_tokens: int,
     units: float,
     unit_kind: UnitKind,
+    model_prices: dict[str, dict],
 ) -> float:
-    rates = PRICES.get(model)
+    rates = rates_for(model, model_prices)
     if rates is None:
         raise ValueError(f"No price is listed for the model {model!r}. Add it to app/costs.py.")
     cost = input_tokens * rates.get("input_per_1m", 0.0) / 1_000_000
     cost += output_tokens * rates.get("output_per_1m", 0.0) / 1_000_000
     if unit_kind == UnitKind.video_seconds:
-        tokens_per_second = VIDEO_TOKENS_PER_SECOND.get((resolution or "").lower())
-        if tokens_per_second is None or "video_output_per_1m" not in rates:
-            raise ValueError(
-                f"Video cannot be priced for model {model!r} at "
-                f"resolution {resolution!r}."
-            )
-        cost += units * tokens_per_second * rates["video_output_per_1m"] / 1_000_000
+        cost += units * _per_second(model, rates, resolution)
     elif unit_kind == UnitKind.images:
         if "per_image" not in rates:
             raise ValueError(f"No per-image price is listed for the model {model!r}.")
         cost += units * rates["per_image"]
     elif unit_kind == UnitKind.audio_seconds:
-        if "audio_output_per_1m" not in rates:
+        if "per_second" in rates:
+            cost += units * rates["per_second"]
+        elif "audio_output_per_1m" in rates:
+            cost += units * AUDIO_TOKENS_PER_SECOND * rates["audio_output_per_1m"] / 1_000_000
+        else:
             raise ValueError(f"No audio price is listed for the model {model!r}.")
-        cost += units * AUDIO_TOKENS_PER_SECOND * rates["audio_output_per_1m"] / 1_000_000
     return cost
 
 
@@ -178,6 +235,7 @@ def record(
             output_tokens=output_tokens,
             units=units,
             unit_kind=kind,
+            model_prices=db.get_settings(session).model_prices,
         )
     event = CostEvent(
         stage=stage,
@@ -208,6 +266,7 @@ def estimate_video_usd(settings: Settings, seconds: float, resolution: str) -> f
         output_tokens=0,
         units=seconds,
         unit_kind=UnitKind.video_seconds,
+        model_prices=settings.model_prices,
     )
 
 
@@ -220,6 +279,7 @@ def estimate_image_usd(settings: Settings) -> float:
         output_tokens=0,
         units=1,
         unit_kind=UnitKind.images,
+        model_prices=settings.model_prices,
     )
 
 

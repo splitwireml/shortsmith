@@ -3,7 +3,7 @@
 The Gemini check, shown while anything runs on Google, proves the key
 works with one free lookup (no generation, no charge). Each other
 provider in use, for media or a wording step, adds a check that its key
-is set; it is never tried, so it costs nothing. The YouTube check asks
+(for your own server, its address) is set; it is never tried, so it costs nothing. The YouTube check asks
 `youtube.status()`, so an expired sign-in shows the plain reconnect
 message (Y3) — no key or token is ever returned.
 """
@@ -14,7 +14,7 @@ from fastapi import APIRouter, Depends, Request
 from sqlmodel import Session
 
 from app import media, providers, youtube
-from app.agents.base import NO_OPENROUTER_KEY
+from app.agents.base import no_key_message
 from app.config import Config
 from app.db import get_session, get_settings
 from app.models import Settings
@@ -39,22 +39,42 @@ def _provider_checks(settings: Settings, config: Config) -> list[dict]:
     """One check per provider other than Google in use. A missing media key
     only matters with practice mode off: practice media never uses one."""
     checks = []
+    wording = _wording(settings)
     for provider in dict.fromkeys(name for name in _in_use(settings) if name != "google"):
+        if provider == "openai_compatible":
+            checks.append(_own_server_check(settings, config))
+            continue
+        name = providers.NAMES[provider]
         if providers.api_key(provider, config):
-            ok, message = True, f"{providers.NAMES[provider]} key found (not checked)"
-        elif provider in _wording(settings):
+            ok, message = True, f"{name} key found (not checked)"
+        elif provider in wording:
             # The wording steps call for real, even in practice mode.
-            ok, message = False, NO_OPENROUTER_KEY
+            ok, message = False, no_key_message(provider)
         elif settings.practice_mode:
             # Practice is already on, so do not suggest turning it on.
             ok, message = True, (
-                f"No {providers.NAMES[provider]} key was found. Add it in Settings, under API keys, "
+                f"No {name} key was found. Add it in Settings, under API keys, "
                 "before you turn practice mode off; practice mode needs no key."
             )
         else:
             ok, message = False, providers.no_key_message(provider)
         checks.append({"name": provider, "ok": ok, "message": message})
     return checks
+
+
+def _own_server_check(settings: Settings, config: Config) -> dict:
+    """Your own server needs only its address; its key is optional."""
+    if config.openai_compatible_base_url:
+        ok, message = True, "Your own server's address found (not checked)"
+    elif settings.practice_mode and "openai_compatible" not in _wording(settings):
+        # Practice pictures and voices never leave the computer.
+        ok, message = True, (
+            "Your own server has no address yet. Add it in Settings, under API keys, "
+            "before you turn practice mode off; practice mode needs none."
+        )
+    else:
+        ok, message = False, providers.NO_SERVER_ADDRESS
+    return {"name": "openai_compatible", "ok": ok, "message": message}
 
 
 def _gemini_check(config: Config) -> dict:

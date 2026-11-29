@@ -87,18 +87,23 @@ class Settings(SQLModel, table=True):
     video_model: str = "gemini-omni-1.2-flash"
     image_model: str = "gemini-nano-banana-2.1"
     voice_model: str = "gemini-3.8-flash-tts"
-    # Who makes clips, pictures and speech (docs/08-providers.md); the model
-    # fields above hold that provider's model id. The API checks the names.
+    # Who makes clips, pictures and speech (docs/08-providers.md, docs/15-model-picker.md);
+    # the model fields above hold that provider's model id. The API checks the names.
     video_provider: str = "google"  # google | openrouter | sunra
-    image_provider: str = "google"  # google | openrouter | sunra | openai
-    voice_provider: str = "google"  # google | openrouter | sunra | openai
+    image_provider: str = "google"  # google | openrouter | sunra | openai | openai_compatible
+    voice_provider: str = "google"  # google | openrouter | sunra | openai | openai_compatible
     narrator_voice: str = "Kore"  # the preset voice that speaks when voices are not Google's
-    # Where each wording step runs (docs/14-agents-on-openrouter.md); its model
-    # field above holds that provider's id. The API checks the names.
-    planner_provider: str = "google"  # google | openrouter
-    reviewer_provider: str = "google"
-    analyst_provider: str = "google"
-    helper_provider: str = "google"
+    # Where each wording step runs (docs/14, docs/15); its model field above holds
+    # that provider's id. The API checks the names.
+    planner_provider: str = "google"  # google | openrouter | sunra | openai | openai_compatible
+    reviewer_provider: str = "google"  # google | openrouter
+    analyst_provider: str = "google"  # google | openrouter | sunra | openai | openai_compatible
+    helper_provider: str = "google"  # google | openrouter | sunra | openai | openai_compatible
+    # The price store (docs/15-model-picker.md): {model id: {rates, name, price_text,
+    # source}} for each model picked from a list or priced by hand. costs.PRICES wins.
+    # ponytail: a snapshot from when it was picked; keyed by id alone, so if two
+    # providers list one id, the last pick wins.
+    model_prices: dict[str, dict] = Field(default_factory=dict, sa_column=Column(JSON))
 
 
 class PipelineBase(SQLModel):

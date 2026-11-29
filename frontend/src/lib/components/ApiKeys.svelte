@@ -13,9 +13,10 @@
 		{ name: 'sunra', label: 'Sunra key' },
 		{ name: 'openai', label: 'OpenAI key' }
 	] as const;
+	const keyFields = [...rows.map((row) => row.name), 'openai_compatible'] as const;
 	let status = $state.raw<KeyStatus | null>(null);
 	let { keys = $bindable(), address = $bindable() }: {
-		keys: Record<(typeof rows)[number]['name'], string>; address: string | null;
+		keys: Record<(typeof keyFields)[number], string>; address: string | null;
 	} = $props();
 	let loading = $state(true);
 	let saving = $state(false);
@@ -24,10 +25,12 @@
 	let changed = $derived.by(() => {
 		const payload: Record<string, string> = {};
 		if (!status) return payload;
-		for (const { name } of rows) {
+		for (const name of keyFields) {
 			if (keys[name] !== '') payload[name] = keys[name];
 		}
-		if (address !== null && address !== status.openai_base_url) payload.openai_base_url = address;
+		if (address !== null && address !== status.openai_compatible_base_url) {
+			payload.openai_compatible_base_url = address;
+		}
 		return payload;
 	});
 	let canSave = $derived(Object.keys(changed).length > 0);
@@ -53,8 +56,8 @@
 		const payload = changed;
 		try {
 			status = await api.put<KeyStatus>('/settings/keys', payload);
-			for (const { name } of rows) keys[name] = '';
-			if (address === payload.openai_base_url) address = null;
+			for (const name of keyFields) keys[name] = '';
+			if (address === payload.openai_compatible_base_url) address = null;
 			saved = true;
 		} catch (caught) {
 			error = caught instanceof Error ? caught.message : 'API keys could not be saved.';
@@ -86,9 +89,21 @@
 					</div>
 				</SettingRow>
 			{/each}
-			<SettingRow label="OpenAI server address" inputId="openai-server-address">
-				<input id="openai-server-address" type="text" autocomplete="off" spellcheck={false} disabled={saving}
-					bind:value={() => address ?? status?.openai_base_url ?? '', (value) => (address = value === status?.openai_base_url ? null : value)} />
+			<SettingRow label="Your own server" inputId="openai-compatible-server-address"
+				hint="Address of any OpenAI-compatible server (Ollama, LM Studio, vLLM, LiteLLM). Leave the key blank if your server needs none. Moving to another server clears the saved key, so paste the new server's key with it.">
+				<div class="server-fields">
+					<input id="openai-compatible-server-address" type="text" autocomplete="off" spellcheck={false} disabled={saving}
+						placeholder="http://127.0.0.1:11434/v1"
+						bind:value={() => address ?? status?.openai_compatible_base_url ?? '', (value) => (address = value === status?.openai_compatible_base_url ? null : value)} />
+					<div class="key-control">
+						<span id="key-openai_compatible-status"><Badge tone={status.openai_compatible ? 'ok' : 'neutral'}
+							mark={status.openai_compatible ? 'check' : 'dot'}>{status.openai_compatible ? 'Saved' : 'Optional'}</Badge></span>
+						<input id="key-openai_compatible" type="password" autocomplete="off" aria-label="Your own server key (optional)"
+							aria-describedby="key-openai_compatible-status"
+							placeholder={status.openai_compatible ? 'Paste a new key to replace it' : 'Key (optional)'}
+							disabled={saving} bind:value={keys.openai_compatible} />
+					</div>
+				</div>
 			</SettingRow>
 			<div class="row footer">
 				<Button variant="primary" size="lg" type="submit" disabled={saving || !canSave}>
@@ -110,6 +125,7 @@
 	.key-control { display: flex; align-items: center; gap: 8px; }
 	.key-control span { flex: none; }
 	.key-control input { min-width: 0; }
+	.server-fields { display: grid; gap: 8px; }
 	.footer { padding-top: 16px; border-top: 1px solid var(--line-soft); }
 	@media (width < 860px) { section { padding: 16px; } }
 </style>

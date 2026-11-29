@@ -23,6 +23,7 @@ _NEW_COLUMNS = {
         "reviewer_provider": "VARCHAR NOT NULL DEFAULT 'google'",
         "analyst_provider": "VARCHAR NOT NULL DEFAULT 'google'",
         "helper_provider": "VARCHAR NOT NULL DEFAULT 'google'",
+        "model_prices": "JSON NOT NULL DEFAULT '{}'",
     },
     "pipeline": {
         "video_resolution": "VARCHAR NOT NULL DEFAULT '1080p'",

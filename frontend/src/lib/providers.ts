@@ -1,21 +1,24 @@
-// Who makes the clips, pictures and voices, and the model each one starts
-// with (docs/08-providers.md). Plain data so the rules can be tested.
+// Who makes the clips, pictures and voices and runs the wording steps, and the
+// model each one starts with (docs/08, docs/14, docs/15). Plain data so the rules
+// can be tested.
 
 import type { Settings } from './types';
 
 export type MediaKind = 'video' | 'image' | 'voice';
-export type Provider = 'google' | 'openrouter' | 'sunra' | 'openai';
+export type Provider = 'google' | 'openrouter' | 'sunra' | 'openai' | 'openai_compatible';
 
 export const PROVIDER_LABELS: Record<Provider, string> = {
 	google: 'Google',
 	openrouter: 'OpenRouter',
 	sunra: 'Sunra',
-	openai: 'OpenAI or compatible'
+	openai: 'OpenAI',
+	openai_compatible: 'Your own server'
 };
 
 // The starting model for each kind and provider, in the order offered.
-// The server refuses a model it has no price for, so these match its list.
-// OpenAI makes no videos.
+// The server refuses a model it has no price for, so these match its list;
+// your own server's models are yours to name. OpenAI and your own server make
+// no videos.
 const MODELS: Record<MediaKind, Partial<Record<Provider, string>>> = {
 	video: {
 		google: 'gemini-omni-1.2-flash',
@@ -26,13 +29,15 @@ const MODELS: Record<MediaKind, Partial<Record<Provider, string>>> = {
 		google: 'gemini-nano-banana-2.1',
 		openrouter: 'google/gemini-nano-banana-2.1',
 		sunra: 'google/gemini-nano-banana-2.1',
-		openai: 'gpt-image-2.6-sunburst'
+		openai: 'gpt-image-2.6-sunburst',
+		openai_compatible: ''
 	},
 	voice: {
 		google: 'gemini-3.8-flash-tts',
 		openrouter: 'google/gemini-3.8-flash-tts',
 		sunra: 'google/gemini-3.8-flash-tts',
-		openai: 'gpt-4o-mini-tts'
+		openai: 'gpt-4o-mini-tts',
+		openai_compatible: ''
 	}
 };
 
@@ -45,14 +50,15 @@ export function switchProvider(kind: MediaKind, provider: Provider): Partial<Set
 	const model = MODELS[kind][provider] ?? '';
 	if (kind === 'video') return { video_provider: provider, video_model: model };
 	if (kind === 'image') return { image_provider: provider, image_model: model };
-	// OpenAI has its own preset voices; the others speak with Gemini's.
-	const narrator_voice = provider === 'openai' ? 'alloy' : 'Kore';
+	// OpenAI and your own server take OpenAI's voice names; the others Gemini's.
+	const narrator_voice =
+		provider === 'openai' || provider === 'openai_compatible' ? 'alloy' : 'Kore';
 	return { voice_provider: provider, voice_model: model, narrator_voice };
 }
 
-// The four wording steps run on Google or OpenRouter (docs/14-agents-on-openrouter.md).
+// The four wording steps run on any provider (docs/15), except that only
+// Google and OpenRouter models can watch the video the reviewer checks.
 export type AgentRole = 'planner' | 'reviewer' | 'analyst' | 'helper';
-export type AgentProvider = 'google' | 'openrouter';
 
 // Each step's starting model on Google; OpenRouter names it with the maker in front.
 const AGENT_MODELS: Record<AgentRole, string> = {
@@ -62,17 +68,32 @@ const AGENT_MODELS: Record<AgentRole, string> = {
 	helper: 'gemini-4-hydrogen'
 };
 
-export function agentProviderChoices(): AgentProvider[] {
-	return ['google', 'openrouter'];
+export function agentProviderChoices(role: AgentRole): Provider[] {
+	return role === 'reviewer'
+		? ['google', 'openrouter']
+		: ['google', 'openrouter', 'sunra', 'openai', 'openai_compatible'];
 }
 
 // Only this step's two fields, so a switch never touches another step or a media kind.
-export function switchAgentProvider(role: AgentRole, provider: AgentProvider): Partial<Settings> {
-	const model = AGENT_MODELS[role];
+export function switchAgentProvider(role: AgentRole, provider: Provider): Partial<Settings> {
+	const google = AGENT_MODELS[role];
+	const model: Record<Provider, string> = {
+		google,
+		openrouter: `google/${google}`,
+		sunra: 'google/gemini-4-argon', // the Gemini text model Sunra's list is known to have
+		openai: 'gpt-6.2-sol',
+		openai_compatible: ''
+	};
 	const fields: Partial<Settings> = {};
 	fields[`${role}_provider`] = provider;
-	fields[`${role}_model`] = provider === 'openrouter' ? `google/${model}` : model;
+	fields[`${role}_model`] = model[provider];
 	return fields;
+}
+
+// Sunra and your own server get no effort setting, since a server may reject
+// it, so their effort is the server's own (the backend's run_agent agrees).
+export function serverSetsEffort(provider: string | undefined): boolean {
+	return provider === 'sunra' || provider === 'openai_compatible';
 }
 
 // Mirrors the server's assets.characters_allowed. An app not restarted

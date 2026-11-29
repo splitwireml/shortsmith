@@ -7,13 +7,22 @@ leak through a repr or a log line; code that needs one (S2) calls
 """
 
 import os
+import re
 import tempfile
 from pathlib import Path
+from typing import Self
 
-from pydantic import AliasChoices, Field, SecretStr
+from pydantic import AliasChoices, Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+
+
+def is_clean_address(address: str) -> bool:
+    """An http(s) server address with no username, password, query or fragment, and
+    nothing dotenv would expand on the next start: safe to save, show and call."""
+    clean = re.fullmatch(r"https?://[^/@?#\s]+(?:/[^?#\s]*)?", address)
+    return bool(clean) and "${" not in address
 
 
 class Config(BaseSettings):
@@ -29,12 +38,15 @@ class Config(BaseSettings):
         default=SecretStr(""),
         validation_alias=AliasChoices("GEMINI_API_KEY", "GOOGLE_API_KEY"),
     )
-    # Media from other providers (docs/08-providers.md): env OPENROUTER_API_KEY,
-    # SUNRA_API_KEY, OPENAI_API_KEY; OPENAI_BASE_URL points at any OpenAI-compatible server.
+    # Other providers (docs/08, docs/15): env OPENROUTER_API_KEY, SUNRA_API_KEY, OPENAI_API_KEY
+    # (OpenAI's only), and your own OpenAI-compatible server's OPENAI_COMPATIBLE_BASE_URL and
+    # optional OPENAI_COMPATIBLE_API_KEY. OPENAI_BASE_URL no longer steers OpenAI; see below.
     openrouter_api_key: SecretStr = SecretStr("")
     sunra_api_key: SecretStr = SecretStr("")
     openai_api_key: SecretStr = SecretStr("")
     openai_base_url: str = "https://api.openai.com/v1"
+    openai_compatible_base_url: str = ""
+    openai_compatible_api_key: SecretStr = SecretStr("")
     google_client_id: str = ""
     google_client_secret: SecretStr = SecretStr("")
     env_path: Path = REPO_ROOT / ".env"
@@ -48,6 +60,19 @@ class Config(BaseSettings):
     # The built SvelteKit app FastAPI serves (S5); a missing folder
     # just means API only. Tests point this at a temp folder.
     frontend_dir: Path = REPO_ROOT / "frontend" / "build"
+
+    @model_validator(mode="after")
+    def _your_servers_address(self) -> Self:
+        address = self.openai_compatible_base_url.strip()
+        # OPENAI_BASE_URL once pointed OpenAI's calls at any server. OpenAI now always
+        # goes to OpenAI, so an old custom address is read as your own server's.
+        old = self.openai_base_url.strip()
+        if not address and old.rstrip("/") != "https://api.openai.com/v1":
+            address = old
+        # The keys page's check, for every source: an address with a password in it,
+        # say, counts as none, so it is never shown or called.
+        self.openai_compatible_base_url = address if is_clean_address(address) else ""
+        return self
 
     @property
     def db_path(self) -> Path:
