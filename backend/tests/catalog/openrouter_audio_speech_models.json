@@ -1,0 +1,19 @@
+{
+ "data": [
+  {
+   "id": "elevenlabs/eleven-v4",
+   "name": "ElevenLabs: Eleven v4",
+   "created": 1791386285
+  },
+  {
+   "id": "qwen/qwen3-tts-1.7b",
+   "name": "Qwen: Qwen3 TTS 1.7B",
+   "created": 1795146153
+  },
+  {
+   "id": "google/gemini-3.8-flash-tts",
+   "name": "Google: Gemini 3.8 Flash TTS",
+   "created": 1790200266
+  }
+ ]
+}

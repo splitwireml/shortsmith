@@ -1,0 +1,14 @@
+{
+ "model_a6b1e3c2c0d1/text-to-video": {
+  "display": "$0.42/sec"
+ },
+ "model_ad379a80588c/text-to-video": {
+  "display": "$0.157-$0.627/sec"
+ },
+ "model_ba3689b67e66/text-to-video": {
+  "display": "$2.90-$11.70 per M tokens"
+ },
+ "model_55a521102026/text-to-image": {
+  "display": "$0.30 per request (up to 4 images)"
+ }
+}

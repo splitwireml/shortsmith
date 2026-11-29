@@ -48,6 +48,12 @@ the M2 worktree. M1 and M2 run at the same time (Manager decision 1).
     6 (a date bomb in the OpenAI test).
   - Complexity: 7 (seven files instead of one), 8 (canned files carry unused fields).
   - Accepted 1–6 and 8; declined 7 (decision 27). A fix round was needed; sent 02:55:37.
+- ≈03:04 `t11v` fix report: 261 passed (`test_catalog` 17 runs). Fixed 1–6 and 8; the new tests
+  for 1–3 failed first on the old code. The canned files went from 2,815 to 924 lines.
+- 03:06 committed on the branch, then rebased on M1 (`ed0a67e`). There were conflicts in
+  `providers/__init__.py` and `conftest.py`, only decision 4's shared lines. The manager took
+  M1's side by hand; `config.py` merged cleanly. Gate on the rebased branch: 286 passed. Main was
+  fast-forwarded.
 
 ### M1: OpenAI on its own, your own server, price store (main tree)
 

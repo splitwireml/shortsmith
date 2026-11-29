@@ -166,9 +166,11 @@ def test_no_secret_in_any_response(config, monkeypatch):
         assert client_secret in config.env_path.read_text()
         # Every GET route, today's and future sprints'. Enumerated via OpenAPI:
         # FastAPI 0.165 keeps included routers un-flattened in app.routes.
+        # docs/15: /models needs its provider and kind; Google's list is built in (no network).
+        needs = {"/api/models": {"provider": "google", "kind": "text"}}
         for path, ops in c.get("/openapi.json").json()["paths"].items():
             if "get" in ops:
-                responses.append(c.get(re.sub(r"\{[^}]+\}", "1", path)))
+                responses.append(c.get(re.sub(r"\{[^}]+\}", "1", path), params=needs.get(path)))
     assert len(responses) >= 7
     for r in responses:
         assert r.status_code == 200, f"{r.request.method} {r.request.url}: {r.text}"

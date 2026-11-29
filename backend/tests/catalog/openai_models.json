@@ -1,0 +1,22 @@
+{
+ "object": "list",
+ "data": [
+  {"id": "gpt-6.2-sol", "created": 1794938371, "shutdown_date": null},
+  {"id": "gpt-6-sol", "created": 1780000000, "shutdown_date": "2001-01-01"},
+  {"id": "gpt-6.2-sol-2026-11-01", "created": 1793500000, "shutdown_date": "2099-12-31"},
+  {"id": "o5-mini", "created": 1790000000, "shutdown_date": null},
+  {"id": "chatgpt-4o-latest", "created": 1723515131, "shutdown_date": null},
+  {"id": "gpt-image-2.6-sunburst", "created": 1792000000, "shutdown_date": null},
+  {"id": "gpt-image-1.5", "created": 1765000000, "shutdown_date": null},
+  {"id": "dall-e-3", "created": 1698785189, "shutdown_date": null},
+  {"id": "tts-1-hd", "created": 1699046015, "shutdown_date": "2099-01-06"},
+  {"id": "gpt-4o-transcribe", "created": 1742068463, "shutdown_date": null},
+  {"id": "gpt-realtime-2.1-mini", "created": 1791000000, "shutdown_date": null},
+  {"id": "gpt-audio-1.5", "created": 1791000001, "shutdown_date": null},
+  {"id": "gpt-4o-search-preview", "created": 1741388170, "shutdown_date": null},
+  {"id": "text-embedding-3-large", "created": 1705953180, "shutdown_date": null},
+  {"id": "whisper-1", "created": 1677532384, "shutdown_date": null},
+  {"id": "omni-moderation-latest", "created": 1731689265, "shutdown_date": null},
+  {"id": "davinci-002", "created": 1692634301, "shutdown_date": null}
+ ]
+}

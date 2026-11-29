@@ -1,0 +1,33 @@
+{
+ "data": [
+  {
+   "id": "openai/gpt-image-2.6-sunburst",
+   "pricing": {
+    "prompt": "0.000008",
+    "completion": "0.000008",
+    "image_output": "0.00003"
+   }
+  },
+  {
+   "id": "microsoft/mai-image-2.7-flash",
+   "pricing": {
+    "prompt": "0.00000175",
+    "completion": "0",
+    "image_token": "0.00001",
+    "image_output": "0.00001"
+   }
+  },
+  {
+   "id": "google/gemini-nano-banana-2.1",
+   "pricing": {
+    "prompt": "0.0000015",
+    "completion": "0.0000075",
+    "image_output": "0.00003"
+   }
+  }
+ ],
+ "total_count": 3,
+ "links": {
+  "next": null
+ }
+}

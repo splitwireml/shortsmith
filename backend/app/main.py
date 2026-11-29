@@ -24,6 +24,7 @@ from starlette.responses import Response
 from app import db, pipeline, scheduler, updates
 from app.api import (
     assets,
+    catalog,
     costs,
     help,
     insights,
@@ -81,6 +82,7 @@ def create_app(config: Config | None = None) -> FastAPI:
     app.state.exit_code = None
     app.state.update = updates.empty_info()
     app.state.started_at = datetime.now(UTC).isoformat()
+    app.state.catalog_cache = {}  # model lists, kept an hour (docs/15)
 
     @app.exception_handler(RequestValidationError)
     async def validation_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
@@ -94,6 +96,7 @@ def create_app(config: Config | None = None) -> FastAPI:
         settings.router,
         keys.router,
         costs.router,
+        catalog.router,
         status.router,
         system.router,
         youtube.router,

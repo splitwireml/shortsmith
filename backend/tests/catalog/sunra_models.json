@@ -1,0 +1,297 @@
+{
+ "object": "list",
+ "data": [
+  {
+   "id": "model_a6b1e3c2c0d1",
+   "name": "kling-v3-4k",
+   "display_name": "Kling v3 4K",
+   "alias": "kling/kling-v3-4k",
+   "owner": {
+    "name": "kling"
+   },
+   "endpoints": [
+    {
+     "name": "text-to-video"
+    },
+    {
+     "name": "image-to-video"
+    }
+   ]
+  },
+  {
+   "id": "model_ad379a80588c",
+   "name": "kling-v4",
+   "display_name": "Kling v4",
+   "alias": "kling/kling-v4",
+   "owner": {
+    "name": "kling"
+   },
+   "endpoints": [
+    {
+     "name": "text-to-video"
+    },
+    {
+     "name": "image-to-video"
+    },
+    {
+     "name": "reference-to-video"
+    },
+    {
+     "name": "video-to-video"
+    }
+   ]
+  },
+  {
+   "id": "model_292a3eb9fc07",
+   "name": "gemini-omni-1.2-flash",
+   "display_name": "Gemini Omni 1.2 Flash",
+   "alias": "google/gemini-omni-1.2-flash",
+   "owner": {
+    "name": "google"
+   },
+   "endpoints": [
+    {
+     "name": "text-to-video"
+    },
+    {
+     "name": "image-to-video"
+    },
+    {
+     "name": "reference-to-video"
+    },
+    {
+     "name": "video-to-video"
+    },
+    {
+     "name": "extend-video"
+    }
+   ]
+  },
+  {
+   "id": "model_ba3689b67e66",
+   "name": "seedance-2.5",
+   "display_name": "Seedance 2.5",
+   "alias": "bytedance/seedance-2.5",
+   "owner": {
+    "name": "bytedance"
+   },
+   "endpoints": [
+    {
+     "name": "text-to-video"
+    },
+    {
+     "name": "image-to-video"
+    },
+    {
+     "name": "reference-to-video"
+    },
+    {
+     "name": "draft-to-video"
+    }
+   ]
+  },
+  {
+   "id": "model_bd956b5be730",
+   "name": "flux-video-upscale",
+   "display_name": "FLUX Video Upscale",
+   "alias": "black-forest-labs/flux-video-upscale",
+   "owner": {
+    "name": "black-forest-labs"
+   },
+   "endpoints": [
+    {
+     "name": "video-upscale"
+    }
+   ]
+  },
+  {
+   "id": "model_55a521102026",
+   "name": "seedream-5.5",
+   "display_name": "Seedream 5.5",
+   "alias": "bytedance/seedream-5.5",
+   "owner": {
+    "name": "bytedance"
+   },
+   "endpoints": [
+    {
+     "name": "text-to-image"
+    },
+    {
+     "name": "image-editing"
+    },
+    {
+     "name": "layerize"
+    }
+   ]
+  },
+  {
+   "id": "model_35579c0bc192",
+   "name": "ideogram-v4.6",
+   "display_name": "Ideogram v4.6",
+   "alias": "ideogram/ideogram-v4.6",
+   "owner": {
+    "name": "ideogram"
+   },
+   "endpoints": [
+    {
+     "name": "text-to-image"
+    },
+    {
+     "name": "edit"
+    }
+   ]
+  },
+  {
+   "id": "model_a5ffbf74212d",
+   "name": "gemini-nano-banana-2.1",
+   "display_name": "Nano Banana 2.1",
+   "alias": "google/gemini-nano-banana-2.1",
+   "owner": {
+    "name": "google"
+   },
+   "endpoints": [
+    {
+     "name": "text-to-image"
+    },
+    {
+     "name": "image-editing"
+    }
+   ]
+  },
+  {
+   "id": "model_8c4b1028d685",
+   "name": "increase-resolution",
+   "display_name": "Increase Resolution",
+   "alias": "bria/increase-resolution",
+   "owner": {
+    "name": "bria"
+   },
+   "endpoints": [
+    {
+     "name": "image"
+    }
+   ]
+  },
+  {
+   "id": "model_CyM4mm7kONKD",
+   "name": "eleven-v4",
+   "display_name": "Eleven v4",
+   "alias": "elevenlabs/eleven-v4",
+   "owner": {
+    "name": "elevenlabs"
+   },
+   "endpoints": [
+    {
+     "name": "text-to-speech"
+    },
+    {
+     "name": "text-to-dialogue"
+    }
+   ]
+  },
+  {
+   "id": "model_e2eec16a2769",
+   "name": "drama-3",
+   "display_name": "Drama 3",
+   "alias": "fish-audio/drama-3",
+   "owner": {
+    "name": "fish-audio"
+   },
+   "endpoints": [
+    {
+     "name": "text-to-speech"
+    }
+   ]
+  },
+  {
+   "id": "model_8143535dd2b7",
+   "name": "whisper",
+   "display_name": "Whisper",
+   "alias": "openai/whisper",
+   "owner": {
+    "name": "openai"
+   },
+   "endpoints": [
+    {
+     "name": "speech-to-text"
+    }
+   ]
+  },
+  {
+   "id": "model_d6cab21b68bc",
+   "name": "gemini-embedding-2",
+   "display_name": "Gemini Embedding 2",
+   "alias": "google/gemini-embedding-2",
+   "owner": {
+    "name": "google"
+   },
+   "endpoints": [
+    {
+     "name": "embeddings"
+    }
+   ],
+   "metadata": {
+    "is_llm": true
+   }
+  },
+  {
+   "id": "model_3395201a3750",
+   "name": "gemini-4-neon",
+   "display_name": "Gemini 4 Neon",
+   "alias": "google/gemini-4-neon",
+   "owner": {
+    "name": "google"
+   },
+   "endpoints": [
+    {
+     "name": "chat/completions"
+    }
+   ],
+   "metadata": {
+    "is_llm": true
+   }
+  },
+  {
+   "id": "model_d1db271f823a",
+   "name": "claude-sonnet-5-5",
+   "display_name": "Claude Sonnet 5.5",
+   "alias": "anthropic/claude-sonnet-5-5",
+   "owner": {
+    "name": "anthropic"
+   },
+   "endpoints": [
+    {
+     "name": "messages"
+    },
+    {
+     "name": "chat/completions"
+    }
+   ],
+   "metadata": {
+    "is_llm": true
+   }
+  },
+  {
+   "id": "model_f0a4371e75f4",
+   "name": "gpt-6.2-sol",
+   "display_name": "GPT-6.2 Sol",
+   "alias": "openai/gpt-6.2-sol",
+   "owner": {
+    "name": "openai"
+   },
+   "endpoints": [
+    {
+     "name": "chat/completions"
+    },
+    {
+     "name": "responses"
+    }
+   ],
+   "metadata": {
+    "is_llm": true
+   }
+  }
+ ],
+ "has_more": false,
+ "url": ""
+}

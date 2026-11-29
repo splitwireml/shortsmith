@@ -1,0 +1,29 @@
+{
+ "data": [
+  {
+   "id": "elevenlabs/eleven-v4",
+   "pricing": {
+    "prompt": "0.00008",
+    "completion": "0"
+   }
+  },
+  {
+   "id": "qwen/qwen3-tts-1.7b",
+   "pricing": {
+    "prompt": "0.00002",
+    "completion": "0"
+   }
+  },
+  {
+   "id": "google/gemini-3.8-flash-tts",
+   "pricing": {
+    "prompt": "0.0000005",
+    "completion": "0.000009"
+   }
+  }
+ ],
+ "total_count": 3,
+ "links": {
+  "next": null
+ }
+}

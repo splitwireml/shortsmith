@@ -481,3 +481,9 @@ Reviews:
   only); `Settings.model_prices` with the save rule; estimates by resolution. Coder agy (quota out
   after 8 min), then `opus-max`. Gate: 269 passed, `pnpm check` 0 errors, vitest 198. Restart the
   app: new column and config.
+- **M2** (2026-11-30, commit "M2: live model lists with prices, GET /api/models"): `app/catalog/`
+  (one file per provider, decision 27) and `GET /api/models` with the plan's row shape, the cache,
+  plain problems and the 422s. Tests answer every list from trimmed real catalogue files in
+  `backend/tests/catalog/`. Built in the worktree beside M1, rebased on M1 with the decision-4 lines
+  taken from M1. Coder agy (quota out after 8 min), then `opus-max`. Gate: 286 passed; no frontend
+  change.

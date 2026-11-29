@@ -1,0 +1,137 @@
+{
+ "data": [
+  {
+   "id": "google/gemini-omni-1.2-flash",
+   "name": "Google: Gemini Omni 1.2 Flash",
+   "created": 1793898961,
+   "supported_aspect_ratios": [
+    "16:9",
+    "9:16"
+   ],
+   "supported_frame_images": [
+    "first_frame",
+    "last_frame"
+   ],
+   "pricing_skus": {
+    "duration_seconds_with_audio": "0.104256",
+    "duration_seconds_with_audio_4k": "0.208512",
+    "duration_seconds_with_audio_360p": "0.023172",
+    "duration_seconds_with_audio_720p": "0.069504"
+   }
+  },
+  {
+   "id": "tbc/mischief-1",
+   "name": "TBC: mischief 1",
+   "created": 1793319378,
+   "supported_aspect_ratios": [
+    "16:9"
+   ],
+   "supported_frame_images": [
+    "first_frame"
+   ],
+   "pricing_skus": {
+    "cents_per_video_output_second_480p": "0.5",
+    "cents_per_video_output_second_720p": "1"
+   }
+  },
+  {
+   "id": "runway/gen-4.5",
+   "name": "Runway: Gen-4.5",
+   "created": 1785339483,
+   "supported_aspect_ratios": [
+    "16:9",
+    "9:16"
+   ],
+   "supported_frame_images": [
+    "first_frame"
+   ],
+   "pricing_skus": {
+    "cents_per_second_output": "12"
+   }
+  },
+  {
+   "id": "alibaba/wan-3.0",
+   "name": "Alibaba: Wan 3.0",
+   "created": 1787603856,
+   "supported_aspect_ratios": [
+    "16:9",
+    "4:3",
+    "1:1",
+    "3:4",
+    "9:16",
+    "21:9"
+   ],
+   "supported_frame_images": [
+    "first_frame",
+    "last_frame"
+   ],
+   "pricing_skus": {
+    "duration_seconds_480p": "0.05",
+    "duration_seconds_720p": "0.1",
+    "duration_seconds_1080p": "0.2"
+   }
+  },
+  {
+   "id": "heygen/avatar-iv",
+   "name": "HeyGen: Avatar IV",
+   "created": 1787595728,
+   "supported_aspect_ratios": [
+    "16:9",
+    "9:16",
+    "1:1"
+   ],
+   "supported_frame_images": null,
+   "pricing_skus": {
+    "duration_seconds": "0.05"
+   }
+  },
+  {
+   "id": "bytedance/seedance-2.5-flash",
+   "name": "ByteDance: Seedance 2.5 Flash",
+   "created": 1794874901,
+   "supported_aspect_ratios": [
+    "16:9",
+    "4:3",
+    "1:1",
+    "3:4",
+    "9:16",
+    "21:9"
+   ],
+   "supported_frame_images": [
+    "first_frame",
+    "last_frame"
+   ],
+   "pricing_skus": {
+    "video_tokens": "0.000007",
+    "video_tokens_without_audio": "0.000007",
+    "video_tokens_with_video_input": "0.0000043"
+   }
+  },
+  {
+   "id": "x-ai/grok-imagine-video-1.5",
+   "name": "SpaceXSI: Grok Imagine Video 1.5",
+   "created": 1784548100,
+   "supported_aspect_ratios": [
+    "16:9",
+    "9:16",
+    "1:1",
+    "4:3",
+    "3:4",
+    "3:2",
+    "2:3",
+    "21:9",
+    "5:2"
+   ],
+   "supported_frame_images": [
+    "first_frame",
+    "last_frame"
+   ],
+   "pricing_skus": {
+    "cents_per_image_input": "1",
+    "cents_per_video_output_second_480p": "8",
+    "cents_per_video_output_second_720p": "14",
+    "cents_per_video_output_second_1080p": "25"
+   }
+  }
+ ]
+}

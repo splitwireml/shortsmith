@@ -1,0 +1,19 @@
+{
+ "data": [
+  {
+   "id": "openai/gpt-image-2.6-sunburst",
+   "name": "OpenAI: GPT Image 2.6 Sunburst",
+   "created": 1793835357
+  },
+  {
+   "id": "microsoft/mai-image-2.7-flash",
+   "name": "Microsoft AI: MAI-Image-2.7 Flash",
+   "created": 1794938265
+  },
+  {
+   "id": "google/gemini-nano-banana-2.1",
+   "name": "Google: Nano Banana 2.1",
+   "created": 1791300825
+  }
+ ]
+}

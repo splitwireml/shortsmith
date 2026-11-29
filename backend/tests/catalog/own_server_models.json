@@ -1,0 +1,8 @@
+{
+ "object": "list",
+ "data": [
+  {"id": "llama3.3:70b", "created": 1733500000, "owned_by": "library"},
+  {"id": "qwen/qwen3-32b", "created": 1745900000, "owned_by": "vllm"},
+  {"id": "kokoro-tts", "created": 1750000000, "owned_by": "local"}
+ ]
+}
