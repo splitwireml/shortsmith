@@ -143,6 +143,24 @@ Chat route: `modalities:["text","audio"]`, `audio:{voice,format}`, **stream requ
 `choices[0].delta.audio.{data (base64), transcript}` (https://openrouter.ai/docs/features/multimodal/audio).
 Non-streaming chat message audio object: `{data (b64), id, expires_at, transcript}`. Use `/audio/speech` for WAV.
 
+### A4. Text agents through chat (researched 2026-11-30, for docs/14)
+
+- Gemini text models on OpenRouter: `google/gemini-4-hydrogen` (listed $1.50 / $7.50 per 1M, same as
+  Google) and `google/gemini-4-argon` (https://openrouter.ai/google/gemini-4-hydrogen ,
+  https://openrouter.ai/google/gemini-4-argon). `:batch` variants exist; we do not use them.
+- Video input: `POST /chat/completions` with a `video_url` content part, a URL or a base64 data URL
+  (https://openrouter.ai/docs/guides/overview/multimodal/videos). No OpenRouter-wide size limit is
+  stated; limits are per model and provider. **UNCONFIRMED** how big an inline video Gemini through
+  OpenRouter takes.
+- Cost: every chat answer carries `usage.cost` (credits; one credit is one US dollar) and
+  `usage.cost_details`; `usage:{include:true}` is no longer needed
+  (https://openrouter.ai/docs/cookbook/administration/usage-accounting).
+- Pydantic AI 2.71 (installed) has `OpenRouterModel` + `OpenRouterProvider`; they need the `openai`
+  package (extra `pydantic-ai-slim[openrouter]`). Read in its source, `models/openrouter.py`: a video
+  `BinaryContent` goes out as a `video_url` data URL; `usage.cost` lands in each response's
+  `provider_details["cost"]`; the shared `thinking` model setting becomes OpenRouter's
+  `reasoning.effort`.
+
 ---------------------------------------------------------------------------------------------
 
 ## B. Sunra AI
