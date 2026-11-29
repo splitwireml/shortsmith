@@ -1,24 +1,19 @@
 <script lang="ts">
-	import { statusLabel } from '$lib/status';
+	import Badge from './ui/Badge.svelte';
+	import { IN_PROGRESS, statusLabel } from '$lib/status';
+	import type { VideoStatus } from '$lib/types';
 
 	let { status, youtubeId }: { status: string; youtubeId?: string | null } = $props();
 
-	// A finished practice run was never uploaded, so it is never “Published”.
-	const practiceComplete = $derived(
-		status === 'published' && (youtubeId?.startsWith('practice-') ?? false)
-	);
-
+	const practiceComplete = $derived(status === 'published' && youtubeId?.startsWith('practice-'));
 	const tone = $derived(
-		status === 'awaiting_approval'
-			? 'badge-needs'
-			: status === 'published'
-				? 'badge-ok'
-				: status === 'failed' || status === 'rejected'
-					? 'badge-bad'
-					: ['queued', 'generating', 'reviewing', 'approved', 'publishing'].includes(status)
-						? 'badge-busy'
-						: ''
+		status === 'awaiting_approval' ? 'needs' :
+		status === 'published' ? 'ok' :
+		status === 'failed' ? 'bad' :
+		IN_PROGRESS.includes(status as VideoStatus) ? 'busy' : 'neutral'
 	);
 </script>
 
-<span class="badge {tone}">{practiceComplete ? 'Practice complete' : statusLabel(status)}</span>
+<Badge {tone} mark={status === 'published' ? 'check' : status === 'failed' ? 'alert' : status === 'rejected' ? 'x' : 'dot'}>
+	{practiceComplete ? 'Practice complete' : statusLabel(status)}
+</Badge>

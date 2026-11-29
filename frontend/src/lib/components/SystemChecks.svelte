@@ -1,10 +1,10 @@
 <script lang="ts">
 	import type { SystemCheck } from '$lib/types';
+	import Icon from './ui/Icon.svelte';
 
 	let { checks }: { checks: SystemCheck[] } = $props();
 
 	const keyChecks = ['gemini', 'openrouter', 'sunra', 'openai'];
-
 	const labels: Record<string, string> = {
 		gemini: 'Key for making videos',
 		youtube: 'YouTube connection',
@@ -16,28 +16,28 @@
 	};
 </script>
 
-<div class="stack">
+<ul>
 	{#each checks as check (check.name)}
-		<p class="check-row">
-			<span class="badge {check.ok ? 'badge-ok' : 'badge-bad'}">
-				{check.ok ? '✓ Working' : 'Needs attention'}
+		<li>
+			<span class={['mark', { problem: !check.ok }]}>
+				<Icon name={check.ok ? 'check' : 'alert'} size={12} weight={2.5} />
 			</span>
-			<span>
-				<strong>{labels[check.name] ?? check.name}.</strong> {check.message}
+			<div>
+				<strong>{labels[check.name] ?? check.name}</strong>
+				<span class="sr-only"> — {check.ok ? 'Working' : 'Needs attention'}</span>
+				<p class="muted">{check.message}</p>
 				{#if !check.ok && keyChecks.includes(check.name)}
-					<br />
 					<a href="/settings?highlight=api-keys">Go to API keys</a>
 				{/if}
-			</span>
-		</p>
+			</div>
+		</li>
 	{/each}
-</div>
+</ul>
 
 <style>
-	.check-row {
-		display: flex;
-		gap: 0.7rem;
-		align-items: flex-start;
-		margin: 0;
-	}
+	ul { display: grid; gap: 12px; list-style: none; padding: 0; margin: 0; font-size: var(--text-xs); }
+	li { display: flex; gap: 8px; align-items: flex-start; }
+	li p { margin: 0; }
+	.mark { display: grid; flex: none; place-items: center; width: 18px; height: 18px; border-radius: var(--radius-pill); background: var(--ok-bg); color: var(--ok-ink); }
+	.problem { background: var(--bad-bg); color: var(--bad-ink); }
 </style>

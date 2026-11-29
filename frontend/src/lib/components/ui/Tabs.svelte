@@ -14,6 +14,17 @@
 	} = $props();
 
 	const active = $derived(items.find((item) => item.id === selected) ?? items[0]);
+	const activeId = $derived(active?.id);
+	let strip: HTMLDivElement;
+
+	$effect(() => {
+		const tab = activeId && document.getElementById(`${id}-tab-${activeId}`);
+		if (!tab || !strip) return;
+		const bounds = strip.getBoundingClientRect();
+		const target = tab.getBoundingClientRect();
+		if (target.left < bounds.left) strip.scrollLeft += target.left - bounds.left;
+		else if (target.right > bounds.right) strip.scrollLeft += target.right - bounds.right;
+	});
 
 	function move(event: KeyboardEvent, index: number) {
 		const last = items.length - 1;
@@ -27,12 +38,12 @@
 		}
 		event.preventDefault();
 		const item = items[next];
-		document.getElementById(`${id}-tab-${item.id}`)?.focus();
+		document.getElementById(`${id}-tab-${item.id}`)?.focus({ preventScroll: true });
 		onselect(item.id);
 	}
 </script>
 
-<div class="tabs" role="tablist" aria-label={label}>
+<div bind:this={strip} class="tabs" role="tablist" aria-label={label}>
 	{#each items as item, index (item.id)}
 		<button
 			type="button"

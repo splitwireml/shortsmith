@@ -733,3 +733,9 @@ and the calls made:
 16. Chart ticks land on round steps, as the mockups draw them, instead of always five: the
     step is a quarter of the axis top when that is round (1, 2, 2.5 or 5 × a power of ten),
     else a fifth. A 2500 axis reads 0, 500 … 2500 (not 625, 1875); an $8 axis 0, 2 … 8.
+17. R2: a scene was remade when `review_rounds ≥ 1` and its clip's `prompt` differs from the
+    plan's scene prompt (the backend replaces it with the reviewer's better prompt); not by
+    reading the wording of a charge. `/insights` says `views: 0` before the first check, so
+    the Videos table cannot tell "not checked yet" from a real 0 until R4 adds `snapshots`:
+    R4's `videoRows` shows a dash when a row's `snapshots` is empty, and keeps today's value
+    when the field is missing (old server).

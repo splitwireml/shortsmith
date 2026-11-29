@@ -1,38 +1,26 @@
 <script lang="ts">
-	// Read-only: what this one video cost, by stage and line by line (C4).
-	import BarList from '$lib/components/ui/BarList.svelte';
-	import Money from '$lib/components/ui/Money.svelte';
+	import BarList from './ui/BarList.svelte';
+	import Money from './ui/Money.svelte';
 	import { timeAgo } from '$lib/format';
 	import { stageLabel } from '$lib/status';
 	import type { VideoDetail } from '$lib/types';
 
-	let { video }: { video: VideoDetail } = $props();
-
-	const totalCost = $derived(
-		video.cost_events.reduce((sum, event) => sum + event.cost_usd, 0)
-	);
-	const costByStage = $derived.by(() => {
-		const totals = new Map<string, number>();
-		for (const event of video.cost_events) {
-			totals.set(event.stage, (totals.get(event.stage) ?? 0) + event.cost_usd);
-		}
-		return [...totals.entries()]
-			.map(([stage, usd]) => ({ id: stage, label: stageLabel(stage), usd }))
-			.sort((a, b) => b.usd - a.usd);
-	});
+	import type { videoCostTotals } from '$lib/videoRows';
+	let { video, costs }: { video: VideoDetail; costs: ReturnType<typeof videoCostTotals> } = $props();
 </script>
 
 <section class="card stack" id="video-cost">
-	<h2>What this video cost</h2>
-	<p>
-		Total so far: <strong><Money usd={totalCost} /></strong>
-	</p>
-	<BarList items={costByStage} emptyText="Nothing has been spent on this video yet." />
+	<div class="row-between">
+		<h2>What this video cost</h2>
+		<strong class="total"><Money usd={costs.total} /></strong>
+	</div>
+	<BarList items={costs.items} stacked emptyText="Nothing has been spent on this video yet." />
 	{#if video.cost_events.length > 0}
-		<div class="table-scroll">
+		<!-- svelte-ignore a11y_no_noninteractive_tabindex (Scrollable table needs keyboard access.) -->
+		<div class="table-scroll" tabindex="0" role="region" aria-label="Itemized video charges">
 			<table class="data">
 				<thead>
-					<tr><th>Step</th><th>Why</th><th>When</th><th>Cost</th></tr>
+					<tr><th scope="col">Step</th><th scope="col">Why</th><th scope="col">When</th><th scope="col">Cost</th></tr>
 				</thead>
 				<tbody>
 					{#each video.cost_events as event (event.id)}
@@ -47,4 +35,13 @@
 			</table>
 		</div>
 	{/if}
+	<p class="muted small">
+		{#if video.status !== 'published'}Finished clips are kept, so retrying a stopped video never pays for them twice. {/if}
+		<a href="/costs">See all money spent</a>
+	</p>
 </section>
+
+<style>
+	h2, p { margin-bottom: 0; }
+	.total { font: 600 var(--text-panel)/1.2 var(--font-display); white-space: nowrap; }
+</style>
