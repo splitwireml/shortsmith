@@ -28,7 +28,7 @@ from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError
 from googleapiclient.http import MediaFileUpload
 
-from app.config import REPO_ROOT, Config
+from app.config import Config
 
 log = logging.getLogger(__name__)
 
@@ -106,15 +106,23 @@ _connect_thread: threading.Thread | None = None
 _connect_lock = threading.Lock()
 
 
-def _run_connect(config: Config, client_secrets: Path) -> None:
+def _has_client_details(config: Config) -> bool:
+    return bool(config.google_client_id and config.google_client_secret.get_secret_value())
+
+
+def can_connect(config: Config) -> bool:
+    return _has_client_details(config) or config.credentials_path.is_file()
+
+
+def _run_connect(config: Config, flow: InstalledAppFlow) -> None:
     try:
-        flow = InstalledAppFlow.from_client_secrets_file(str(client_secrets), SCOPES)
         creds = flow.run_local_server(
             port=0, access_type="offline", prompt="consent", timeout_seconds=10 * 60
         )
         _save_token(config, creds)
-    except Exception:  # noqa: BLE001 — the UI polls status and can try again
-        log.exception("YouTube connect did not finish")
+    except Exception as exc:  # noqa: BLE001 — the UI polls status and can try again
+        # An OAuth error can contain values from the provider's response.
+        log.warning("YouTube connect did not finish (%s)", type(exc).__name__)
 
 
 def connect(config: Config) -> None:
@@ -122,11 +130,9 @@ def connect(config: Config) -> None:
 
     The UI polls `status()` until the saved token appears.
     """
-    client_secrets = REPO_ROOT / "credentials.json"
-    if not client_secrets.is_file():
+    if not can_connect(config):
         raise RuntimeError(
-            "The Google sign-in file (credentials.json) is missing from the "
-            "Shortsmith folder, so YouTube cannot be connected yet."
+            "Add your Google client ID and secret first, under Your YouTube channel in Settings."
         )
     global _connect_thread
     with _connect_lock:
@@ -136,8 +142,17 @@ def connect(config: Config) -> None:
                 "there — or, if you closed it, wait a few minutes and press "
                 "Connect again."
             )
+        if _has_client_details(config):
+            flow = InstalledAppFlow.from_client_config({"installed": {
+                "client_id": config.google_client_id,
+                "client_secret": config.google_client_secret.get_secret_value(),
+                "auth_uri": "https://accounts.google.com/o/oauth2/auth",
+                "token_uri": "https://oauth2.googleapis.com/token",
+            }}, SCOPES)
+        else:
+            flow = InstalledAppFlow.from_client_secrets_file(str(config.credentials_path), SCOPES)
         _connect_thread = threading.Thread(
-            target=_run_connect, args=(config, client_secrets), daemon=True,
+            target=_run_connect, args=(config, flow), daemon=True,
             name="youtube-connect",
         )
         _connect_thread.start()

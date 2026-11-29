@@ -72,6 +72,11 @@ def status(request: Request, session: Session = Depends(get_session)) -> dict:
             if connection["channel_title"]
             else "YouTube is connected."
         )
+    elif not youtube.can_connect(config):
+        youtube_message = (
+            "YouTube needs your Google client ID and secret before it can connect. "
+            "Add them under Your YouTube channel in Settings."
+        )
     elif connection["needs_reconnect"]:
         youtube_message = (
             "Your YouTube sign-in has expired. Press Connect YouTube to "

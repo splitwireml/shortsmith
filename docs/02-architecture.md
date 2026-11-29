@@ -33,7 +33,7 @@ backend/
     serve.py           Loopback uvicorn server child, exposes a graceful stop to the API
     updates.py         Git checks, fast-forward updates and rollback, standard library only
     main.py            FastAPI app, starts the worker and update watcher, mounts API + built frontend
-    config.py          Paths and secrets from the repo-root .env, and atomic saves of API keys
+    config.py          Paths and secrets from the repo-root .env, and atomic saves of keys and Google sign-in details
     db.py              Engine, session dependency, create_all
     models.py          SQLModel tables and the status / stage enums
     presets.py         The recipe presets (plain dicts)
@@ -285,8 +285,8 @@ GET  /media/{key}                    file from storage (FileResponse)
 GET  /costs/summary?start=&end=      GET /costs/events?video_id=
 GET  /insights?pipeline_id=          {lessons:[…], videos:[{id,title,published_at,views,likes,comments,avg_view_percent,cost_usd,pipeline_id,shares,subscribers_gained,snapshots:[{checkpoint_hours,views,avg_view_percent}]}]}
 PUT|DELETE /lessons/{id}
-GET  /youtube/status                 {connected, channel_title, needs_reconnect}
-POST /youtube/connect | /youtube/disconnect
+GET  /youtube/status                 {connected, channel_title, needs_reconnect, can_connect}
+POST /youtube/connect | /youtube/disconnect  → same shape as GET /youtube/status
 GET  /help/articles                  POST /help/ask {question, page} → {answer}
 ```
 
@@ -294,7 +294,8 @@ Errors: `{"detail": "<one plain sentence the user can act on>"}`.
 
 `PUT /settings/keys` and the three restart and update POSTs require a loopback host and, if
 present, a loopback Origin. The key route saves changes to the repo-root `.env` and updates
-the shared `Config` in place. The SQLite Settings row never holds keys.
+the shared `Config` in place. It also accepts `google_client_id` and `google_client_secret`
+without returning either. The SQLite Settings row never holds keys or Google sign-in details.
 
 ## Frontend
 
@@ -324,6 +325,9 @@ element.
 
 ## YouTube notes (`youtube.py`)
 
+- `can_connect` means the Google client ID and secret are both set, or a legacy file exists at
+  `Config.credentials_path` (defaults to `credentials.json` in the repo root). The saved pair
+  takes priority. This is a local availability check, not proof Google accepts the details.
 - Token at `data/youtube_token.json`; scopes exactly as in research §5. While the owner's
   Google app is in "Testing" the sign-in expires every 7 days: a failed refresh must surface
   as `needs_reconnect`, never as a crash (Y3).
@@ -337,7 +341,7 @@ element.
 ## Testing
 
 - `backend/tests`, pytest. A fixture gives each test a temp data folder, a fresh SQLite file,
-  and an isolated path for saving keys.
+  and isolated paths for saving keys and checking for legacy Google sign-in details.
 - Text agents: Pydantic AI's offline test models through `agent.override(...)` (research §4).
 - Media: practice mode (real ffmpeg, tiny clips). YouTube: monkeypatch the functions in
   `youtube.py`. No test touches the network.

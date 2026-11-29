@@ -80,14 +80,19 @@ def make_config(data_dir: Path, gemini_api_key: str = FAKE_GEMINI_KEY, **fields)
     # variables never reach a test (docs/08-providers.md, Manager decisions P1).
     # K1: keys saved in Settings go to a .env inside the temp folder, never the owner's.
     # U1: `repo_dir` is a temp folder with no .git, so no test checks or updates the real repo.
+    # Y1 decision 3: the Google sign-in details start empty and `credentials.json` lives in the
+    # temp folder, so neither the owner's file nor a developer's shell variables reach a test.
     fields = {
         "repo_dir": data_dir / "repo",
         "run_worker": False,
         "env_path": data_dir / ".env",
+        "credentials_path": data_dir / "credentials.json",
         "frontend_dir": data_dir / "no-frontend-build",
         "openrouter_api_key": "",
         "sunra_api_key": "",
         "openai_api_key": "",
+        "google_client_id": "",
+        "google_client_secret": "",
         **fields,
     }
     return Config(_env_file=None, gemini_api_key=gemini_api_key, data_dir=data_dir, **fields)

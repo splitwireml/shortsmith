@@ -45,7 +45,7 @@ $30 a month and $6 per video to start with. The **Costs** page lists every charg
 ## Publishing to YouTube (optional, about 10 minutes, once)
 
 Shortsmith can make and review videos without this. To upload them, it
-needs a Google sign-in file called `credentials.json`:
+needs a Google client ID and secret:
 
 1. In the [Google Cloud console](https://console.cloud.google.com/), create a project.
 2. Under **APIs & Services → Library**, turn on **YouTube Data API v3** and
@@ -53,9 +53,12 @@ needs a Google sign-in file called `credentials.json`:
 3. Under **OAuth consent screen**, choose **External**, fill in the required
    fields, and add your own Google account as a **test user**.
 4. Under **Credentials → Create credentials → OAuth client ID**, choose
-   **Desktop app**, then download the JSON file.
-5. Rename it `credentials.json` and put it in the Shortsmith folder, next to the starter.
-6. In Shortsmith, open **Settings → Connect YouTube**.
+   **Desktop app**.
+5. Copy the client ID and secret into Shortsmith (**Settings → Your YouTube channel**)
+   and press **Save**.
+6. Press **Connect YouTube** and sign in to the Google account that owns your channel.
+
+If you already have a `credentials.json` in your Shortsmith folder, it still works.
 
 While the consent screen is in "Testing", Google ends the YouTube sign-in
 after 7 days, and you have to connect again in Settings. Publishing the
@@ -83,10 +86,10 @@ cd backend && uv run python -m app
 
 ## Your data and keys
 
-The database, video files and YouTube sign-in live in `data/`. The key is
-in `.env`, and the Google sign-in file is `credentials.json`. Git ignores
-all three, so they are never committed. Shortsmith only listens on your
-own computer (127.0.0.1), and it never sends your key anywhere but Google.
+The database, video files and YouTube sign-in token live in `data/`. API keys
+and the Google client ID and secret live in `.env`. Older setups may have a
+`credentials.json` file. Git ignores all three paths. Shortsmith only listens
+on your own computer (127.0.0.1) and sends each key only to its provider.
 
 ## For developers
 

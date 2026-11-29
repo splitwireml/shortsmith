@@ -15,7 +15,8 @@ router = APIRouter()
 
 @router.get("/youtube/status")
 def youtube_status(request: Request) -> dict:
-    return youtube.status(request.app.state.config)
+    config = request.app.state.config
+    return {**youtube.status(config), "can_connect": youtube.can_connect(config)}
 
 
 @router.post("/youtube/connect")
@@ -25,11 +26,11 @@ def youtube_connect(request: Request) -> dict:
         youtube.connect(config)
     except RuntimeError as exc:
         raise HTTPException(400, str(exc)) from None
-    return youtube.status(config)
+    return youtube_status(request)
 
 
 @router.post("/youtube/disconnect")
 def youtube_disconnect(request: Request) -> dict:
     config = request.app.state.config
     youtube.disconnect(config)
-    return youtube.status(config)
+    return youtube_status(request)

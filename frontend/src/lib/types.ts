@@ -304,4 +304,5 @@ export interface YoutubeStatus {
 	connected: boolean;
 	channel_title: string | null;
 	needs_reconnect: boolean;
+	can_connect: boolean;
 }

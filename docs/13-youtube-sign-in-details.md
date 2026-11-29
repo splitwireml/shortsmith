@@ -195,3 +195,34 @@ Checked against the code on 2026-11-29 (manager t10h) before any test was writte
     `test_a_refused_value_is_never_saved_or_repeated`-style checks must not have that as a
     whitespace-separated piece.
 12. **No vitest this sprint**: the spec lists backend tests only; the UI is proven by the walks.
+13. **Review (fresh `sol62-xhigh`, 7 findings).** Accepted: one `youtube-connect` id on a wrapper
+    that stays mounted (replaces decision 10's placement; Show me never pulses a node about to be
+    swapped), the first-run hint says save then Connect, and the keys 500 sentence says "could not
+    save your changes". Declined: the client ID in the OAuth prompt's printed URL (public by design,
+    "not a secret" above, the same line Shortsmith printed with `credentials.json`, and the fallback
+    when the browser does not open); polling for a fresh token on Reconnect while still connected
+    (that behaviour predates Y1; the save notice now says the current connection stays); moving the
+    setup page's budget form (outside Scope; the form's own Enter/validity handling was walked); a
+    thread-id assertion in the flow test (where, not what).
+14. **Manager additions in the fix round:** a notice after Save (connected or not); the "not finished
+    yet" message says a wrong client ID or secret also ends there and points to Change Google sign-in
+    details (a wrong secret fails after the browser says the sign-in completed); `_run_connect`
+    warns with the exception class only (OAuth errors can carry the provider's response text); the
+    row hint puts connected first.
+15. **Codex.** Coder and reviewer ran `sol62-xhigh` with "weekly limit 11% → 10% left" warnings and
+    no hooks dialog. After the 10% warning the coder's footer showed GPT-6-Luna medium, so the fix
+    round may have run there; the manager read every fix-round line and walked it.
+
+## Done (Y1, 2026-11-29, manager t10h)
+
+- Settings and the setup guide ask for the Google client ID and secret when connecting is not yet
+  possible, save them to `.env` through `PUT /settings/keys`, then offer Connect. An existing
+  `credentials.json` keeps working; the saved pair wins when both exist.
+- A refused Connect or Disconnect shows the server's sentence; Home's check names the missing details.
+- Tests: 236 passed (7 new tests, 24 cases, in `test_youtube_sign_in.py`; plus conftest, no-secret and status-shape
+  updates). `pnpm check` 0/0, `pnpm build` done.
+- Walk on 8486 (headless Chromium over CDP, fresh practice server per part): Settings 18/18 and
+  setup 10/10 checks; neither pasted value in 466 response bodies or on any page. The owner's
+  `.env` and `credentials.json` were untouched (same mtime and size before and after).
+- **Restart the app**: new Config fields (`google_client_id`, `google_client_secret`,
+  `credentials_path`); until then the new page shows the details form on the old server.

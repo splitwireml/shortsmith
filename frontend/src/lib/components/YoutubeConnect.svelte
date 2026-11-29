@@ -7,6 +7,7 @@
 	import Button from './ui/Button.svelte';
 	import Notice from './ui/Notice.svelte';
 	import SettingRow from './ui/SettingRow.svelte';
+	import GoogleClientForm from './GoogleClientForm.svelte';
 	import { api } from '$lib/api';
 	import type { YoutubeStatus } from '$lib/types';
 	import { waitForYoutube } from '$lib/youtube';
@@ -26,6 +27,8 @@
 	let unavailable = $state(false);
 	let busy = $state(false);
 	let message = $state('');
+	let editing = $state(false);
+	const showForm = $derived(status !== null && (!status.can_connect || editing));
 
 	async function load() {
 		try {
@@ -36,6 +39,21 @@
 			unavailable = true;
 		}
 		onChange?.(status);
+	}
+
+	async function saveDetails(google_client_id: string, google_client_secret: string) {
+		busy = true;
+		message = '';
+		try {
+			await api.put('/settings/keys', { google_client_id, google_client_secret });
+			editing = false;
+			await load();
+			message = status?.connected
+				? 'Google sign-in details saved. Your current connection stays. Shortsmith will use the new details the next time you connect.'
+				: 'Google sign-in details saved. Press Connect YouTube to sign in.';
+		} finally {
+			busy = false;
+		}
 	}
 
 	async function connect() {
@@ -53,9 +71,10 @@
 			message =
 				status?.connected && !status.needs_reconnect
 					? 'YouTube is connected.'
-					: 'Signing in has not finished yet. Finish it in the Google tab, or press the button to try again.';
-		} catch {
-			message = 'YouTube could not be connected just now. Try again in a moment.';
+					: 'Signing in has not finished yet. Finish it in the Google tab, or press the button to try again. If you did finish signing in, your Google client ID or secret may be wrong. Use Change Google sign-in details to update them.';
+		} catch (caught) {
+			message = caught instanceof Error ? caught.message
+				: 'YouTube could not be connected just now. Try again in a moment.';
 		} finally {
 			busy = false;
 		}
@@ -70,8 +89,9 @@
 			await load();
 			message =
 				'YouTube has been disconnected. Nothing will be uploaded until you connect again.';
-		} catch {
-			message = 'YouTube could not be disconnected just now. Try again in a moment.';
+		} catch (caught) {
+			message = caught instanceof Error ? caught.message
+				: 'YouTube could not be disconnected just now. Try again in a moment.';
 		} finally {
 			busy = false;
 		}
@@ -82,35 +102,50 @@
 
 {#snippet actions()}
 	<div class="row">
-		<Button id="youtube-connect" variant={!showDisconnect && !unavailable && !status?.connected ? 'primary' : 'secondary'}
-			disabled={busy || disabled} onclick={unavailable ? load : connect}>
-			{unavailable ? 'Check again' : busy ? 'Opening sign-in…' : status?.needs_reconnect ? 'Reconnect YouTube'
-				: status?.connected ? 'Reconnect' : 'Connect YouTube'}
-		</Button>
+		{#if !showForm}
+			<Button variant={!showDisconnect && !unavailable && !status?.connected ? 'primary' : 'secondary'}
+				disabled={busy || disabled || (!status && !unavailable)} onclick={unavailable ? load : connect}>
+				{unavailable ? 'Check again' : !status ? 'Checking…' : busy ? 'Opening sign-in…' : status.needs_reconnect
+					? 'Reconnect YouTube' : status.connected ? 'Reconnect' : 'Connect YouTube'}
+			</Button>
+		{/if}
 		{#if status?.connected && !status.needs_reconnect && showDisconnect}
 			<Button variant="danger" disabled={busy || disabled} onclick={disconnect}>Disconnect</Button>
 		{/if}
 	</div>
 {/snippet}
 
-{#if showDisconnect || unavailable || status?.needs_reconnect || status?.connected}
-	<div class="connection">
-		<SettingRow
-			label={unavailable ? 'The YouTube connection could not be checked' : status?.needs_reconnect
-				? `The connection has expired${status.channel_title ? ` for “${status.channel_title}”` : ''}`
-				: status?.connected ? `Connected${status.channel_title ? ` to “${status.channel_title}”` : ''}` : 'Not connected yet'}
-			hint={unavailable ? 'Everything else works as normal. Try again in a moment.' : status?.needs_reconnect
-				? 'Reconnect to carry on publishing. Nothing is lost.' : status?.connected
-					? 'Videos you approve are uploaded to this channel.' : 'Connect when you are ready to publish. You can practise first.'}>
-			{@render actions()}
-		</SettingRow>
-	</div>
-{:else}
-	{@render actions()}
-{/if}
-{#if message}<Notice>{message}</Notice>{/if}
+<div id="youtube-connect" class:in-setup={!showDisconnect}>
+	{#if showDisconnect || unavailable || status?.needs_reconnect || status?.connected}
+		<div class="connection">
+			<SettingRow
+				label={unavailable ? 'The YouTube connection could not be checked' : status?.needs_reconnect
+					? `The connection has expired${status.channel_title ? ` for “${status.channel_title}”` : ''}`
+					: status?.connected ? `Connected${status.channel_title ? ` to “${status.channel_title}”` : ''}` : 'Not connected yet'}
+				hint={unavailable ? 'Everything else works as normal. Try again in a moment.'
+					: status?.connected ? 'Videos you approve are uploaded to this channel.'
+					: status?.can_connect === false ? 'Save the Google details below, then press Connect YouTube. You can practise first.'
+					: status?.needs_reconnect ? 'Reconnect to carry on publishing. Nothing is lost.'
+					: 'Connect when you are ready to publish. You can practise first.'}>
+				{@render actions()}
+			</SettingRow>
+		</div>
+	{:else}
+		{@render actions()}
+	{/if}
+	{#if showForm}
+		<GoogleClientForm disabled={busy || disabled} onSave={saveDetails}
+			onCancel={editing && status?.can_connect ? () => (editing = false) : undefined} />
+	{:else if status?.can_connect}
+		<Button variant="link" size="sm" disabled={busy || disabled} onclick={() => (editing = true)}>
+			Change Google sign-in details
+		</Button>
+	{/if}
+	{#if message}<Notice>{message}</Notice>{/if}
+</div>
 
 <style>
+	.in-setup { display: grid; gap: inherit; }
 	.connection { padding: 0 16px; background: var(--bg); border-radius: var(--radius-tile); }
 	.connection :global(.setting) { border-top: 0; }
 	.connection :global(.control) { max-width: none; flex: 0 1 auto; }

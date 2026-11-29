@@ -35,7 +35,10 @@ class Config(BaseSettings):
     sunra_api_key: SecretStr = SecretStr("")
     openai_api_key: SecretStr = SecretStr("")
     openai_base_url: str = "https://api.openai.com/v1"
+    google_client_id: str = ""
+    google_client_secret: SecretStr = SecretStr("")
     env_path: Path = REPO_ROOT / ".env"
+    credentials_path: Path = REPO_ROOT / "credentials.json"
     data_dir: Path = REPO_ROOT / "data"
     repo_dir: Path = REPO_ROOT
     update_failed: str = ""
@@ -104,4 +107,5 @@ def save_keys(config: Config, values: dict[str, str]) -> None:
         temp_path.unlink(missing_ok=True)
 
     for field, value in values.items():
-        setattr(config, field, SecretStr(value) if field.endswith("_api_key") else value)
+        secret = field.endswith("_api_key") or field == "google_client_secret"
+        setattr(config, field, SecretStr(value) if secret else value)

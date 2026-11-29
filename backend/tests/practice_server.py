@@ -7,7 +7,7 @@ Runs on 127.0.0.1:8484 (or $PRACTICE_PORT, when the owner's app holds
 key, practice mode on, and every text agent (planner, reviewer, analyst,
 helper) replaced by the scripted fakes in this folder — so a whole UI
 walkthrough, help “ask” and recipe suggestion included, never makes a
-real call. It never touches the repo-root `.env` or the real `data/` folder.
+real call. It never touches the owner's `.env`, `credentials.json` or `data/`.
 Temporary files, including saved test keys, are left in the temp folder it prints, for
 inspection after it stops.
 The update checker talks only to a throwaway local git remote in that folder.
@@ -84,8 +84,7 @@ def _stub_youtube() -> None:
     """Replace every YouTube entry point with in-memory answers.
 
     Clicking “Connect YouTube” in a walkthrough must never open a
-    real Google sign-in (the real connect uses the repo's OAuth
-    client file). The upload stub ignores the practice flag, so
+    real Google sign-in. The upload stub ignores the practice flag, so
     even switching practice mode off in Settings cannot reach
     YouTube from here; media generation is the app's own practice
     path, which the seeded Settings below turn on.
@@ -135,7 +134,10 @@ def create_practice_app():
     config = Config(
         _env_file=None,  # never the owner's .env
         env_path=data_dir / ".env",
+        credentials_path=data_dir / "credentials.json",
         gemini_api_key="practice-fake-key-not-real",
+        google_client_id="",
+        google_client_secret="",
         openrouter_api_key="",
         sunra_api_key="",
         openai_api_key="",

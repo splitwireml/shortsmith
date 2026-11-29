@@ -142,6 +142,9 @@ def test_no_secret_in_any_response(config, monkeypatch):
     monkeypatch.setattr("app.media.check_key", lambda config: True)  # /status must not call out
     token_secret = "test-refresh-token-must-never-leak"
     pasted = "test-pasted-key-must-never-leak"  # K1: keys saved in Settings never come back
+    # Y1: the Google sign-in details are never echoed either, not even the (public) client ID.
+    client_id = "test-client-id-must-never-leak.apps.googleusercontent.com"
+    client_secret = "test-client-secret-must-never-leak"
     (config.data_dir / "youtube_token.json").write_text(
         json.dumps({"token": token_secret, "refresh_token": token_secret}))
     # Server errors stay loud: a broken route must fail here, not pass
@@ -156,8 +159,11 @@ def test_no_secret_in_any_response(config, monkeypatch):
         responses = [
             c.put("/api/settings", json=c.get("/api/settings").json()),
             c.put("/api/settings/keys", json={
-                name: pasted for name in ("gemini", "openrouter", "sunra", "openai")}),
+                **{name: pasted for name in ("gemini", "openrouter", "sunra", "openai")},
+                "google_client_id": client_id, "google_client_secret": client_secret}),
         ]
+        # Saved for real, so the checks below are not vacuous.
+        assert client_secret in config.env_path.read_text()
         # Every GET route, today's and future sprints'. Enumerated via OpenAPI:
         # FastAPI 0.165 keeps included routers un-flattened in app.routes.
         for path, ops in c.get("/openapi.json").json()["paths"].items():
@@ -169,6 +175,7 @@ def test_no_secret_in_any_response(config, monkeypatch):
         assert FAKE_GEMINI_KEY not in r.text, r.request.url
         assert token_secret not in r.text, r.request.url
         assert pasted not in r.text, r.request.url
+        assert client_id not in r.text and client_secret not in r.text, r.request.url
 
 
 

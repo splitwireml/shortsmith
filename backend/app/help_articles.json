@@ -321,9 +321,17 @@
 	{
 		"id": "connect-youtube",
 		"title": "Connecting your YouTube channel",
-		"body": "In the setup guide or the YouTube tab in Settings, press the connect button and sign in with Google in the page that opens, choosing the account that owns your channel. Shortsmith can then upload videos you approve and collect their viewer numbers. You can disconnect at any time in the same Settings tab.",
+		"body": "In the setup guide or under Your YouTube channel in Settings, save your Google client ID and secret if asked. See Getting a Google client ID and secret for the steps. Then press Connect YouTube and sign in with the Google account that owns your channel. Shortsmith can upload videos you approve and collect their viewer numbers. You can disconnect in Settings at any time.",
 		"pages": ["/setup", "/settings"],
 		"keywords": ["google", "channel", "login", "sign in", "connect"],
+		"show_me": { "href": "/settings", "highlight": "youtube-connect" }
+	},
+	{
+		"id": "youtube-google-app",
+		"title": "Getting a Google client ID and secret",
+		"body": "In the Google Cloud console, create a project. In the API Library, enable YouTube Data API v3 and YouTube Analytics API. Set up the OAuth consent screen for an External audience and add your Google account as a test user. Under Credentials, create an OAuth client ID and choose Desktop app. Copy the client ID and secret into Shortsmith under Your YouTube channel in Settings or in the setup guide, then press Save. If you already have a credentials.json file in your Shortsmith folder, it still works.",
+		"pages": ["/setup", "/settings"],
+		"keywords": ["google", "client id", "client secret", "oauth", "credentials", "desktop app", "youtube"],
 		"show_me": { "href": "/settings", "highlight": "youtube-connect" }
 	},
 	{

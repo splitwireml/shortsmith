@@ -15,6 +15,8 @@ class KeyChanges(BaseModel):
     sunra: str | None = None
     openai: str | None = None
     openai_base_url: str | None = None
+    google_client_id: str | None = None
+    google_client_secret: str | None = None
 
 
 class KeyStatus(BaseModel):
@@ -51,17 +53,28 @@ def put_keys(request: Request, changes: KeyChanges) -> KeyStatus:
                     "password, query, or fragment.",
                 )
             values[name] = value
+        elif name == "google_client_id":
+            if not re.fullmatch(r"[A-Za-z0-9._-]{1,200}\.apps\.googleusercontent\.com", value):
+                raise HTTPException(
+                    422,
+                    "That doesn't look like a Google client ID. It ends in .apps.googleusercontent.com.",
+                )
+            values[name] = value
         else:
+            is_google_secret = name == "google_client_secret"
             if not re.fullmatch(r"[A-Za-z0-9._~+/=:\-]{8,500}", value):
                 raise HTTPException(
-                    422, "That doesn't look like an API key. Paste only the key itself."
+                    422,
+                    "That doesn't look like a Google client secret. Paste only the secret itself."
+                    if is_google_secret
+                    else "That doesn't look like an API key. Paste only the key itself.",
                 )
-            values[f"{name}_api_key"] = value
+            values[name if is_google_secret else f"{name}_api_key"] = value
 
     try:
         save_keys(request.app.state.config, values)
     except (OSError, UnicodeError):
         raise HTTPException(
-            500, "Shortsmith could not save your API keys. Check that the app folder is writable."
+            500, "Shortsmith could not save your changes. Check that the app folder is writable."
         ) from None
     return get_keys(request)

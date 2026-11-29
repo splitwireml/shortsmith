@@ -234,6 +234,7 @@ while resp is None:
 video_id = resp["id"]
 ```
 
+- For saved Desktop app details, use `InstalledAppFlow.from_client_config({"installed": {"client_id": …, "client_secret": …, "auth_uri": "https://accounts.google.com/o/oauth2/auth", "token_uri": "https://oauth2.googleapis.com/token"}}, SCOPES)`. Installed `google-auth-oauthlib` 1.5.0 source confirms the dict shape and that `run_local_server` sets the redirect URI.
 - `chunksize=-1` = one request, still resumable; use a multiple of 256 KB on flaky links. The sample sets `httplib2.RETRIES = 1` and does its own retries (max 10, sleep `random() * 2**n`).
 - Omitted `privacyStatus` defaults to **public**. `status.publishAt` schedules a private video. `notifySubscribers` defaults to `True`.
 - `reports.query`: "API requests to this method now require access to the `youtube.readonly` scope", in addition to an Analytics scope. Client: `build("youtubeAnalytics", "v2", credentials=creds)`. [reports.query](https://developers.google.com/youtube/analytics/reference/reports/query)

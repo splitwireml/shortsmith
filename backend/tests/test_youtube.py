@@ -128,7 +128,9 @@ def test_a_video_left_publishing_at_start_up_fails_with_check_your_channel(sessi
 
 def test_an_expired_google_sign_in_means_needs_reconnect(client, config, monkeypatch):
     assert youtube.SCOPES == SCOPES
-    never = {"connected": False, "channel_title": None, "needs_reconnect": False}
+    # Y1: no Google sign-in details and no credentials.json in the temp folder.
+    never = {"connected": False, "channel_title": None, "needs_reconnect": False,
+             "can_connect": False}
     assert client.get("/api/youtube/status").json() == never
 
     config.youtube_token_path.write_text(json.dumps(EXPIRED_TOKEN))
@@ -140,7 +142,8 @@ def test_an_expired_google_sign_in_means_needs_reconnect(client, config, monkeyp
 
     status = client.get("/api/youtube/status")
     assert status.status_code == 200, status.text  # a plain answer, never a crash
-    assert status.json() == {"connected": False, "channel_title": None, "needs_reconnect": True}
+    assert status.json() == {"connected": False, "channel_title": None, "needs_reconnect": True,
+                             "can_connect": False}
 
     # Disconnect forgets the dead sign-in, so the page offers a fresh Connect.
     assert client.post("/api/youtube/disconnect").is_success
