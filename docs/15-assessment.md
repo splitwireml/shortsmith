@@ -218,3 +218,25 @@ Verdict: Opus and Muse passed their respective new tests at first report; their 
 Verdict: Different tasks, inherited work, test readiness and provider accounting prevent a fair speed, quality or token-efficiency ranking.
 
 Usage method: `muse trace inspect --all-runs` reports three main-root run summaries; summed once per run, cached input is included in input and reasoning in output. Session `goal_usage_attribution` records add three separately identified reminder-child calls; tool attribution is excluded. Claude's earlier totals use its own session usage format, and agy's protobuf totals remain unmeasured. `hc get t125` returned not found, so its turn count is unmeasured. No tests were run during this checkpoint.
+
+## Addendum: agy tokens (planner, 2026-11-30)
+
+The earlier "unmeasured" for agy is now measured. The usage record sits in `gen_metadata.data`,
+field 1.4, decoded without a schema:
+- `.2` input not from cache
+- `.5` cache reads
+- `.3` output (= `.9` thinking + `.10` answer text in all 72 rows)
+- `.6` provider
+- `1.19` model name
+
+Two checks back the field meanings. In every row, `.3` equals `.9` plus `.10`. And `.2` plus
+`.5` sits a few thousand tokens under field 1.9.10.1, agy's own context-size figure (limit
+1.9.10.4 = 512000), shrinking from about 5.9k to about 0.1k.
+
+| Sprint | Conversation | Model calls | Input incl. cache (not cached + cache reads) | Output (thinking + answer) |
+|---|---|---|---|---|
+| M1 | `a52ece56` | 34 | 6,122,303 (297,171 + 5,825,132) | 68,764 (39,589 + 29,175) |
+| M2 | `97319985` | 38 (last one refused for quota, 0 tokens) | 4,555,913 (205,784 + 4,350,129) | 67,457 (41,602 + 25,855) |
+
+On the same basis as the Claude and Muse figures above, these cover about 8 minutes each and
+neither got as far as a review, so they are not comparable per sprint.

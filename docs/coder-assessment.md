@@ -48,9 +48,11 @@ The top section of `docs/<nn>-assessment.md`, one block per sprint:
 | Token usage | input and output tokens per sprint, from the tool's own local records (below); quota % used |
 
 Where the tokens live (2026-11-30; the assessor checks):
-- **agy:** `~/.gemini/antigravity-cli/conversations/<id>.db` (SQLite). Usage looks to be inside
-  protobuf blobs in `gen_metadata`; try `protoc --decode_raw`. `agy conversations list` maps titles
-  to ids.
+- **agy:** `~/.gemini/antigravity-cli/conversations/<id>.db` (SQLite), table `gen_metadata`, one
+  row per model call. Each `data` blob is protobuf; walk it raw (no `protoc` needed). Field 1.4
+  holds usage: `.2` input not from cache, `.5` cache reads, `.3` output (= `.9` thinking + `.10`
+  answer text). Field 1.19 holds the model name. `agy conversations list` maps titles to ids.
+  Worked example: docs/15-assessment.md, "Addendum: agy tokens".
 - **Muse:** `muse trace inspect --help` (session and run logs), `~/.local/share/muse/session-index.db`
   and `muse usage`.
 - **Claude** (if a fallback coder ran): the session `.jsonl` under
