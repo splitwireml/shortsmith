@@ -42,6 +42,21 @@ $3. You can choose a smaller video size on each recipe to pay less. Two
 spending limits, set in **Settings**, stop work before money is spent:
 $30 a month and $6 per video to start with. The **Costs** page lists every charge.
 
+## Look pictures
+
+In a recipe's **Look and sound** step you can make two sample pictures in
+its art style: one example place, and one sheet of 6 example characters
+(say how they should vary, such as "different ages, a few animals"). Type a
+change ("warmer light") to make a new version from the current one; every
+version made during that visit stays clickable. The price of each picture
+shows before you make it, using the picture model chosen under
+**Settings → AI models** (free in practice mode).
+
+With **Videos match these pictures** on, each new video's thumbnail and
+scene pictures are drawn to match them, and the clips follow those. Turn
+it off to make videos as before. Recipes made before this feature start
+with it off.
+
 ## Other AI services (optional)
 
 Google does everything at first. Under **Settings → AI models** each part of a
