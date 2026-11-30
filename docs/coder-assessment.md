@@ -47,7 +47,10 @@ The top section of `docs/<nn>-assessment.md`, one block per sprint:
 | Efficiency | diff size (`git show --stat`) against what the sprint needed; out-of-scope edits; needless complexity the reviewer flagged; rework |
 | Token usage | input and output tokens per sprint, from the tool's own local records (below); quota % used |
 
-Where the tokens live (2026-11-30; the assessor checks):
+Where the tokens live (2026-11-30; the assessor checks). One command reads all four on the same
+basis: `python3 ~/.agents/skills/herdr-core/scripts/worker_tokens.py <agy|muse|codex|claude> <id>`
+(the herdr-core skill, section "Reading a worker's token usage"). The manager notes each
+worker's session id in the log before stopping it, because `hc get` forgets stopped terminals.
 - **agy:** `~/.gemini/antigravity-cli/conversations/<id>.db` (SQLite), table `gen_metadata`, one
   row per model call. Each `data` blob is protobuf; walk it raw (no `protoc` needed). Field 1.4
   holds usage: `.2` input not from cache, `.5` cache reads, `.3` output (= `.9` thinking + `.10`
