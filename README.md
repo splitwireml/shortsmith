@@ -42,6 +42,25 @@ $3. You can choose a smaller video size on each recipe to pay less. Two
 spending limits, set in **Settings**, stop work before money is spent:
 $30 a month and $6 per video to start with. The **Costs** page lists every charge.
 
+## Other AI services (optional)
+
+Google does everything at first. Under **Settings → AI models** each part of a
+video — clips, pictures, voices, and the writing steps — can instead run on
+OpenRouter, Sunra, OpenAI, or your own server (any OpenAI-compatible server,
+such as Ollama or LM Studio). You pick the model from that service's own list,
+with its price. Paste keys under **Settings → API keys**; your server's
+address goes there too, and its key is optional (many local servers need none).
+**OpenAI** always means OpenAI itself. **Your own server** is a separate
+choice, and Shortsmith never sends your OpenAI key to it.
+
+**Upgrading with a custom server in `OPENAI_BASE_URL`?** That setting used to
+steer "OpenAI" to another server. Shortsmith now reads a custom address there
+as your own server's address, so the server keeps working. Anything already
+set to OpenAI now means OpenAI itself: if it pointed at your server, open
+**Settings → AI models**, pick **Your own server** with the same model, and
+check the address under **API keys**. Saving it there also puts
+`OPENAI_BASE_URL` back to OpenAI's address, so no file needs hand-editing.
+
 ## Publishing to YouTube (optional, about 10 minutes, once)
 
 Shortsmith can make and review videos without this. To upload them, it

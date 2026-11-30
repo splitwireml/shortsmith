@@ -203,7 +203,7 @@ def test_settings_take_any_openrouter_id_with_a_maker_and_still_price_google_one
     no_maker = put(planner_model="gemini-4-hydrogen")  # the planner is still on OpenRouter
     assert no_maker.status_code == 422
     detail = no_maker.json()["detail"]
-    assert "OpenRouter" in detail and "Advanced settings" in detail, detail
+    assert "OpenRouter" in detail and "AI models" in detail, detail
     assert put(analyst_provider="openrouter").status_code == 422  # it holds a Google id
     assert put(planner_provider="sunra").status_code == 422
     after = client.get("/api/settings").json()

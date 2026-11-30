@@ -93,6 +93,52 @@ the M2 worktree. M1 and M2 run at the same time (Manager decision 1).
   198; `pnpm build` done. Nothing was fixed by hand. `.env` mtime 01:35, so no worker wrote it.
 - 03:00 committed on `main` as "M1: …".
 
+### M3: the picker and the AI models tab (main tree)
+
+- 03:05 `muse usage`: "Weekly: 99% used, resets in 54m"; window 0%. The coder waits for Muse's
+  reset (decision 28).
+- 03:07:21 tester `t124` (opus-xhigh) launched.
+- 03:16 tester report, final after two small changes to decision 29. There are 33 vitest in
+  `frontend/src/lib/modelPicker.test.ts` and 6 pytest in `backend/tests/test_settings_chosen.py`.
+  All of them fail for the right reason (the module, or `chosen`, is missing); the other 286
+  pass.
+  - One Claude Code prompt ("can't rule out a dangerous removal") came from the tester's own
+    scratch check. The manager answered No, and the tester split the command.
+- 04:00:04 Muse reset ("Weekly: 0% used, resets in 6d 23h"; window 0%, resets in 2h 49m).
+- 04:00:15 coder launched: hc template `wonder-full-max` (Muse CLI, `muse-wonder-full-1.0`, effort
+  max, YOLO), terminal `t125`, with the task in the launch. No trust dialog; the task arrived.
+  Tests were final before it started. Session id: (to fill).
+- ≈04:29 first report: pytest 292, svelte-check 0 errors and 0 warnings, vitest 207, scratch build
+  ok. It also rehearsed the seven walk steps headless on 8488. All 39 of the tester's tests passed;
+  none was changed. Tests it adjusted to the spec: `settingsTabs.test` (the tab label),
+  `providers.test` (dropped the cases for the removed default tables), `test_agents_openrouter`
+  (the 422 wording now says AI models) and `test_catalog` (imports the shared fake).
+- Outside the brief's list: `backend/tests/test_agents_openrouter.py` (a wording change). It left
+  'Advanced settings' strings in other files alone, as out of scope (decision 35 picks them up).
+- 04:30:31 reviewer `t128` (`sol62-xhigh`, footer GPT-6.2-Sol xhigh) got the task, after the
+  Codex hooks dialog was closed with Esc; the walk runs on 8486 (practice server `t126`, scratch
+  build) with headless Chrome on CDP 9555 (`t127`).
+- ≈04:38 review round 1: the walk passed all seven steps. The confirmed Sunra rate priced the
+  practice run's planning exactly (270 in, 266 out, $0.01843528). There were 10 findings.
+  - Real bug: 1 (the closed row can read Free while the ledger uses `PRICES`), 2 (a stale
+    "not set up" after saving a key), 3 (a maker filter hidden by search), 4 (focus skips past
+    the confirm box), 5 (an empty maker collides with All makers), 6 (the failed list hides its
+    recovery, and the footer claims a built-in list).
+  - Complexity or wording: 7 (help contradicts the optional key), 8 (a row fabricated to
+    format a price), 9 (the effort text is cut off), 10 (the practice failure keys on the host).
+  - Accepted 1–9 (1 as decision 36); declined 10 (decision 37). Decision 35's renamed strings
+    were added to the round. A fix round was needed; sent 04:39:26.
+- Muse at review time: window 15% used, weekly 5% used.
+- ≈04:52 fix report: findings 1–9 and decision 35 done, none declined. pytest 293, svelte-check
+  0 errors and 0 warnings, vitest 208, plus its own extended walk on 8488.
+- ≈04:55 the manager's spot check on 8486 (scratch build, headless Chrome screenshots at 1440 and
+  390 px) found one copy nit ("Search 1 models"), fixed by the coder in one line. The manager
+  fixed nothing by hand.
+- ≈04:58 manager gate: pytest 293 passed; svelte-check 0 errors and 0 warnings; vitest 208 (19
+  files); `pnpm build` done. `.env` mtime still 01:35.
+- Muse at the end: window 21% used, weekly 7% used. M3 took about 7% of Muse's week, from a
+  0% start.
+- Committed on `main` as "M3: …".
 
 ## Checkpoint 2 — agy coder switch, 2026-11-30
 
@@ -115,3 +161,32 @@ Verdict: M2's reported 244 existing passes do not measure the new tester suite; 
 Verdict: Diff size alone does not establish efficiency; the two static pricing risks need verification in the continuing work.
 
 Missing evidence: the manager log and snapshots contain no reviewer pass, first-report tester results, or review findings. `hc get t11t/t11r` returned not found, so turn counts are unmeasured. `agy conversations list` identifies M1 `a52ece56-80eb-4884-9119-8dd3cec1dcd9` and M2 `97319985-aabd-4c99-85a0-6740373c2121`; their local SQLite `gen_metadata` blobs contain numeric protobuf fields, but no field schema was found to identify token totals. `protoc` is unavailable; raw wire inspection did not establish field meanings, and `agy conversations --help` exposes no usage export. Quota percentage was absent from the recorded start/end screens. No tests or network calls were made for this checkpoint.
+
+
+## Checkpoint 1 — opus-max takeovers after M1 and M2 commits, 2026-11-30
+
+Scope: opus's takeover and fix work on agy's uncommitted M1/M2 snapshots; committed diffs also include agy, testers and manager work. Assessor footer: GPT-6.1 Terra xhigh. Times local (UTC+4).
+
+### M1 — `t11w`, `claude-opus-5-5`, session `f18c4a8a-0b9b-4e18-80b6-0394ca454f0a`
+
+| Measure | Evidence |
+|---|---|
+| Time to correct / first-report tests | Reviewer pass and first-report-to-pass time unmeasured: no pass recorded. First report 02:47:35; fix report ≈02:59. All 18 new tester tests passed at first report; other edits to existing tests are not a separately counted denominator. |
+| Review turns | One recorded round, 9 findings: 5 bugs, 1 bug or spec drift, 3 complexity. Seven accepted and fixed; 2 declined. One fix round; rounds to reviewer pass and repeated findings unmeasured, no subsequent reviewer verdict recorded. |
+| Efficiency | Commit `ed0a67e`: 30 files, +1,147/−211 including tests and manager docs; production paths alone 20 files, +449/−166, excluding frontend test. `api/help.py` and `api/pipelines.py` outside named files were small renames. No manager manual fixes. Sizes are shared-work totals, not opus-only output. |
+| Token usage | 29,228,657 input total: 238 uncached, 362,698 cache creation, 28,865,721 cache reads; 118,661 output. Quota % unmeasured. |
+
+### M2 — `t11v`, `claude-opus-5-5`, session `edc790cf-bbfd-467d-8494-f5020ad164e7`
+
+| Measure | Evidence |
+|---|---|
+| Time to correct / first-report tests | Reviewer pass and first-report-to-pass time unmeasured: no pass recorded. First report 02:52:19; fix report ≈03:04. All 16 tester runs passed at first report. |
+| Review turns | One recorded round, 8 findings: 3 bugs, 3 test gaps, 2 complexity. Seven accepted and fixed; 1 complexity finding declined. One fix round; rounds to reviewer pass and repeated findings unmeasured, no subsequent reviewer verdict recorded. |
+| Efficiency | Commit `5d12580`: 24 files, +1,955/−1 including tests, fixtures and manager docs; backend production paths 9 files, +574. One existing tester test outside named files adjusted for required query parameters. Manager manually resolved 2 shared-line rebase conflicts using M1's side. Sizes are shared-work totals, not opus-only output. |
+| Token usage | 15,077,601 input total: 122 uncached, 327,870 cache creation, 14,749,609 cache reads; 165,838 output. Quota % unmeasured. |
+
+Verdict: Both first reports passed their new tester runs; the reviewer found material bugs in both.
+Verdict: Both had one recorded review and one fix round; the log does not establish an independent reviewer pass after fixes.
+Verdict: The manager's gates passed and both sprints were committed; neither commit size nor usage is a clean comparison of coder efficiency because work and scope differ.
+
+Usage method: selected each coder by its first user task in the named Claude project directories; summed `message.usage` from the last record per message ID, including cached input and output, through the last recorded usage (M1 02:59:24; M2 03:02:45). Cache reads count each request's reused input, not unique text. Sessions exclude tester, reviewer and manager usage. The manager log has no Claude quota start/end percentages or post-fix reviewer verdict; `hc get t11w/t11v` returned not found, so their turn counts are unmeasured. No tests or network calls were made for this checkpoint.

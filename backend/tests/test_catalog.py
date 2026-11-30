@@ -5,9 +5,7 @@ Every catalogue GET is answered from the canned files in tests/catalog (decision
 the internet. Practice mode is on, as in a fresh app: lists are free GETs and work in it.
 """
 
-import json
 from datetime import datetime
-from pathlib import Path
 from types import SimpleNamespace
 
 import httpx
@@ -18,10 +16,9 @@ from pytest import approx
 
 from app.costs import PRICES, VIDEO_TOKENS_PER_SECOND
 from app.main import create_app
+from catalog_fake import OPENAI_KEY, catalogues
 from conftest import make_config
 
-CANNED = Path(__file__).parent / "catalog"
-OPENAI_KEY = "sk-openai-test-key-must-stay-at-openai"
 OPENROUTER_KEY = "or-test-key-for-the-list"
 OWN_BASE = "http://ai-box.lan:8000/v1"
 OWN_KEY = "own-server-test-key"
@@ -33,45 +30,6 @@ ROW_KEYS = {"id", "name", "maker", "maker_name", "created", "context", "abilitie
 RATE_KEYS = {"input_per_1m", "output_per_1m", "per_image", "audio_output_per_1m", "per_second",
              "per_second_by_resolution"}
 UNITS = {"per_1m_tokens", "per_image", "per_second", "per_minute"}
-OPENROUTER_LISTS = {"/api/v1/videos/models": "openrouter_videos_models.json",
-                    "/api/v1/images/models": "openrouter_images_models.json",
-                    "/api/v1/audio/speech/models": "openrouter_audio_speech_models.json"}
-
-
-def canned(name: str) -> dict:
-    return json.loads((CANNED / name).read_text())
-
-
-def catalogues(request: httpx.Request) -> httpx.Response:
-    """The providers' list endpoints, answering the way the real ones do."""
-    url, query = request.url, request.url.params
-    if (url.host, url.path) == ("openrouter.ai", "/api/v1/models"):
-        kind = query.get("output_modalities", "text")
-        if kind != "text":  # the picture and speech price lists
-            name = f"openrouter_models_{kind}.json"
-            return httpx.Response(200, json=canned(name)) if (CANNED / name).exists() else missing(url)
-        return httpx.Response(200, json=canned("openrouter_models.json"))  # the query is asserted
-    if url.host == "openrouter.ai" and url.path in OPENROUTER_LISTS:
-        return httpx.Response(200, json=canned(OPENROUTER_LISTS[url.path]))
-    if (url.host, url.path) == ("api.sunra.ai", "/v1/models"):
-        body = canned("sunra_models.json")
-        body["data"] = body["data"][: int(query.get("limit", 10))]  # Sunra's default page is 10
-        return httpx.Response(200, json=body)
-    if url.host == "api.sunra.ai" and url.path.startswith("/v1/pricing/model/"):
-        card = url.path.removeprefix("/v1/pricing/model/").replace("/endpoint/", "/")
-        cards = canned("sunra_price_cards.json")
-        return httpx.Response(200, json=cards[card]) if card in cards else missing(url)
-    if (url.host, url.path) == ("api.openai.com", "/v1/models"):
-        if request.headers.get("authorization") != f"Bearer {OPENAI_KEY}":
-            return httpx.Response(401, json={"error": {"message": "Missing bearer authentication"}})
-        return httpx.Response(200, json=canned("openai_models.json"))
-    if (url.host, url.path) == ("ai-box.lan", "/v1/models"):
-        return httpx.Response(200, json=canned("own_server_models.json"))
-    return missing(url)
-
-
-def missing(url: httpx.URL) -> httpx.Response:
-    return httpx.Response(404, json={"error": f"Cannot GET {url.path}"})
 
 
 @pytest.fixture

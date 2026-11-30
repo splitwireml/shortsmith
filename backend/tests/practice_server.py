@@ -7,7 +7,10 @@ Runs on 127.0.0.1:8484 (or $PRACTICE_PORT, when the owner's app holds
 key, practice mode on, and every text agent (planner, reviewer, analyst,
 helper) replaced by the scripted fakes in this folder — so a whole UI
 walkthrough, help “ask” and recipe suggestion included, never makes a
-real call. It never touches the owner's `.env`, `credentials.json` or `data/`.
+real call. The model lists behind Settings → AI models are answered from
+the canned catalogues in tests/catalog (catalog_fake.py), with your own
+server's list failing. It never touches the owner's `.env`,
+`credentials.json` or `data/`.
 Temporary files, including saved test keys, are left in the temp folder it prints, for
 inspection after it stops.
 The update checker talks only to a throwaway local git remote in that folder.
@@ -126,8 +129,12 @@ def create_practice_app():
     from app.config import Config
     from app.db import get_settings
     from app.main import create_app
+    from catalog_fake import answer_lists_offline, practice_catalogues
 
     _stub_youtube()
+    # Model lists come from the canned catalogues the tests use, never the
+    # network; your own server's list fails here (docs/15, decision 31).
+    answer_lists_offline(practice_catalogues)
 
     data_dir = Path(tempfile.mkdtemp(prefix="shortsmith-practice-"))
     repo_dir = _practice_repo(data_dir)

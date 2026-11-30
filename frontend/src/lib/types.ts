@@ -1,6 +1,8 @@
 // Shapes that come back from the server. The backend table classes
 // are the source of truth; these mirror them for the browser.
 
+import type { ModelPrice, Rates, Slot } from './modelPicker';
+
 export type ApprovalMode = 'manual' | 'auto';
 export type Visibility = 'private' | 'unlisted' | 'public';
 export type VideoStatus =
@@ -122,6 +124,11 @@ export interface Settings {
 	reviewer_provider: string;
 	analyst_provider: string;
 	helper_provider: string;
+	// The price store (docs/15): a price for every model picked from a list.
+	model_prices: Record<string, ModelPrice>;
+	// Read-only, for the closed picker rows: each slot's friendly name and
+	// price (backend api/settings.py, decision 29).
+	chosen: Record<Slot, { name: string; price_text: string; rates: Rates | null }>;
 }
 
 export interface UpdateInfo {

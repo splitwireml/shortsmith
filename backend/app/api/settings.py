@@ -11,6 +11,9 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_vali
 from sqlmodel import Session
 
 from app import costs
+from app.catalog import google as google_catalog
+from app.catalog import openai as openai_catalog
+from app.catalog.rows import words
 from app.db import get_session, get_settings
 from app.models import Settings
 
@@ -94,13 +97,60 @@ class SettingsUpdate(BaseModel):
     model_prices: dict[Annotated[str, StringConstraints(min_length=1)], ModelPrice] | None = None
 
 
+_SLOTS = (*_MEDIA_KINDS, *_ROLES)
+_KIND = {"video": "video", "image": "image", "voice": "speech"}  # the wording steps: text
+
+
+def _chosen(settings: Settings) -> dict:
+    """What the closed picker rows show, per slot: {name, price_text, rates}
+    (docs/15, Manager decisions 29 and 36). The price is the one the ledger
+    uses: when the model is in the hand-checked table, its price (in the
+    built-in row's form where there is one, as with Google's clips), and a
+    price-store entry for the same id does not change it; otherwise the
+    entry's rates and text. The name comes from the entry, else the built-in
+    row, else the id. Read-only, never saved."""
+    chosen = {}
+    for slot in _SLOTS:
+        provider = getattr(settings, f"{slot}_provider")
+        model = getattr(settings, f"{slot}_model")
+        entry = settings.model_prices.get(model) or {}
+        kind = _KIND.get(slot, "text")
+        if provider == "google":
+            built_ins = google_catalog.rows(kind)
+        elif provider == "openai":
+            built_ins = openai_catalog.table(kind)
+        else:
+            built_ins = []
+        built_in = next((row for row in built_ins if row["id"] == model), None) or {}
+        if model in costs.PRICES:
+            rates = built_in.get("rates") or costs.PRICES[model]
+            price_text = built_in.get("price_text") or words(rates)
+        else:
+            rates = entry.get("rates") or built_in.get("rates")
+            price_text = (
+                entry.get("price_text")
+                or built_in.get("price_text")
+                or (words(rates) if rates else "")
+            )
+        chosen[slot] = {
+            "name": entry.get("name") or built_in.get("name") or model,
+            "price_text": price_text,
+            "rates": rates,
+        }
+    return chosen
+
+
+def _answer(settings: Settings) -> dict:
+    return {**settings.model_dump(mode="json"), "chosen": _chosen(settings)}
+
+
 @router.get("/settings")
-def read_settings(session: Session = Depends(get_session)) -> Settings:
-    return get_settings(session)
+def read_settings(session: Session = Depends(get_session)) -> dict:
+    return _answer(get_settings(session))
 
 
 @router.put("/settings")
-def update_settings(body: SettingsUpdate, session: Session = Depends(get_session)) -> Settings:
+def update_settings(body: SettingsUpdate, session: Session = Depends(get_session)) -> dict:
     # A null means "leave it alone"; nothing here can be emptied.
     data = body.model_dump(exclude_unset=True, exclude_none=True, exclude={"model_prices"})
     settings = get_settings(session)
@@ -128,20 +178,20 @@ def update_settings(body: SettingsUpdate, session: Session = Depends(get_session
                 raise HTTPException(
                     422,
                     "OpenRouter needs the maker in front of the model name, such as "
-                    f"“google/gemini-4-hydrogen”. Check “{model}” under Advanced settings.",
+                    f"“google/gemini-4-hydrogen”. Check “{model}” under AI models.",
                 )
         elif slot in _ROLES and provider == "google" and "/" in model:
             # The google/... twins are priced for OpenRouter; Google itself would refuse them.
             raise HTTPException(
                 422,
                 f"“{model}” is an OpenRouter name; Google takes the name without the maker "
-                "in front, so check it under Advanced settings.",
+                "in front, so check it under AI models.",
             )
         elif not costs.can_price(slot, costs.rates_for(model, prices) or {}):
             raise HTTPException(
                 422,
                 f"Shortsmith has no {_WHAT_IT_MAKES.get(slot, 'text')} price for “{model}”. "
-                "Pick the model from the list under Advanced settings.",
+                "Pick the model from the list under AI models.",
             )
     if new_prices:
         settings.model_prices = prices
@@ -150,4 +200,4 @@ def update_settings(body: SettingsUpdate, session: Session = Depends(get_session
     session.add(settings)
     session.commit()
     session.refresh(settings)
-    return settings
+    return _answer(settings)

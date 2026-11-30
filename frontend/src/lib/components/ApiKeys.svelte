@@ -15,8 +15,11 @@
 	] as const;
 	const keyFields = [...rows.map((row) => row.name), 'openai_compatible'] as const;
 	let status = $state.raw<KeyStatus | null>(null);
-	let { keys = $bindable(), address = $bindable() }: {
+	// onstatus hands each fresh answer back to the page, so the model
+	// picker's "not set up" tags clear as soon as a key is saved here.
+	let { keys = $bindable(), address = $bindable(), onstatus }: {
 		keys: Record<(typeof keyFields)[number], string>; address: string | null;
+		onstatus?: (status: KeyStatus) => void;
 	} = $props();
 	let loading = $state(true);
 	let saving = $state(false);
@@ -40,6 +43,7 @@
 		error = '';
 		try {
 			status = await api.get<KeyStatus>('/settings/keys');
+			onstatus?.(status);
 		} catch (caught) {
 			error = caught instanceof Error ? caught.message : 'API keys could not be loaded.';
 		} finally {
@@ -56,6 +60,7 @@
 		const payload = changed;
 		try {
 			status = await api.put<KeyStatus>('/settings/keys', payload);
+			onstatus?.(status);
 			for (const name of keyFields) keys[name] = '';
 			if (address === payload.openai_compatible_base_url) address = null;
 			saved = true;

@@ -11,8 +11,9 @@ a local folder for media. Requirement IDs (P1, V2, C3…) refer to `docs/01-prod
 | Language / tooling | Python 3.13, `uv` | Pin 3.13 in `pyproject.toml` (3.14 wheels are not universal yet). |
 | API | FastAPI + uvicorn | — |
 | Data | SQLite through SQLModel | Table classes double as API schemas. `create_all` at start-up; `db.init_db` adds the few columns added since v1. |
-| Text agents | **Pydantic AI** | Planner, reviewer, analyst, helper, each on Google or OpenRouter. Typed outputs, built-in usage numbers, offline test models. |
-| Video, image + voice generation | **google-genai**, only inside `media.py` and `voice.py`; OpenRouter, Sunra and OpenAI-compatible servers over plain `httpx`, only inside `providers/` | Pydantic AI does not generate video. Two files own the SDK; one folder owns the other providers. |
+| Text agents | **Pydantic AI** | Planner, reviewer, analyst, helper, each on Google, OpenRouter, Sunra, OpenAI or your own server (the reviewer on Google or OpenRouter only; docs/15-model-picker.md). Typed outputs, built-in usage numbers, offline test models. |
+| Video, image + voice generation | **google-genai**, only inside `media.py` and `voice.py`; OpenRouter, Sunra, OpenAI and your own server over plain `httpx`, only inside `providers/` | Pydantic AI does not generate video. Two files own the SDK; one folder owns the other providers. |
+| Model lists | plain `httpx` inside `catalog/` | Each provider's own list, fetched by the server for the Settings picker (docs/15). Free GETs, cached an hour; the page never calls a provider. |
 | Stitching | `ffmpeg` via `subprocess` | Already on the machine. |
 | YouTube | `google-api-python-client`, `google-auth-oauthlib`, only inside `youtube.py` | — |
 | Background work | A video worker and an update watcher started in FastAPI's lifespan | No Celery, no APScheduler. Video state lives in the database, so a laptop that sleeps simply resumes. |
@@ -20,7 +21,8 @@ a local folder for media. Requirement IDs (P1, V2, C3…) refer to `docs/01-prod
 
 The rule on SDKs: `agents/` is the only place that imports `pydantic_ai`; `media.py` and
 `voice.py` the only places that import `google.genai`; `providers/` owns the other media HTTP
-calls (OpenRouter, Sunra, OpenAI-compatible; docs/08-providers.md); `youtube.py` the only place
+calls (OpenRouter, Sunra, OpenAI, your own server; docs/08-providers.md, docs/15-model-picker.md);
+`catalog/` owns the model-list GETs behind the picker; `youtube.py` the only place
 that imports Google API clients. Everything else is plain Python and is testable without a network.
 
 ## Layout
@@ -42,12 +44,17 @@ backend/
     media.py           generate_clip(), generate_image() — real and practice versions, any provider
     voice.py           create_voice(), delete_voice(), speak() — designed voices and speech, real and practice
     practice.py        The free stand-ins: coloured clip and picture, a tone for speech (ffmpeg)
-    providers/         Media from other providers over httpx (docs/08-providers.md)
+    providers/         Media from other providers over httpx (docs/08-providers.md, docs/15)
       __init__.py      MediaResult, PaidButNotDelivered, client() (real or dry run), plain errors
       openrouter.py    clip(), image(), speech()
       sunra.py         clip(), image(), speech() — uploads pictures first
-      openai_compat.py image(), speech() — any OpenAI-compatible server, no video
+      openai_compat.py image(), speech() — OpenAI itself and any OpenAI-compatible server, no video
       dry_run.py       The fake each practice request is answered by
+    catalog/           Model lists for the picker (docs/15-model-picker.md, "Model lists")
+      __init__.py      list_models() and the per-app hour cache; a failure answers with a problem
+      rows.py          The one row shape every list returns, and the shared price words
+      google.py openai.py  Built-in tables (no price API to read); OpenAI's own list adds ids with a key
+      openrouter.py sunra.py own_server.py  One plain reader per provider's live list
     assets.py          Making asset aspects; what counts as usable in each mode
     stitch.py          ffmpeg: join clips into one 1080×1920 MP4, mix_voice() a voice-over over one clip
     youtube.py         connect(), status(), upload(), fetch_stats()
@@ -57,11 +64,11 @@ backend/
     retention.py       Clean-up by age and by size
     help_articles.json Help content (served to the UI, and the grounding for "ask")
     agents/
-      base.py          build_model(role) on Google or OpenRouter, run_agent() — the one path that records cost
+      base.py          build_model(role) on any of the five providers, run_agent() — the one path that records cost
       planner.py  reviewer.py  analyst.py  helper.py
       brief.py         What the planner is shown: the recipe brief, clip lengths and count
     api/
-      pipelines.py assets.py videos.py media.py costs.py insights.py settings.py keys.py status.py system.py youtube.py help.py
+      pipelines.py assets.py videos.py media.py costs.py insights.py settings.py keys.py status.py system.py youtube.py help.py catalog.py
   tests/
 frontend/              SvelteKit app (see "Frontend")
 data/                  Created at runtime, git-ignored: app.db, media/, youtube_token.json
@@ -76,13 +83,17 @@ All tables have `id` (int, primary key) and `created_at`.
   `retention_days=14`, `max_storage_gb=5`, `practice_mode=True`, `onboarding_done=False`, `auto_update=False`,
   and per wording role a provider, model and effort: `planner_provider/model/effort`,
   `reviewer_provider/model/effort`, `analyst_provider/model/effort`,
-  `helper_provider/model/effort` (provider `google|openrouter`, default `google`;
-  docs/14-agents-on-openrouter.md), `video_model`,
+  `helper_provider/model/effort` (provider `google|openrouter|sunra|openai|openai_compatible`,
+  the reviewer `google|openrouter` only, default `google`; docs/14, docs/15), `video_model`,
   `image_model`, `voice_model` (defaults below), and who makes the media:
   `video_provider` (`google|openrouter|sunra`), `image_provider` and `voice_provider`
-  (`google|openrouter|sunra|openai`), all `google` by default; the model fields hold that
+  (all five), all `google` by default; the model fields hold that
   provider's id. `narrator_voice="Kore"` is the preset voice that speaks narration while
   voices are not Google's. Characters and settings work only while all three are `google`.
+  `model_prices` (JSON, default `{}`) is the price store: `{model_id: {rates, name,
+  price_text, source}}` for every model picked from a provider's list or priced by hand, a
+  snapshot from when it was picked. `costs.PRICES` wins over it; a model in neither cannot
+  be saved (OpenRouter wording steps excepted: their answers carry their cost).
 - **Pipeline**: `name, niche, objective, audience, region_notes, genre, art_style,
   target_seconds, video_resolution="1080p", clip_seconds=15 (3-15), clip_buffer_pct=10 (0-20,
   each clip may be that % shorter or longer), keyframes=True ("Smooth scenes": a start and end
@@ -116,11 +127,12 @@ All tables have `id` (int, primary key) and `created_at`.
 | analyst | `gemini-4-hydrogen` | medium |
 | helper (help "ask", recipe suggestion) | `gemini-4-hydrogen` | low |
 | video | `gemini-omni-1.2-flash` (size per recipe, default 1080p; 9:16) | — |
-| thumbnail | `gemini-nano-banana-2.1` (the current Nano Banana 2 line; half the price of 2.0). `gemini-3-pro-image` = Nano Banana Pro, selectable in Advanced settings | — |
+| thumbnail | `gemini-nano-banana-2.1` (the current Nano Banana 2 line; half the price of 2.0). `gemini-3-pro-image` = Nano Banana Pro, selectable under Settings → AI models | — |
 | voice | `gemini-3.8-flash-tts` (designed voices and speech) | — |
 
-On OpenRouter a wording role starts with the same model under OpenRouter's name
-(`google/gemini-4-hydrogen`, `google/gemini-4-argon`) and takes any OpenRouter id, maker first.
+Every other model is chosen in Settings → AI models from its provider's own list, with
+its price (docs/15-model-picker.md); on OpenRouter a wording role takes any OpenRouter id,
+maker first.
 
 All six ids were confirmed on the owner's API key with a free metadata call. Exact call shapes, effort
 parameter names, prices and limits are in `docs/research.md` — that file wins over anyone's
@@ -179,13 +191,19 @@ analyst means a snapshot at 72 h or later.
 Every agent is one file: an output model, a short instruction string, and one async function.
 All of them go through `agents.base.run_agent(agent, prompt, *, stage, session, config, reason,
 video=None, pipeline=None)`, which runs the agent and writes the CostEvent from the run's usage numbers.
-`build_model` runs each role where Settings says: Google's `GoogleModel`, or Pydantic AI's
-`OpenRouterModel` for a role on OpenRouter. With no OpenRouter key that role fails before any
-request, even in practice mode. Effort goes out as Pydantic AI's shared `thinking` setting on both.
+`build_model` runs each role where Settings says (docs/15): Google's `GoogleModel`, Pydantic AI's
+`OpenRouterModel` on OpenRouter, `OpenAIResponsesModel` on OpenAI (always at OpenAI's own
+address, whatever `OPENAI_BASE_URL` says), and `OpenAIChatModel` over an OpenAI-compatible
+connection on Sunra and your own server. With no key for its provider — or, for your own
+server, no address (its key is optional, sent only when it has one) — that role fails before
+any request, even in practice mode. Effort goes out as
+Pydantic AI's shared `thinking` setting, except on Sunra and your own server, where it is not
+sent (a server may reject it) and the row reads "Effort: set by the server".
 A Google run is priced from the price table. An OpenRouter run is recorded at OpenRouter's own
 cost: the sum of `usage.cost` over every answer in the run (a retry is a second answer). If an
 answer carries none, the run is priced from the table when its id is listed, else recorded at the
-flat text reserve with "estimated" in the reason.
+flat text reserve with "estimated" in the reason. OpenAI, Sunra and your-server runs are priced
+tokens × the model's rates (the table, then the price store).
 No agent has tools, memory or multi-turn history. Each is a single call with a small,
 purpose-built prompt:
 
@@ -263,8 +281,12 @@ No interface class — there is one implementation.
 
 ## Costs (`costs.py`)
 
-- `PRICES`: one dict, model id → rates, copied from `docs/research.md` with the date. This is
-  the only place prices live. We do not use Pydantic AI's built-in cost figure: it does not
+- `PRICES`: one dict, model id → rates, copied from `docs/research.md` with the date: the
+  hand-checked prices. Any other model is priced from the price store,
+  `Settings.model_prices`, filled when it is picked from a provider's list (docs/15):
+  `rates_for(model, model_prices)` reads `PRICES` first (it never understates), then the
+  store. Clips priced `per_second_by_resolution` fall back to `per_second`, then the dearest
+  listed size. We do not use Pydantic AI's built-in cost figure: it does not
   know the video model. Use Argon's post-2026-12-01 rate ($4 / $20) from day one.
 - `record(session, *, stage, model, reason, input_tokens=0, output_tokens=0, units=0,
   unit_kind="tokens", video=None, pipeline=None, cost_usd=None) -> CostEvent`. A given
@@ -281,7 +303,8 @@ JSON, prefix `/api`. Table models are returned directly unless noted.
 
 ```
 GET  /status                         {checks:[{name, ok, message}], onboarding_done, practice_mode}
-GET  /settings        PUT /settings
+GET  /settings        PUT /settings  → the row plus read-only chosen:{slot:{name,price_text,rates}} for the closed picker rows (docs/15)
+GET  /models?provider=&kind=[&refresh=1]  {models, fetched_at, source, problem} — one provider's list for the picker
 GET  /settings/keys   PUT /settings/keys     → key presence and OpenAI server address only
 GET  /updates                       last update check and server start time
 POST /updates/check                 fresh check, same shape as GET /updates
@@ -319,6 +342,10 @@ Routes: `/` home (system check, "Needs you" inbox, what is in progress, this mon
 `/setup` (the guide). The help drawer lives in the root layout.
 
 - `src/lib/api.ts` — one typed `fetch` wrapper; all server access goes through it.
+- `src/lib/modelPicker.ts` — the Settings picker as plain functions (filter, maker counts,
+  sort, price words, a pick or confirmed price as a price-store entry; docs/15), rendered by
+  `components/ModelPicker.svelte` under each AI-models row. `lib/providers.ts` holds which
+  providers each slot allows.
 - `src/lib/help/search.ts` — plain token-overlap ranking over the articles; no library.
 - Components have three layers under `src/lib/components/`. `ui/` holds reusable atoms and
   molecules with plain props and snippets. It imports only other `ui/` components and pure

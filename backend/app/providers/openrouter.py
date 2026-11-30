@@ -90,7 +90,7 @@ async def clip(
     if size is None:
         raise RuntimeError(
             f"OpenRouter does not make {resolution} clips. Choose 720p or larger for this "
-            "recipe, or another video provider in Advanced settings."
+            "recipe, or another video provider under AI models."
         )
     body = {
         "model": model,

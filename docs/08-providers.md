@@ -1,5 +1,7 @@
 # Feature: other media providers (OpenRouter, Sunra, OpenAI-compatible)
 
+Choosing models is now the picker with live lists and prices, and OpenAI is its own provider: see `docs/15-model-picker.md`.
+
 Owner's request (2026-11-26): "compatibility with openrouter, sunra ai, openai compatible
 basically, for all media creations. However, when using openrouter/sunra as a content provider
 then the character usage is blocked, for now it's only for google. I have no keys yet so mock

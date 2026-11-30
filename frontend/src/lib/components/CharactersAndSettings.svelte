@@ -36,7 +36,7 @@
 	{#if blocked}
 		<Notice tone="warn">
 			<p>Characters and settings only work with Google for now.</p>
-			<a href="/settings?highlight=media-choices">Switch clips, pictures and voices back to Google in Advanced settings</a>
+			<a href="/settings?highlight=media-choices">Switch clips, pictures and voices back to Google under AI models</a>
 		</Notice>
 	{:else}
 		<p class="muted small">Optional. Videos can show these characters and places, and a character can narrate in their own voice.</p>

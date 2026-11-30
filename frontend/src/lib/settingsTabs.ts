@@ -7,7 +7,7 @@ export const settingsTabs: { id: SettingsTab; label: string }[] = [
 	{ id: 'youtube', label: 'YouTube' },
 	{ id: 'api-keys', label: 'API keys' },
 	{ id: 'storage', label: 'Storage' },
-	{ id: 'advanced', label: 'Advanced' },
+	{ id: 'advanced', label: 'AI models' },
 	{ id: 'app-updates', label: 'App updates' }
 ];
 
@@ -35,10 +35,10 @@ export function setupStep(value: string | null, remembered: number): number {
 }
 
 export const wordingRows = [
-	{ role: 'planner', label: 'Planning the video', hint: 'Writes the idea, title and scene-by-scene plan.' },
-	{ role: 'reviewer', label: 'Checking the finished video', hint: 'Watches the video, scores it and names any bad clip.' },
-	{ role: 'analyst', label: 'Learning from results', hint: 'Studies viewer numbers and writes short lessons.' },
-	{ role: 'helper', label: 'Help answers and filling in recipes', hint: 'Answers questions and fills in a recipe from one sentence.' }
+	{ role: 'planner', label: 'Planning the video', hint: 'Writes the plan and every scene.' },
+	{ role: 'reviewer', label: 'Checking the finished video', hint: 'Watches it and names bad clips.' },
+	{ role: 'analyst', label: 'Learning from results', hint: 'Turns viewer numbers into lessons.' },
+	{ role: 'helper', label: 'Help answers and recipes', hint: 'Answers questions, fills in recipes.' }
 ] as const;
 
 export const numberSettings = [

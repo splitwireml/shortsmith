@@ -20,7 +20,7 @@ from app.storage import Storage
 
 GOOGLE_ONLY = (
     "Characters and settings only work with Google for now. Switch clips, pictures and "
-    "voices back to Google in Advanced settings to make them."
+    "voices back to Google under AI models to make them."
 )
 
 

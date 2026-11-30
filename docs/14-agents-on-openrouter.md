@@ -1,5 +1,7 @@
 # Feature: the wording steps on OpenRouter too
 
+Wording steps now run on all five providers, chosen from each provider's own list with prices: see `docs/15-model-picker.md`.
+
 Owner (2026-11-30): "openrouter isn't only for the content but also the other agents too and
 right now this isn't setup, i'm very disappointed."
 

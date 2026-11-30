@@ -32,7 +32,7 @@ describe('settingsTabs', () => {
 			{ id: 'youtube', label: 'YouTube' },
 			{ id: 'api-keys', label: 'API keys' },
 			{ id: 'storage', label: 'Storage' },
-			{ id: 'advanced', label: 'Advanced' },
+			{ id: 'advanced', label: 'AI models' },
 			{ id: 'app-updates', label: 'App updates' }
 		]);
 	});

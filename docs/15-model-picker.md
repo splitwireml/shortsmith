@@ -473,6 +473,86 @@ Reviews:
     `rows`, and one small file per provider. The M2 reviewer's finding 7, to fold it back into one
     file, is declined.
 
+M3, checked against `5d12580` (M1 and M2 on `main`):
+28. **Coder:** M3 started at 03:05, when Muse still showed 99% of its week used, with the reset
+    54 minutes away. The owner's order is agy, then Muse. So the tester starts at once, and the
+    coder is Muse (`wonder-full-max`) from that reset. If Muse cannot run by 04:15, the coder is
+    `opus-max`.
+29. **`chosen`:** GET and PUT `/settings` both return the Settings fields plus `chosen`, which has
+    one entry per slot: `video`, `image`, `voice`, `planner`, `reviewer`, `analyst` and `helper`.
+    Each entry is `{name, price_text}`. It comes from, in order:
+    - `model_prices[model]`;
+    - the built-in rows for that slot's provider and kind (`catalog.google.rows`,
+      `catalog.openai.table`; voice is `speech`, the wording steps are `text`);
+    - `{name: <the model id>, price_text: ""}`.
+
+    Amended at 03:16 so the closed rows can split amount and unit as the mockup does. Each entry is
+    `{name, price_text, rates}`:
+    - `rates`, taken from the first of these that has them:
+      - the entry's rates;
+      - the built-in row's rates, so Google's clips give `per_second_by_resolution` rather than
+        Omni's token rates;
+      - `costs.rates_for(model, model_prices)`, for example an OpenRouter twin;
+      - otherwise null.
+    - `name` is the entry's name, else the built-in row's name, else the id.
+    - `price_text` is the entry's text, else the built-in row's text, else the server's wording of
+      `rates`, else "".
+    - The closed row runs `priceWords` on `rates` and falls back to `price_text`.
+30. **`lib/modelPicker.ts` rules**, pinned by vitest:
+    - Search: every word of the query, ignoring case, must appear in the row's id, name, maker or
+      maker name.
+    - "Show only": a row must have every chip that is on.
+    - Maker counts are taken after search and chips. "All makers" comes first with the total, then
+      the makers by count (ties by name).
+    - Sorting; ties go by name, then id:
+      - Cheapest first: by the highest rate the row lists, including by-resolution figures. Confirm
+        rows go last.
+      - Newest first: by `created`, with no date last.
+      - Name A to Z.
+    - Price wording uses `rates` and gives two parts (the amount, then the unit), as in the plan's
+      examples.
+      - A rate by resolution shows its lowest to highest.
+      - Speech priced per second shows per minute (×60). Speech priced in tokens shows per 1M
+        tokens, so the page needs no token-rate constant.
+      - All rates 0 reads "Free".
+      - A confirm row shows its `price_text`, or "Price not listed" when there is none. A Sunra
+        range is labelled "Sunra's range".
+    - Confirm to entry:
+      - `per_1m_tokens` takes two numbers, in and out.
+      - `per_image` gives `per_image`, and `per_second` gives `per_second`.
+      - `per_minute` gives `per_second` = x/60.
+      - The entry's `source` is `you`. A pick from the list copies the row's `rates`, `name` and
+        `price_text`, with `source` `list`.
+31. **Practice-server switch:** the practice server answers every list from
+    `backend/tests/catalog/` through the same fake the tests use, kept in one place. Your own
+    server's list fails there (walk step 5). The network is never used.
+32. Decision 26 (when "Vertical 9:16" starts on) is part of M3.
+33. The M3 tester's choices, accepted:
+    - A confirmed entry's `price_text` is Shortsmith's wording of the confirmed figure, so the
+      closed row shows the number used for planning.
+    - The name sort ignores case.
+    - "Sunra's range" labels a Sunra confirm row whose text has two or more dollar figures.
+    - A span uses an en dash.
+    - `startChips('reviewer')` is `['watches_video']`, and the component locks that chip.
+34. The provider pills are a native radio group, not `ui/PillGroup`, because a pill must show
+    "not set up" beside its name (the coder's call, accepted).
+35. The tab is now called "AI models", so every message that still points users to "Advanced
+    settings" changes to "AI models". That covers `assets.py`, `providers/openrouter.py`, the link
+    in `CharactersAndSettings` and two help articles, and is done in M3's fix round.
+36. M3 review finding 1: the closed row shows the price the ledger uses.
+    - When the model is in `PRICES`, `chosen` shows `PRICES`' price, in the built-in row's form
+      where there is one, as with Google's clips. An entry for the same id does not change it.
+    - Otherwise `chosen` shows the entry's rates and text.
+    - The name still comes from the entry, else the built-in row, else the id.
+    - This replaces the order for rates and `price_text` in decision 29.
+37. M3 review finding 10 is declined. The practice fake fails your own server's list by its host,
+    and putting OpenRouter's address in as your own server on the practice server is not a real
+    case. Practice switches stay out of the product code.
+38. `ModelPicker.svelte` is 727 lines: 224 of script, 215 of markup and 286 of scoped style. The
+    rows (`ModelOption`) and the confirm box (`ConfirmPrice`) are their own files, and the logic is
+    in `modelPicker.ts`. A further split would not make it simpler, and the reviewer did not raise
+    it. Accepted.
+
 ## Done
 
 - **M1** (2026-11-30, commit "M1: OpenAI on its own, your own server, a price for every model"):
@@ -487,3 +567,12 @@ Reviews:
   `backend/tests/catalog/`. Built in the worktree beside M1, rebased on M1 with the decision-4 lines
   taken from M1. Coder agy (quota out after 8 min), then `opus-max`. Gate: 286 passed; no frontend
   change.
+- **M3** (2026-11-30, commit "M3: the model picker and the AI models tab"): the "AI models" tab
+  (id still `advanced`) with one inline picker per slot, built to the mockups. It has provider pills
+  (with "not set up"), search, sort, "Show only" chips, a makers list (a select under 700 px), price
+  wording and confirm boxes, "Use an exact model id", and the keyboard listbox. `chosen` is on
+  `/settings` (decisions 29 and 36). The practice server answers the lists from the canned files
+  (`tests/catalog_fake.py`). Help (AI models, other providers, API keys), `docs/02`, `docs/08`,
+  `docs/14` and the README are updated. The coder was Muse (`wonder-full-max`) from its 04:00
+  reset. The reviewer's walk on 8486 passed all seven steps. Gate: 293 passed, `pnpm check` 0
+  errors, vitest 208, build done. Restart the app.

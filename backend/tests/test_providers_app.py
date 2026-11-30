@@ -38,7 +38,7 @@ from test_providers import (
 from test_voiceover import NO_TALK, loudest_db, stream_seconds
 
 BLOCKED = ("Characters and settings only work with Google for now. Switch clips, pictures and "
-           "voices back to Google in Advanced settings to make them.")
+           "voices back to Google under AI models to make them.")
 MODELS = {  # the defaults the settings page fills in per provider
     "openrouter": GOOGLE_IDS, "sunra": GOOGLE_IDS, "openai": OPENAI_IDS,
     "google": {"video_model": "gemini-omni-1.2-flash", "image_model": "gemini-nano-banana-2.1",
