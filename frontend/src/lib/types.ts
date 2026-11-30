@@ -39,6 +39,11 @@ export interface PipelineInput {
 	voice_style: VoiceStyle;
 	narrator_name: string;
 	narrator_voice_prompt: string;
+	match_look: boolean;
+	look_setting_words: string;
+	look_cast_words: string;
+	look_setting_key: string | null;
+	look_cast_key: string | null;
 }
 
 // Who speaks in a recipe's videos; "legacy" is how videos spoke before.

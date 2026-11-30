@@ -70,7 +70,12 @@ function recipe(id: number, name: string): Pipeline {
 		keyframes: false,
 		voice_style: 'legacy',
 		narrator_name: '',
-		narrator_voice_prompt: ''
+		narrator_voice_prompt: '',
+		match_look: false,
+		look_setting_words: '',
+		look_cast_words: '',
+		look_setting_key: null,
+		look_cast_key: null
 	};
 }
 

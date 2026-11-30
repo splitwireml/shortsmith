@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import helpArticles from '../../../backend/app/help_articles.json';
-import { firstInvalidStep, recipeSteps, stepForField, stepSummaries } from './recipeSteps';
+import { blankRecipe, firstInvalidStep, recipeInput, recipeSteps, stepForField, stepSummaries } from './recipeSteps';
 import type { RecipeStep } from './recipeSteps';
-import type { PipelineInput } from './types';
+import type { Pipeline, PipelineInput } from './types';
 import { withVoiceStyle } from './voiceStyle';
 
 // The contract for lib/recipeSteps.ts (the steps of the recipe form, held in ?step=).
@@ -165,6 +165,55 @@ describe('firstInvalidStep', () => {
 			expect(firstInvalidStep(picked(preset))).toBeNull();
 		}
 	);
+});
+
+// The five look-picture fields (docs/16-look-pictures.md). recipeInput lists fields one
+// by one, so a field it forgets is dropped on every edit and pause.
+const LOOK_FIELDS = [
+	'match_look',
+	'look_setting_words',
+	'look_cast_words',
+	'look_setting_key',
+	'look_cast_key'
+] as const;
+
+describe('look pictures on the recipe', () => {
+	const saved = (look: Partial<Pipeline>): Pipeline => ({
+		...animals(),
+		id: 7,
+		created_at: '2026-11-30 09:00:00',
+		active: true,
+		last_run_at: null,
+		...look
+	}) as Pipeline;
+
+	// Switched off with pictures, so a field reset to its new-recipe default shows up.
+	const MADE = {
+		match_look: false,
+		look_setting_words: 'cosy forests, small villages',
+		look_cast_words: 'different ages, a few animals',
+		look_setting_key: `looks/${'a'.repeat(32)}.png`,
+		look_cast_key: `looks/${'b'.repeat(32)}-practice.png`
+	};
+	const NONE = {
+		match_look: true,
+		look_setting_words: '',
+		look_cast_words: '',
+		look_setting_key: null,
+		look_cast_key: null
+	};
+
+	it.each([
+		['made and switched off', MADE],
+		['none yet', NONE]
+	])('recipeInput keeps the five fields (%s)', (_, look) => {
+		const input = recipeInput(saved(look));
+		for (const field of LOOK_FIELDS) expect(input[field], field).toEqual(look[field]);
+	});
+
+	it('starts a blank recipe matching its pictures, with no words and no pictures', () => {
+		expect(blankRecipe()).toMatchObject(NONE);
+	});
 });
 
 describe('stepSummaries', () => {

@@ -17,8 +17,9 @@
 	import Notice from './ui/Notice.svelte';
 	import Stepper from './ui/Stepper.svelte';
 
-	let { value = $bindable(), mode, busy = false, cancelHref, onSubmit }: {
+	let { value = $bindable(), mode, busy = false, cancelHref, pipelineId = null, onSubmit }: {
 		value: PipelineInput; mode: RecipeMode; busy?: boolean; cancelHref: string;
+		pipelineId?: number | null;
 		onSubmit: (value: PipelineInput) => void;
 	} = $props();
 
@@ -32,8 +33,21 @@
 	let suggestNotice = $state('');
 	let invalid = $state<ReturnType<typeof firstInvalidStep>>(null);
 	let panel = $state<HTMLDivElement>();
+	// Look pictures made in this visit, kept here so changing steps keeps them.
+	// A preset or a suggestion replaces the form but not this visit's pictures
+	// or spend: every version stays clickable until the page is left.
+	let lookVersions = $state<{ setting: string[]; cast: string[] }>({ setting: [], cast: [] });
+	let lookSpend = $state({ count: 0, usd: 0 });
+	// A make in flight, per card. Saving and changing steps wait for it, so a
+	// finished picture is never left out of the recipe or made twice.
+	let lookBusy = $state<{ setting: 'make' | 'change' | null; cast: 'make' | 'change' | null }>(
+		{ setting: null, cast: null });
 
-	const locked = $derived(busy || suggesting);
+	function noteLookMade(costUsd: number) {
+		lookSpend = { count: lookSpend.count + 1, usd: lookSpend.usd + costUsd };
+	}
+
+	const locked = $derived(busy || suggesting || lookBusy.setting !== null || lookBusy.cast !== null);
 	const steps = $derived(recipeSteps(mode));
 	const requested = $derived(page.url.searchParams.get('step') ?? stepForField(page.url.searchParams.get('highlight') ?? ''));
 	const index = $derived(Math.max(0, steps.findIndex(({ id }) => id === requested)));
@@ -131,7 +145,7 @@
 					<StepStart {presets} {chosen} {value} bind:description busy={locked} {suggesting}
 						{presetsError} {suggestError} {suggestNotice} onPick={pickPreset} onSuggest={() => void suggest()} />
 				{:else if step.id === 'idea'}<StepIdea bind:value />
-				{:else if step.id === 'look'}<StepLook bind:value />
+				{:else if step.id === 'look'}<StepLook bind:value {pipelineId} bind:lookVersions {lookSpend} bind:lookBusy onLookMade={noteLookMade} />
 				{:else if step.id === 'length'}<StepLength bind:value />
 				{:else}<StepSchedule bind:value />{/if}
 			</fieldset>

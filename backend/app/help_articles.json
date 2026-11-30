@@ -445,5 +445,13 @@
 		"pages": ["/pipelines/new", "/pipelines/[id]/edit", "/pipelines/[id]", "/videos/[id]", "/costs"],
 		"keywords": ["frame", "first frame", "last frame", "smooth", "transition", "jump", "keyframe"],
 		"show_me": { "href": "/pipelines/new", "highlight": "field-keyframes" }
+	},
+	{
+		"id": "look-pictures",
+		"title": "Look pictures",
+		"body": "In Look and sound you can make two sample pictures for a recipe: one example place with no people, and one sheet of six example characters. Say what kind of places, and how the characters should vary, then press Make. Each make uses the picture model chosen under AI models in Settings and costs what the price beside the button says: a few cents a picture with practice mode off, and free in practice mode. “Change something” makes a new version from the picture you have, and every version stays below it so you can go back to one you liked; the one marked In use is saved with the recipe. While “Videos match these pictures” is on, every new video's thumbnail and scene pictures are drawn to match them, so the channel keeps one look. Turn it off and videos are made from the words alone, as before. Money spent on them is listed as “Look pictures” on the Money spent page. A practice picture must be made again with practice mode off before real videos can match it.",
+		"pages": ["/pipelines/new", "/pipelines/[id]/edit", "/pipelines/[id]", "/costs"],
+		"keywords": ["look", "style", "picture", "characters", "grid", "places", "consistent", "match"],
+		"show_me": { "href": "/pipelines/new", "highlight": "field-art-style" }
 	}
 ]

@@ -363,5 +363,56 @@ Contract check against the code (manager t12d, 2026-11-30), before any worker st
     - The reviewer re-checked the fixes: all done, approved. Gate: 306 passed.
     - Not fixed here: the paid-but-not-delivered gap is older than this plan, and the thumbnail,
       frame and asset picture calls still have it. It is left as is.
+13. **L2 review log** (fresh Codex `sol62-xhigh`; Muse `wonder-full-max` coder, no limit hit).
+    - The walk on 8486 passed all six paths. It used a scratch build, headless Chrome over CDP,
+      and an intercepted request for the error path.
+    - The review had 7 findings.
+      - Accepted:
+        - Findings 1 and 3: the price reloads on mount, when the practice switch changes and on
+          window focus. Make and Change wait for a loaded price.
+        - Finding 2: Save and the steps wait while a make runs.
+        - Finding 4: the AI models link opens a new tab.
+        - Finding 6: the price is shown by Change too.
+        - Finding 7: `withLooks` is dropped.
+      - Declined: finding 5. The cards and the recipe page already badge practice pictures, and
+        a Change on one in real mode gets the plain refusal with nothing spent.
+    - On the fix check, 4, 6 and 7 were done. The rest:
+      - 1: one window is left. The milliseconds while the sidebar's practice save is on its way
+        on localhost. I accept it, since any charge still lands in the ledger.
+      - 2, the "new problem": the whole step locks during a make, so the other card waits. That
+        was my stated choice, the simplest way to rule out a second make of the same picture.
+      - 3, a real new problem: my own wording ("Reload the page") could throw away an unsaved
+        recipe. I had the coder replace it with a "Try again" button. I checked that myself
+        over CDP: a failed price shows the sentence and the button, and Try again brings the
+        price back. There was no second review round.
 
 ## Done
+
+- Built on 2026-11-30 by manager t12d. L1 (backend) is commit 9b96712 and L2 (frontend) is the
+  commit that adds this note. No paid or real call was made.
+- **Backend:** the five recipe fields, `POST /api/looks`, `GET /api/looks/price` and
+  `Stage.look`. With the switch on, the look pictures are references on thumbnails, frames and
+  character and setting pictures. With it off, which is how every old recipe reads, the calls
+  are exactly as before. Tests pin that.
+- **Frontend:** the two cards in Look and sound (make, change, versions, price, running total),
+  the switch, a "Look pictures" fact with the two pictures on the recipe page, the stage label
+  and the help article.
+- **Gates:** backend 306 passed. Frontend: svelte-check 0 errors and 0 warnings, vitest 219,
+  build done.
+- **Workers:**
+  - Testers: Opus xhigh.
+  - Coders: Muse `wonder-full-max`, with no limit hit.
+  - Reviewers: fresh Codex `sol62-xhigh`. Esc closed the hooks dialog, and the footer showed
+    GPT-6.2-Sol xhigh.
+  - Contract first held: no tester's case needed changing. The only test edits were the new
+    fields in two old fixtures.
+- **Reviews:** the L2 walk passed all six paths. Each review and its fix-check verdict is
+  logged in decisions 12 and 13.
+- **Left as is:**
+  - A picture paid for but never delivered is recorded for look pictures only.
+  - Two makes can race for the last cents of the budget.
+  - The practice switch's save leaves a moment while it is on its way.
+- **Unproven:** no real look picture was made, so no one has seen whether a real model draws the
+  2 × 3 character sheet as a grid.
+- **Restart the app.** The owner's app on 8484 already serves the new pages. Until the backend
+  restarts, the Look step says the price could not be checked.

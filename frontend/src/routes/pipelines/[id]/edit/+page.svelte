@@ -78,7 +78,7 @@
 	{/if}
 	{#if value}
 		{#key loadedId}
-			<RecipeForm bind:value mode="edit" busy={saving} cancelHref={recipeHref} onSubmit={save} />
+			<RecipeForm bind:value mode="edit" busy={saving} cancelHref={recipeHref} pipelineId={Number(pipelineId) || null} onSubmit={save} />
 		{/key}
 	{/if}
 </div>

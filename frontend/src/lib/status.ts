@@ -54,7 +54,8 @@ const STAGE_LABELS: Record<string, string> = {
 	analytics: 'Learning from results',
 	help: 'Help answers',
 	assets: 'Characters and settings',
-	voice: 'Voice-over'
+	voice: 'Voice-over',
+	look: 'Look pictures'
 };
 
 export function stageLabel(stage: string): string {
@@ -73,5 +74,7 @@ export const STAGE_WHY: Record<string, string> = {
 	assets:
 		'Making the pictures and voices for characters and settings. A few cents each time you make one part, with practice mode off.',
 	voice:
-		'A character or the narrator speaking the narration over the clip. A few cents a line, with practice mode off.'
+		'A character or the narrator speaking the narration over the clip. A few cents a line, with practice mode off.',
+	look:
+		'Making a recipe’s sample places and characters pictures. A few cents a picture, with practice mode off.'
 };

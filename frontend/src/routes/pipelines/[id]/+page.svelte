@@ -13,6 +13,8 @@
 	import Money from '$lib/components/ui/Money.svelte';
 	import Notice from '$lib/components/ui/Notice.svelte';
 	import PageHeader from '$lib/components/ui/PageHeader.svelte';
+	import Thumb from '$lib/components/ui/Thumb.svelte';
+	import { isPracticeKey } from '$lib/assets';
 	import { fetchEstimate, type CostEstimate } from '$lib/estimate';
 	import { timeAgo } from '$lib/format';
 	import { charactersAllowed } from '$lib/providers';
@@ -199,6 +201,22 @@
 				</section>
 				<section class="card stack">
 					<h2 class="label">The recipe at a glance</h2><KeyValueList items={recipeFacts(pipeline)} />
+					{#if pipeline.look_setting_key || pipeline.look_cast_key}
+						<div class="look-thumbs">
+							{#if pipeline.look_setting_key}
+								<figure>
+									<Thumb src={`/api/media/${pipeline.look_setting_key}`} alt="Sample place for this recipe" ratio="9/16" width={72} />
+									<figcaption>Places{#if isPracticeKey(pipeline.look_setting_key)} <Badge tone="needs">Practice picture</Badge>{/if}</figcaption>
+								</figure>
+							{/if}
+							{#if pipeline.look_cast_key}
+								<figure>
+									<Thumb src={`/api/media/${pipeline.look_cast_key}`} alt="Six example characters for this recipe" ratio="9/16" width={72} />
+									<figcaption>Characters{#if isPracticeKey(pipeline.look_cast_key)} <Badge tone="needs">Practice picture</Badge>{/if}</figcaption>
+								</figure>
+							{/if}
+						</div>
+					{/if}
 				</section>
 				<div>
 					<Button id="delete-recipe" variant="link" class="delete" disabled={!!busy} onclick={() => (deleteId = pipelineId)}>
@@ -237,6 +255,9 @@
 	.columns :global(.delete) { color: var(--bad-ink); padding-inline: 0; }
 	#make-test-batch { padding-top: 12px; }
 	#make-test-batch :global(.field) { margin: 0; }
+	.look-thumbs { display: flex; flex-wrap: wrap; gap: 16px; }
+	.look-thumbs figure { margin: 0; display: grid; justify-items: start; gap: 6px; }
+	.look-thumbs figcaption { font-size: var(--text-xs); font-weight: 600; }
 	.test-row { display: flex; flex-wrap: wrap; gap: 8px; }
 	select { flex: 1 1 150px; min-width: 0; }
 	@media (width <= 860px) { .columns { grid-template-columns: minmax(0, 1fr); gap: var(--gap-cards); } }

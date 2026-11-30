@@ -1,3 +1,4 @@
+import { LOOK_DEFAULTS } from './looks';
 import type { Pipeline, PipelineInput } from './types';
 import { VOICE_DEFAULTS, withVoiceStyle } from './voiceStyle';
 
@@ -97,7 +98,7 @@ export function blankRecipe(): PipelineInput {
 		name: '', niche: '', objective: '', audience: '', region_notes: '', genre: '', art_style: '',
 		target_seconds: 30, every_days: 2, videos_per_run: 1, approval_mode: 'manual', auto_approve_score: 8,
 		visibility: 'private', extra_notes: '', video_resolution: '1080p', clip_seconds: 10,
-		clip_buffer_pct: 10, keyframes: true, ...VOICE_DEFAULTS
+		clip_buffer_pct: 10, keyframes: true, ...VOICE_DEFAULTS, ...LOOK_DEFAULTS
 	};
 }
 
@@ -108,11 +109,13 @@ export function withSmoothScenes(input: PipelineInput): PipelineInput {
 export function recipeInput(source: Pipeline): PipelineInput {
 	const { name, niche, objective, audience, region_notes, genre, art_style, target_seconds, every_days,
 		videos_per_run, approval_mode, auto_approve_score, visibility, extra_notes, video_resolution,
-		clip_seconds, clip_buffer_pct, keyframes, voice_style, narrator_name, narrator_voice_prompt } = source;
+		clip_seconds, clip_buffer_pct, keyframes, voice_style, narrator_name, narrator_voice_prompt,
+		match_look, look_setting_words, look_cast_words, look_setting_key, look_cast_key } = source;
 	return withVoiceStyle(withSmoothScenes({
 		name, niche, objective, audience, region_notes, genre, art_style, target_seconds, every_days,
 		videos_per_run, approval_mode, auto_approve_score, visibility, extra_notes, video_resolution,
-		clip_seconds, clip_buffer_pct, keyframes, voice_style, narrator_name, narrator_voice_prompt
+		clip_seconds, clip_buffer_pct, keyframes, voice_style, narrator_name, narrator_voice_prompt,
+		match_look, look_setting_words, look_cast_words, look_setting_key, look_cast_key
 	}));
 }
 
@@ -132,6 +135,8 @@ export function recipeFacts(recipe: PipelineInput) {
 		{ label: 'Smooth scenes', value: recipe.keyframes === false ? 'Off' : 'On' },
 		{ label: 'Who speaks', value: recipe.voice_style === 'narrator' ? `A narrator, ${recipe.narrator_name}`
 			: recipe.voice_style === 'characters' ? 'The characters' : 'As before' },
+		{ label: 'Look pictures', value: recipe.look_setting_key || recipe.look_cast_key
+			? recipe.match_look ? 'Used in every new video' : 'Made, switched off' : 'None yet' },
 		{ label: 'Approval', value: recipeApproval(recipe) },
 		{ label: 'On YouTube', value: visibility[recipe.visibility] }
 	];

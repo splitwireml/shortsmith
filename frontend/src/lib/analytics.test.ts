@@ -57,7 +57,9 @@ function recipe(id: number, name: string): Pipeline {
 		target_seconds: 30, every_days: 1, videos_per_run: 1, approval_mode: 'manual',
 		auto_approve_score: 8, visibility: 'public', extra_notes: '', video_resolution: '720p',
 		clip_seconds: 6, clip_buffer_pct: 10, keyframes: false, voice_style: 'legacy',
-		narrator_name: '', narrator_voice_prompt: ''
+		narrator_name: '', narrator_voice_prompt: '',
+		match_look: false, look_setting_words: '', look_cast_words: '',
+		look_setting_key: null, look_cast_key: null
 	};
 }
 
