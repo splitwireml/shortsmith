@@ -243,6 +243,63 @@ def test_make_a_picture_in_practice_then_for_real(client, session, config, monke
     assert storage.path(f"assets/{aid}/appearance.png").read_bytes() == b"REAL-PICTURE-2"
 
 
+# CHARACTER's appearance prompt for PIPELINE, captured before look pictures existed (docs/16).
+LEGACY_APPEARANCE = (
+    "bold cartoon Full-body picture of Mira, narrator fox. Kind, curious, a little clumsy. "
+    "A small red fox in a green scarf. Full body, standing on a plain background, facing the camera."
+)
+
+
+def test_with_the_look_on_a_character_is_drawn_from_the_sheet_and_a_setting_from_the_place(
+    client, session, config, monkeypatch
+):
+    from uuid import uuid4
+
+    storage = Storage(config.media_dir)
+    places, sheet = (f"looks/{uuid4().hex}-practice.png" for _ in range(2))
+    storage.put(places, b"LOOK-PLACES")
+    storage.put(sheet, b"LOOK-CAST")
+    created = client.post("/api/pipelines", json={
+        **PIPELINE, "match_look": False, "look_setting_key": places, "look_cast_key": sheet})
+    recipe = created.json()
+    assert (recipe["match_look"], recipe["look_setting_key"], recipe["look_cast_key"]) == (
+        False, places, sheet)
+    pid = recipe["id"]
+    mira = new_asset(client, pid, CHARACTER)
+    bo = new_asset(client, pid, {**CHARACTER, "name": "Bo"})
+    library = new_asset(client, pid, SETTING)
+    seen = []
+
+    async def image(prompt, **kwargs):
+        seen.append((prompt, [as_bytes(r) for r in kwargs.get("references", ())]))
+        return media.MediaResult(data=f"PICTURE-{len(seen)}".encode(), units=1.0,
+                                 unit_kind=UnitKind.images)
+
+    monkeypatch.setattr(media, "generate_image", image)
+
+    def make(asset_id: int, aspect: str) -> tuple[str, list[bytes]]:
+        made = client.post(f"/api/assets/{asset_id}/make/{aspect}")
+        assert made.status_code == 200, made.text
+        return seen[-1]
+
+    assert make(mira, "appearance") == (LEGACY_APPEARANCE, [])  # switched off: today's call
+    switched = client.put(f"/api/pipelines/{pid}", json={**recipe, "match_look": True})
+    assert switched.status_code == 200, switched.text
+
+    prompt, refs = make(mira, "appearance")
+    assert refs == [b"LOOK-CAST"] and "character sheet" in prompt
+    prompt, refs = make(mira, "style")
+    assert refs == [b"PICTURE-2", b"LOOK-CAST"]  # the appearance first, then the sheet
+    assert "The same character, Mira" in prompt
+    prompt, refs = make(bo, "style")  # no appearance yet: the sheet alone is not "the same"
+    assert refs == [b"LOOK-CAST"] and "The same character" not in prompt
+    prompt, refs = make(library, "appearance")
+    assert refs == [b"LOOK-PLACES"] and "sample place" in prompt
+
+    set_practice(session, False)  # a practice look picture is never sent for real
+    assert make(mira, "appearance") == (LEGACY_APPEARANCE, [])
+
+
 def test_a_setting_has_only_a_look_and_an_empty_prompt_is_refused(client, session):
     pid = client.post("/api/pipelines", json=PIPELINE).json()["id"]
     place = new_asset(client, pid, SETTING)
@@ -508,10 +565,12 @@ def test_retention_never_touches_character_and_setting_files(session, config):
     old = make(session, storage, "rejected", 30)  # goes by age
     young = make(session, storage, "published", 1, published_days_ago=1)  # goes by size
     kept = ["assets/1/appearance.png", "assets/1/style-practice.png", "assets/1/voice.wav"]
-    for key in kept:
+    looks = [f"looks/{'a' * 32}.png", f"looks/{'b' * 32}-practice.png"]  # docs/16: kept too
+    for key in kept + looks:
         storage.put(key, b"x" * 2000)
 
     call(retention.clean, session, config, now=datetime.now(UTC))
 
     assert (storage.list(f"videos/{old.id}/"), storage.list(f"videos/{young.id}/")) == ([], [])
     assert storage.list("assets/") == kept
+    assert storage.list("looks/") == looks

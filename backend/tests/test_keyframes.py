@@ -15,6 +15,7 @@ import base64
 import re
 from types import SimpleNamespace
 
+import pytest
 from pytest import approx
 
 from app import media, pipeline, stitch
@@ -24,7 +25,7 @@ from app.models import Clip, Lesson, Pipeline, Settings, UnitKind, Video
 from app.storage import Storage
 from fakes import BETTER_PROMPT, GOOD_REVIEW, PLAN, fake_text_agents, flag_clip
 from test_api import PIPELINE
-from test_assets import PROMPT_BEFORE_ASSETS, add_asset, as_bytes, pic
+from test_assets import PROMPT_BEFORE_ASSETS, add_asset, as_bytes, pic, set_practice
 from test_engine import advance_until_rest, events_for, make_pipeline, queue_video
 
 FRAMES = {
@@ -315,6 +316,55 @@ def test_switched_off_no_frames_are_drawn_and_clip_calls_are_as_before(
     assert stage_events(session, video, "frames") == []
     page = client.get(f"/api/videos/{video.id}").json()["clips"]
     assert [(c["start_frame"], c["end_frame"]) for c in page] == [(None, None)] * 3
+
+
+@pytest.mark.parametrize("why", ["switched off", "practice look pictures in real mode"])
+def test_without_usable_look_pictures_the_thumbnail_and_frames_are_todays(
+    session, config, monkeypatch, why
+):
+    # docs/16: look pictures saved on the recipe, but the switch is off, or both are practice
+    # pictures and this is a real video. Thumbnail and frame calls stay exactly today's.
+    from uuid import uuid4
+
+    storage = Storage(config.media_dir)
+    keys = {"look_setting_key": f"looks/{uuid4().hex}-practice.png",
+            "look_cast_key": f"looks/{uuid4().hex}-practice.png"}
+    for key, data in zip(keys.values(), (b"LOOK-PLACES", b"LOOK-CAST")):
+        storage.put(key, data)
+    on = why != "switched off"
+    recipe = make_pipeline(session, match_look=on, **keys)  # smooth scenes on
+    assert (recipe.match_look, recipe.look_setting_key, recipe.look_cast_key) == (on, *keys.values())
+    real = ("appearance", "style")  # usable in both modes
+    mira = add_asset(session, config, recipe, "Mira", role="narrator fox", pictures=real)
+    library = add_asset(session, config, recipe, "Old library", "environment",
+                        pictures=("appearance",))
+    video = queue_video(session, recipe)
+    with fake_text_agents(plan=smooth_plan([mira.id, library.id], [], [library.id])):
+        asyncio.run(pipeline.advance(session, video, config))  # plan
+    if on:
+        set_practice(session, False)
+    seen = spy_media(monkeypatch, paid=True)
+
+    asyncio.run(pipeline.advance(session, video, config))  # thumbnail, frames, clips
+
+    session.refresh(video)
+    assert video.status == "reviewing", video.error
+    face, outfit = pic("Mira", "appearance"), pic("Mira", "style")
+    place = pic("Old library", "appearance")
+    thumb_call, *frame_calls = of_kind(seen, "image")
+    assert (thumb_call.prompt, thumb_call.refs) == (PLAN["thumbnail_prompt"], [face, place])
+    assert [e.reason for e in stage_events(session, video, "thumbnail")] == [
+        "Thumbnail picture, 2 reference pictures"]
+    thumb = storage.path(f"videos/{video.id}/thumb.png").read_bytes()
+    want = {0: ([face, outfit, place, thumb], "Mira (narrator fox), Old library"),
+            1: ([thumb], None), 2: ([place, thumb], "Old library")}
+    assert sorted(frame_of(c.prompt) for c in frame_calls) == sorted(FRAMES)
+    for call in frame_calls:
+        marker = frame_of(call.prompt)
+        refs, names = want[int(marker[6])]
+        assert call.refs == refs, marker
+        assert call.prompt == f'{PLAN["style_bible"]}\n\n{FRAMES[marker]}' + (
+            f"\n\nIn this picture: {names}." if names else ""), marker
 
 
 def test_planning_again_deletes_the_old_frames(session, config):

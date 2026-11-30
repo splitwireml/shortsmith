@@ -117,6 +117,57 @@ def _picture_bytes(storage: Storage, key: str | None, practice: bool) -> bytes |
     return storage.path(usable).read_bytes()
 
 
+def _look_pictures(
+    storage: Storage, recipe: Pipeline, practice: bool
+) -> list[tuple[str, bytes]]:
+    """The recipe's usable look pictures, places then characters, each
+    with the plain label the look sentence names it by.
+
+    None while "Videos match these pictures" is off, so every call
+    stays exactly as it was before look pictures (docs/16).
+    """
+    if not recipe.match_look:
+        return []
+    found: list[tuple[str, bytes]] = []
+    for label, key in (
+        ("a sample place", recipe.look_setting_key),
+        ("a sheet of sample characters", recipe.look_cast_key),
+    ):
+        data = _picture_bytes(storage, key, practice)
+        if data is not None:
+            found.append((label, data))
+    return found
+
+
+def _look_sentence(labels: list[str]) -> str:
+    """The line that says what the look references are, naming only the
+    pictures that were sent."""
+    return (
+        "Some reference pictures show this channel's look: "
+        + " and ".join(labels)
+        + ". Match their art style, colours and light; do not copy "
+        "them and do not draw a grid."
+    )
+
+
+def _with_looks(
+    refs: list[bytes],
+    prompt: str,
+    look_pictures: list[tuple[str, bytes]],
+    limit: int,
+) -> tuple[list[bytes], str]:
+    """Refs and prompt with the look pictures that fit in `limit` places
+    added and named; both unchanged when none fit, so a call without
+    them stays byte for byte today's."""
+    sent = look_pictures[: max(0, limit - len(refs))]
+    if not sent:
+        return refs, prompt
+    return (
+        refs + [data for _, data in sent],
+        prompt + "\n\n" + _look_sentence([label for label, _ in sent]),
+    )
+
+
 def _thumbnail_references(
     session: Session, storage: Storage, scenes: list, settings: Settings
 ) -> list[bytes]:
@@ -199,18 +250,18 @@ async def _draw_frames(
     style: str,
     thumb_bytes: bytes,
     todo: list[tuple[int, str, str, str]],
+    look_pictures: list[tuple[str, bytes]],
 ) -> None:
     """Draw each missing frame and record it, in the order given."""
     for index, which, key, description in todo:
         scene = _scene(plan.get("scenes") or [], index)
         scene_assets = _scene_assets(session, scene, settings)
-        # The same picker the clips use; the picture call takes bytes only.
-        refs = [
-            data
-            for _, data in _clip_references(
-                storage, scene_assets, thumb_bytes, settings.practice_mode
-            )
-        ]
+        # The same picker the clips use, minus its thumbnail: the look
+        # pictures take the free places before it, 6 at most (docs/16).
+        picked = _clip_references(
+            storage, scene_assets, thumb_bytes, settings.practice_mode
+        )
+        refs = [data for _, data in picked[:-1]]
         prompt = f"{style}\n\n{description}" if style else description
         # With smooth scenes the clip starts from these pictures, so the
         # people who speak without a picture of their own are drawn here too.
@@ -222,6 +273,8 @@ async def _draw_frames(
         ] + clip_audio.invented_people(plan, scene)
         if names:
             prompt += f"\n\nIn this picture: {', '.join(names)}."
+        refs, prompt = _with_looks(refs, prompt, look_pictures, 5)
+        refs.append(thumb_bytes)
         made = await media.generate_image(
             prompt, references=refs, settings=settings, config=config
         )
@@ -364,13 +417,24 @@ async def _generate(session: Session, video: Video, config: Config) -> VideoStat
         session.add(video)
         session.commit()
 
+    # The recipe's look pictures ride along on the picture calls below
+    # while the switch is on (docs/16); loaded only when a picture is
+    # still to be drawn, so a clip-only retry never opens them. Off,
+    # or none usable, this is empty and every call stays as it was.
+    look_pictures = (
+        _look_pictures(storage, recipe, settings.practice_mode)
+        if thumb_missing or frames_todo
+        else []
+    )
+
     # Thumbnail first: frame pictures and frame-less clip calls get it as
     # a subject reference, so the clips look like one video. It is drawn
     # from the looks the plan uses, so its cast and setting match the clips.
     if thumb_missing:
         thumb_refs = _thumbnail_references(session, storage, scenes, settings)
+        thumb_refs, thumb_text = _with_looks(thumb_refs, thumb_prompt, look_pictures, 6)
         thumb = await media.generate_image(
-            thumb_prompt, references=thumb_refs, settings=settings, config=config
+            thumb_text, references=thumb_refs, settings=settings, config=config
         )
         storage.put(thumb_key, thumb.data)
         costs.record(
@@ -394,6 +458,7 @@ async def _generate(session: Session, video: Video, config: Config) -> VideoStat
             session, video, config, settings, storage,
             clip_count=len(clips), plan=plan, style=style,
             thumb_bytes=thumb_bytes, todo=frames_todo,
+            look_pictures=look_pictures,
         )
 
     for clip in missing:

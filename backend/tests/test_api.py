@@ -193,7 +193,9 @@ def test_old_database_gains_recipe_video_columns_and_planner_counts_clips(tmp_pa
     SQLModel.metadata.create_all(engine)
     with engine.begin() as conn:  # the recipe table as it was before these columns
         for column in ("video_resolution", "clip_seconds", "clip_buffer_pct", "keyframes",
-                       "voice_style", "narrator_name", "narrator_voice_prompt"):
+                       "voice_style", "narrator_name", "narrator_voice_prompt",
+                       "match_look", "look_setting_words", "look_cast_words",
+                       "look_setting_key", "look_cast_key"):
             conn.execute(text(f"ALTER TABLE pipeline DROP COLUMN {column}"))
         conn.execute(text(
             "INSERT INTO pipeline (name, niche, objective, audience, region_notes, genre, art_style,"
@@ -212,6 +214,10 @@ def test_old_database_gains_recipe_video_columns_and_planner_counts_clips(tmp_pa
         assert (old.video_resolution, old.clip_seconds, old.clip_buffer_pct) == ("1080p", 15, 10)
         assert old.keyframes is True  # smooth scenes arrive switched on
         assert (old.voice_style, old.narrator_name, old.narrator_voice_prompt) == legacy
+        # Look pictures (docs/16): an old recipe reads switched off, so its videos stay legacy.
+        assert old.match_look is False
+        assert (old.look_setting_words, old.look_cast_words) == ("", "")
+        assert (old.look_setting_key, old.look_cast_key) == (None, None)
         assert clip_range(old) == (10, 10)  # so the migrated recipe's clips stop at 10 s
     assert "Who speaks" not in brief_prompt(old, [], [])
 

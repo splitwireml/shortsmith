@@ -222,6 +222,39 @@ def test_the_brief_says_who_speaks_and_legacy_stays_byte_for_byte():
     assert "Per scene" not in bare
 
 
+def test_the_brief_adds_the_look_words_only_while_videos_match_the_look():
+    # docs/16: the look words follow "Art style:"; off, or with no words, it is today's brief.
+    offered = [
+        Asset(id=1, pipeline_id=1, kind="character", name="Mira", role="narrator fox",
+              description="Kind, curious.", voice_id="voice_mira", appearance_key="assets/1/a.png"),
+        Asset(id=2, pipeline_id=1, kind="character", name="Bo", appearance_key="assets/2/a.png"),
+        Asset(id=3, pipeline_id=1, kind="environment", name="Old library",
+              description="Dusty shelves.", appearance_key="assets/3/a.png"),
+    ]
+
+    def brief(**fields) -> str:
+        recipe = Pipeline.model_validate({**PIPELINE, "extra_notes": "Keep it upbeat.", **fields})
+        return brief_prompt(recipe, [], [], offered, practice_mode=False)
+
+    words = {"look_setting_words": "cosy forests, small villages",
+             "look_cast_words": "different ages, big round eyes"}
+    places = "Typical places: cosy forests, small villages"
+    cast = "Characters vary: different ages, big round eyes"
+    art = "Art style: bold cartoon\n"
+
+    def with_lines(*lines: str) -> str:
+        return LEGACY_BRIEF_WITH_ASSETS.replace(art, art + "".join(f"{t}\n" for t in lines), 1)
+
+    assert brief(match_look=True, **words) == with_lines(places, cast)
+    assert brief(match_look=True, look_setting_words=words["look_setting_words"]) == with_lines(places)
+    assert brief(match_look=True, look_cast_words=words["look_cast_words"]) == with_lines(cast)
+    assert brief(match_look=False, **words) == LEGACY_BRIEF_WITH_ASSETS
+    assert brief(match_look=True) == LEGACY_BRIEF_WITH_ASSETS
+    narrated = brief(match_look=True, voice_style="narrator", **words).splitlines()
+    at = narrated.index("Art style: bold cartoon")
+    assert narrated[at + 1:at + 4] == [places, cast, f"Who speaks: a narrator, Nova ({NOVA_VOICE})"]
+
+
 def test_a_characters_plan_is_clamped_to_the_cast_the_recipe_offers(session, config):
     recipe = make_pipeline(session, voice_style="characters", narrator_name="Sol")
     ready = {"pictures": ("appearance-practice",)}

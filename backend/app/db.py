@@ -36,6 +36,12 @@ _NEW_COLUMNS = {
             "VARCHAR NOT NULL DEFAULT "
             "'a warm, clear female voice, friendly and calm, at a steady pace'"
         ),
+        # Look pictures: old rows read off, so their videos stay legacy.
+        "match_look": "BOOLEAN NOT NULL DEFAULT 0",
+        "look_setting_words": "VARCHAR NOT NULL DEFAULT ''",
+        "look_cast_words": "VARCHAR NOT NULL DEFAULT ''",
+        "look_setting_key": "VARCHAR",
+        "look_cast_key": "VARCHAR",
     },
     "video": {
         "practice": "BOOLEAN NOT NULL DEFAULT 0",

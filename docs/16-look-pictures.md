@@ -349,5 +349,19 @@ Contract check against the code (manager t12d, 2026-11-30), before any worker st
     - `/api/looks` comes from L1. So the L2 coder self-checks on 8487 only after my "backend
       ready" message.
     - After editing the help JSON, the L2 coder runs `uv run pytest -q tests/test_help.py`.
+12. **L1 review log** (fresh Codex `sol62-xhigh`; Muse `wonder-full-max` coder, no limit hit).
+    The review had 6 findings.
+    - Accepted and fixed:
+      - Finding 1, for look pictures only: a picture that is paid for but never delivered is
+        recorded, then the plain 409 is sent.
+      - Finding 3: `from_key: ""` counts as a given key.
+      - Finding 4: look files are read only when a thumbnail or frame is drawn.
+      - Finding 5: one `_with_looks` helper serves the thumbnail and the frames.
+      - Finding 6: no separate `changed` flag.
+    - Declined: finding 2. Two cards racing for the last cents of the budget go over by one
+      picture at most, the same as every other make.
+    - The reviewer re-checked the fixes: all done, approved. Gate: 306 passed.
+    - Not fixed here: the paid-but-not-delivered gap is older than this plan, and the thumbnail,
+      frame and asset picture calls still have it. It is left as is.
 
 ## Done

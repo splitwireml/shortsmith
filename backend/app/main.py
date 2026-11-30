@@ -29,6 +29,7 @@ from app.api import (
     help,
     insights,
     keys,
+    looks,
     media,
     pipelines,
     settings,
@@ -91,6 +92,7 @@ def create_app(config: Config | None = None) -> FastAPI:
     for router in (
         pipelines.router,
         assets.router,
+        looks.router,
         videos.router,
         media.router,
         settings.router,

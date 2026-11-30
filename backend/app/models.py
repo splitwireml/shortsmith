@@ -39,6 +39,7 @@ class Stage(str, Enum):
     help = "help"
     assets = "assets"
     voice = "voice"
+    look = "look"
 
 
 class UnitKind(str, Enum):
@@ -133,6 +134,15 @@ class PipelineBase(SQLModel):
     voice_style: Literal["legacy", "narrator", "characters"] = Field(default="legacy", sa_type=String)
     narrator_name: str = "Nova"
     narrator_voice_prompt: str = "a warm, clear female voice, friendly and calm, at a steady pace"
+    # Look pictures (docs/16-look-pictures.md): two general sample pictures
+    # every new video is drawn to match, unless the switch is off (legacy).
+    # The keys stay plain here — this is also the helper agent's output type,
+    # so the recipe routes check them instead (looks.is_look_key).
+    match_look: bool = True
+    look_setting_words: str = ""
+    look_cast_words: str = ""
+    look_setting_key: str | None = None
+    look_cast_key: str | None = None
 
 
 class Pipeline(PipelineBase, table=True):

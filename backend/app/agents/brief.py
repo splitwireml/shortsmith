@@ -66,6 +66,19 @@ def narrator(pipeline: Pipeline) -> dict:
     }
 
 
+def _look_words(pipeline: Pipeline) -> list[str]:
+    """The look words, right after the art style; none while the switch
+    is off, so a legacy brief stays byte for byte today's (docs/16)."""
+    if not pipeline.match_look:
+        return []
+    lines = []
+    if pipeline.look_setting_words.strip():
+        lines.append(f"Typical places: {pipeline.look_setting_words.strip()}")
+    if pipeline.look_cast_words.strip():
+        lines.append(f"Characters vary: {pipeline.look_cast_words.strip()}")
+    return lines
+
+
 def _who_speaks(pipeline: Pipeline) -> list[str]:
     """The brief's "Who speaks" line; none in legacy, so its brief stays as it was."""
     if pipeline.voice_style == "characters":
@@ -118,6 +131,7 @@ def brief_prompt(
         f"Region and language notes: {pipeline.region_notes or '—'}",
         f"Genre and tone: {pipeline.genre}",
         f"Art style: {pipeline.art_style}",
+        *_look_words(pipeline),
         *_who_speaks(pipeline),
         f"Target length: about {pipeline.target_seconds} seconds in total",
         f"Extra notes: {pipeline.extra_notes or '—'}",

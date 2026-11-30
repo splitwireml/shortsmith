@@ -156,11 +156,31 @@ async def make_picture(
         key = usable_picture_key(asset.appearance_key, practice)
         if key is not None and storage.exists(key):
             references = [storage.path(key).read_bytes()]
+    # "The same character" means the appearance picture above; the look
+    # picture added next never counts as it (docs/16, decision 8).
+    has_reference = bool(references)
+    look_sentence = ""
+    if recipe.match_look:
+        # So this picture matches the look too: the characters sheet for
+        # a character, the places picture for a setting, when usable.
+        look_key = (
+            recipe.look_cast_key if asset.kind == "character" else recipe.look_setting_key
+        )
+        usable = usable_picture_key(look_key, practice)
+        if usable is not None and storage.exists(usable):
+            references.append(storage.path(usable).read_bytes())
+            look_sentence = (
+                "Match the art style of the character sheet; draw only this one character."
+                if asset.kind == "character"
+                else "Match the art style of the sample place."
+            )
     prompt = (
-        _style_prompt(asset, recipe, has_reference=bool(references))
+        _style_prompt(asset, recipe, has_reference=has_reference)
         if aspect == "style"
         else _appearance_prompt(asset, recipe)
     )
+    if look_sentence:
+        prompt = _join(prompt, look_sentence)
     result = await media.generate_image(
         prompt, references=references, settings=settings, config=config
     )

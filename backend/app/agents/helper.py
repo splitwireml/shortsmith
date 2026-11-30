@@ -76,11 +76,16 @@ async def suggest(session: Session, config: Config, description: str) -> Pipelin
         f"Existing starter recipes, for the level of detail expected: {preset_names}.\n"
         "Fill in the whole recipe form for the channel described above."
     )
-    return await run_agent(
+    result = await run_agent(
         suggest_agent,
         prompt,
         stage=Stage.help,
         session=session,
         config=config,
         reason="Filled in a recipe from a description",
+    )
+    # A suggestion never picks pictures: the form replaces itself with
+    # this answer, and a model must never name a file (docs/16).
+    return result.model_copy(
+        update={"look_setting_key": None, "look_cast_key": None, "match_look": True}
     )
