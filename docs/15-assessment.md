@@ -190,3 +190,31 @@ Verdict: Both had one recorded review and one fix round; the log does not establ
 Verdict: The manager's gates passed and both sprints were committed; neither commit size nor usage is a clean comparison of coder efficiency because work and scope differ.
 
 Usage method: selected each coder by its first user task in the named Claude project directories; summed `message.usage` from the last record per message ID, including cached input and output, through the last recorded usage (M1 02:59:24; M2 03:02:45). Cache reads count each request's reused input, not unique text. Sessions exclude tester, reviewer and manager usage. The manager log has no Claude quota start/end percentages or post-fix reviewer verdict; `hc get t11w/t11v` returned not found, so their turn counts are unmeasured. No tests or network calls were made for this checkpoint.
+
+
+## Checkpoint 3 — final coder assessment, 2026-11-30
+
+Assessor `t11x`: footer GPT-6.1 Terra xhigh. Times local (UTC+4). M3 Muse session `01a229c0-91c7-73d3-a3d7-ab8d811835b4` was identified by workspace, model and 04:00:15 start in the local session index.
+
+### M3 — `t125`, Muse `muse-wonder-full-1.0`, max
+
+| Measure | Evidence |
+|---|---|
+| Time to correct / first-report tests | Launched 04:00:15; first report ≈04:29, about 29 minutes later. All 39 tester tests passed (33 vitest, 6 pytest); none changed. Reviewer passed all seven walk steps ≈04:38 but also reported 10 findings. Time to reviewer pass unmeasured: no overall post-fix reviewer verdict recorded. |
+| Review turns | One recorded review: 6 bugs and 4 complexity or wording findings. Nine accepted and fixed; one declined. One fix round plus a later one-line copy fix after the manager spot check. Rounds to pass and repeated findings unmeasured; no post-fix reviewer verdict recorded. |
+| Efficiency | Commit `32571ca`: 30 files, +2,515/−384, including tester and manager docs; production paths 15 files, +1,648/−220. Initially one outside-list test wording edit; decision 35 added further wording changes to the fix round. Manager fixed nothing by hand. Diff is shared work, not Muse-only output. |
+| Tokens / quota | Main-root runs: 27,579,724 input tokens including 27,047,040 cached, and 97,258 output. Including three recorded reminder-child calls: 27,972,930 input including 27,276,130 cached, and 100,337 output. Account readings moved from 0% to 21% window and 0% to 7% weekly; these are account-level rounded changes, not exact per-task cost. |
+
+### Comparison at the recorded checkpoints
+
+| Coder | Comparable evidence and limits |
+|---|---|
+| agy, M1/M2 | Approximately eight minutes each before quota stops; no M1 report, M2 reported 244 existing tests before tester tests were final. Neither had a reviewer pass or measured first-report tester share. Token totals and quota % unmeasured. |
+| opus-max, M1/M2 | Took over agy's unfinished work at ≈02:31. First reports 02:47:35 and 02:52:19 passed 18 new tests and 16 tester runs respectively. Each had one review and one fix round; no post-fix reviewer pass is logged. M1 input/output 29,228,657/118,661; M2 15,077,601/165,838, including cached input. |
+| Muse, M3 | Started after the other sprints and with its tests already final; first report passed 39/39. One review and fix round followed, plus a copy fix; the logged gate passed. M3 was frontend-heavy with a visual walk, unlike the backend-heavy takeovers. |
+
+Verdict: All three produced code, but agy's quota interruption leaves correctness and review-turn comparisons incomplete.
+Verdict: Opus and Muse passed their respective new tests at first report; their reviewers still identified bugs, and the log records no overall post-fix reviewer pass for any sprint.
+Verdict: Different tasks, inherited work, test readiness and provider accounting prevent a fair speed, quality or token-efficiency ranking.
+
+Usage method: `muse trace inspect --all-runs` reports three main-root run summaries; summed once per run, cached input is included in input and reasoning in output. Session `goal_usage_attribution` records add three separately identified reminder-child calls; tool attribution is excluded. Claude's earlier totals use its own session usage format, and agy's protobuf totals remain unmeasured. `hc get t125` returned not found, so its turn count is unmeasured. No tests were run during this checkpoint.
